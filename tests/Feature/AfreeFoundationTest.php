@@ -11,6 +11,7 @@ final class AfreeFoundationTest extends TestCase
     use RefreshDatabase;
     public function test_guest_sees_login_and_not_workspace(): void
     {
+        $account = User::factory()->create();
         $this->get('/')->assertRedirect('/connexion');
         $this->get('/connexion')->assertOk()->assertSee('Afree-ERP');
         $this->get('/accueil')->assertRedirect('/connexion');

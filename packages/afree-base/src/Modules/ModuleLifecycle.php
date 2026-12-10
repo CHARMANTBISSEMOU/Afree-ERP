@@ -44,6 +44,12 @@ final class ModuleLifecycle
     {
         return DB::table('base_module_installations')->where('organization_id',$org);
     }
+    public function hasDownloadedExtensions(string $org): bool
+    {
+        return $this->states($org)->where('module_id', '!=', 'afree_org')
+            ->whereIn('state', ['downloaded', 'installed', 'active'])->exists();
+    }
+
     public function entries(string $org): array
     {
         $states=$this->states($org)->pluck('state','module_id');

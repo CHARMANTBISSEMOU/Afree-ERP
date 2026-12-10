@@ -11,7 +11,7 @@ final class BaseServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom(__DIR__.'/../migrations');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'afree');
         if ($this->app->runningInConsole()) {
-            $this->commands([InitializeWorkspace::class, ListModules::class]);
+            $this->commands([InitializeWorkspace::class, ListModules::class, \Afree\Base\Identity\StartLocalWorkspace::class]);
         }
     }
 }

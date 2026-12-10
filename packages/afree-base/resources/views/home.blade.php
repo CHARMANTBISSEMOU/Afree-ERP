@@ -6,6 +6,13 @@
 <div class="eyebrow">Vue d’ensemble</div><h1>{{ $hasDashboard?'Tableau de bord':'Accueil' }}</h1>
 <p>Bienvenue, {{ auth()->user()->name }}.</p></div>
 @if($hasDashboard)<span class="pill">Données d’illustration</span>@endif</div>
+@if($showExtensionWelcome)
+<section class="dash-card" aria-labelledby="extension-welcome-title" data-testid="extension-welcome" style="margin:0 0 1.1rem;padding:1rem 1.25rem;border-inline-start:4px solid #1f60a9">
+  <h2 id="extension-welcome-title">Installez votre première extension</h2>
+  <p>Ajoutez les fonctions dont votre entreprise a besoin.</p>
+  <a href="{{ route('afree.modules.index') }}" style="display:inline-flex;align-items:center;gap:.6rem;padding:.7rem 1rem;border-radius:.65rem;background:#184c8d;color:#fff;text-decoration:none;font-weight:700">Télécharger les extensions</a>
+</section>
+@endif
 @if($hasDashboard)
 <div class="grid" aria-label="Indicateurs">
 @if(isset($visible['afree_billing']))

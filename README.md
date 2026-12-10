@@ -10,7 +10,19 @@ Base Laravel 12 et PostgreSQL, à lancer en local. Ce livrable contient l’inte
 
 **Pour retravailler le design :** vous pouvez modifier la présentation, les couleurs, les illustrations et la disposition des écrans de tout le socle. Conservez les liens, les droits et les parcours déjà fonctionnels. Faites la fiche Organisation dans un module et une branche séparés.
 
-## Installation locale (Windows / PowerShell)
+## Premier lancement simplifié (local)
+
+Une fois PostgreSQL démarré, ouvrez dans VS Code le dossier contenant `artisan` et utilisez **Terminal → Nouveau terminal**. Installez les dépendances avec `composer install`, copiez `.env.example` vers `.env` si ce fichier n’existe pas encore, puis exécutez `php artisan key:generate` si aucune clé n’est configurée.
+
+Renseignez votre serveur PostgreSQL local dans `.env` et choisissez un nom de base dédié dans `DB_DATABASE`. Le compte PostgreSQL de développement doit avoir le droit `CREATEDB` si la base n’existe pas.
+
+```powershell
+php artisan afree:demarrer
+```
+
+La commande crée la base si nécessaire, applique les migrations, puis démarre le serveur sur `http://127.0.0.1:8000/connexion`. Sur une base neuve, l’écran **Premier démarrage** permet de créer votre entreprise et le premier administrateur avec votre propre mot de passe. Sur une base existante, les données sont conservées et l’écran normal de connexion s’affiche. Il est possible d’utiliser `--preparer-seulement` pour préparer la base sans démarrer le serveur, ou `--port=8001` pour utiliser un autre port local.
+
+## Installation manuelle (alternative Windows / PowerShell)
 
 Prérequis : Git, PHP 8.2 ou plus récent avec les extensions Laravel et `pdo_pgsql`, Composer 2 et un serveur PostgreSQL démarré. Les tests utilisent aussi `pdo_sqlite`. Créez une base PostgreSQL **vide et dédiée** avec un utilisateur local autorisé à y créer les tables.
 

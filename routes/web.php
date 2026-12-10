@@ -1,5 +1,6 @@
 <?php
 use Afree\Base\Identity\SessionController;
+use Afree\Base\Identity\FirstStartController;
 use Afree\Base\Identity\ProfileController;
 use Afree\Base\Identity\ProfilePhotoController;
 use Afree\Base\Identity\InvitationController;
@@ -18,7 +19,9 @@ Route::middleware('guest')->group(function (): void {
     Route::get('/inscription/{token}',[InvitationController::class,'show'])->where('token','[a-f0-9]{64}')->name('afree.invitation.show');
     Route::post('/inscription/{token}/verifier',[InvitationController::class,'verify'])->where('token','[a-f0-9]{64}')->middleware('throttle:15,1')->name('afree.invitation.verify');
     Route::post('/inscription/{token}',[InvitationController::class,'register'])->where('token','[a-f0-9]{64}')->middleware('throttle:10,1')->name('afree.invitation.register');
-    Route::view('/connexion', 'afree::login')->name('login');
+    Route::get('/connexion', [FirstStartController::class,'login'])->name('login');
+    Route::get('/premier-demarrage', [FirstStartController::class,'show'])->name('afree.first-start');
+    Route::post('/premier-demarrage', [FirstStartController::class,'create'])->middleware('throttle:5,1')->name('afree.first-start.create');
     Route::post('/connexion', [SessionController::class,'login'])->middleware('throttle:10,1')->name('afree.login');
 });
 Route::middleware('auth')->group(function (): void {
@@ -43,6 +46,7 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/accueil',[ModuleController::class,'home'])->middleware(RequireActiveOrganization::class.':afree.home.read')->name('afree.home');
     Route::middleware(RequireActiveOrganization::class.':afree.modules.manage')->group(function (): void {
         Route::get('/modules',[ModuleController::class,'index'])->name('afree.modules.index');
+        Route::get('/modules/installees',[ModuleController::class,'installed'])->name('afree.modules.installed');
         Route::get('/modules/{module}',[ModuleController::class,'details'])->where('module','afree_[a-z0-9_]+')->name('afree.modules.details');
         Route::post('/modules/{module}/installer',[ModuleController::class,'install'])->where('module','afree_[a-z0-9_]+')->name('afree.modules.install');
         Route::get('/modules/{module}/prete',[ModuleController::class,'ready'])->where('module','afree_[a-z0-9_]+')->name('afree.modules.ready');

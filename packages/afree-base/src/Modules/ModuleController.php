@@ -15,9 +15,13 @@ final class ModuleController
     private function user(Request $r): int { return (int)$r->user()->id; }
     public function home(Request $r): View
     {
-        $visible=$this->modules->visible($this->user($r),$this->org($r));
+        $org=$this->org($r);
+        $user=$this->user($r);
+        $visible=$this->modules->visible($user,$org);
         $nav=app(WorkspaceNavigation::class);
-        return view('afree::home',['hasDashboard'=>isset($visible['afree_reports']),'visible'=>$visible,'shortcuts'=>$nav->shortcuts($visible)]);
+        $showExtensionWelcome=$this->modules->permitted($user,$org,'afree.modules.manage')
+            && !$this->modules->hasDownloadedExtensions($org);
+        return view('afree::home',['hasDashboard'=>isset($visible['afree_reports']),'visible'=>$visible,'shortcuts'=>$nav->shortcuts($visible),'showExtensionWelcome'=>$showExtensionWelcome]);
     }
     public function invoicePdf(Request $r): Response
     {
@@ -36,6 +40,17 @@ final class ModuleController
         $available=array_filter($entries,static fn($m)=>!in_array($m['state'],['active','installed'],true));
         return view('afree::modules.center',['modules'=>$available,'flow'=>$this->flow]);
     }
+    public function installed(Request $r): View
+    {
+        $extensions = [];
+        foreach ($this->flow->ordered($this->modules->entries($this->org($r))) as $id => $item) {
+            if ($id !== 'afree_org' && in_array($item['state'], ['active', 'installed'], true)) {
+                $extensions[] = ['id' => $id, 'name' => $item['name']];
+            }
+        }
+        return view('afree::modules.installed', ['extensions' => $extensions]);
+    }
+
     public function details(Request $r,string $module): View|RedirectResponse
     {
         $entries=$this->modules->entries($this->org($r));

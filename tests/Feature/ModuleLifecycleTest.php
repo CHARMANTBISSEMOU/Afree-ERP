@@ -69,6 +69,49 @@ final class ModuleLifecycleTest extends TestCase
         $this->install('afree_catalog');
         $this->assertDatabaseCount('base_module_previews',1);
     }
+    public function test_home_prompts_only_authorized_users_before_first_extension(): void
+    {
+        $org=$this->org();
+        $member=$this->member($org);
+        $admin=$this->member($org,true);
+        $marker='data-testid="extension-welcome"';
+        $this->actingAs($member)->withSession(['organization_id'=>$org]);
+        $this->get('/accueil')->assertOk()->assertDontSee($marker,false);
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $this->get('/accueil')->assertOk()->assertSee($marker,false);
+        $this->install('afree_catalog');
+        $this->get('/accueil')->assertOk()->assertDontSee($marker,false);
+        $this->post('/modules/afree_catalog/desinstaller',['stamp'=>$this->stamp($org,'afree_catalog'),'confirmed'=>'1'])->assertRedirect('/modules');
+        $this->get('/accueil')->assertOk()->assertSee($marker,false);
+    }
+    public function test_all_installed_extensions_have_a_reachable_removal_screen(): void
+    {
+        $org=$this->org();
+        $admin=$this->member($org,true);
+        $member=$this->member($org);
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $this->get('/accueil')->assertOk()->assertSee('Extensions installées');
+        $this->get('/modules/installees')->assertOk()->assertSee('Aucune extension installée');
+        $lifecycle=app(ModuleLifecycle::class);
+        $lifecycle->enablePreviews($org);
+        $list=$this->get('/modules/installees')->assertOk();
+        $count=0;
+        foreach(array_keys($lifecycle->catalog()) as $id) {
+            $url=route('afree.modules.removal',$id);
+            if($id==='afree_org') {
+                $list->assertDontSee($url,false);
+                $this->get($url)->assertForbidden();
+                continue;
+            }
+            $list->assertSee($url,false);
+            $this->get($url)->assertOk();
+            $count++;
+        }
+        $this->assertSame(9,$count);
+        $this->actingAs($member)->withSession(['organization_id'=>$org]);
+        $this->get('/modules/installees')->assertForbidden();
+    }
+
     public function test_cascade_is_confirmed_and_removes_only_dependent_extensions(): void
     {
         $org=$this->org();

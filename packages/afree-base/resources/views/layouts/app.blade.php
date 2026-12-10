@@ -107,7 +107,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <div class="top-actions">
 <nav class="top-shortcuts" aria-label="Raccourcis de l’espace">
 <a href="{{ route('afree.module.page','afree_org') }}">Organisation</a>
-@if($canManage)<a href="{{ route('afree.modules.index') }}">Télécharger les extensions</a>@endif
+@if($canManage)<a href="{{ route('afree.modules.index') }}">Télécharger les extensions</a><a href="{{ route('afree.modules.installed') }}">Extensions installées</a>@endif
 @if(isset($allowed['afree_reports']))
 <a href="{{ route('afree.module.page',['afree_reports','rapports']) }}">Consulter les rapports</a>
 <a href="{{ route('afree.module.page',['afree_reports','alertes']) }}">Voir les alertes</a>
