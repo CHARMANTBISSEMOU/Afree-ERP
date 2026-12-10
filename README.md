@@ -2,6 +2,14 @@
 
 Base Laravel 12 et PostgreSQL, à lancer en local. Ce livrable contient l’interface commune, une page Organisation d’aperçu et neuf extensions fictives. Ce ne sont pas les modules métier des autres groupes.
 
+## Comment ça marche ?
+
+1. **Connectez-vous.** Le socle affiche le menu commun et les actions accessibles au compte connecté. La page Organisation reste toujours accessible aux comptes autorisés ; sa fiche métier est à développer séparément.
+2. **Ouvrez « Télécharger les extensions ».** Vous verrez les neuf cartes illustrées. Cliquez sur une carte pour lire sa fiche. S’il manque des prérequis, **Tout installer** installe uniquement l’extension choisie et ce qui lui manque. L’extension quitte ensuite le catalogue et ses accès apparaissent dans le menu, selon le rôle du compte.
+3. **Regardez les écrans avec des exemples.** Installez Facturation et Pilotage pour voir les chiffres fictifs du tableau de bord. Laissez quelques extensions non installées pour voir aussi les cartes du catalogue. Aucun import de base n’est nécessaire.
+
+**Pour retravailler le design :** vous pouvez modifier la présentation, les couleurs, les illustrations et la disposition des écrans de tout le socle. Conservez les liens, les droits et les parcours déjà fonctionnels. Faites la fiche Organisation dans un module et une branche séparés.
+
 ## Installation locale (Windows / PowerShell)
 
 Prérequis : Git, PHP 8.2 ou plus récent avec les extensions Laravel et `pdo_pgsql`, Composer 2 et un serveur PostgreSQL démarré. Les tests utilisent aussi `pdo_sqlite`. Créez une base PostgreSQL **vide et dédiée** avec un utilisateur local autorisé à y créer les tables.
