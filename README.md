@@ -6,29 +6,21 @@ Une papeterie peut, par exemple, commander des ramettes à un fournisseur, les r
 
 ## Où en est le projet ?
 
-- **Disponible pour essai local** : le [socle et son guide de démarrage](https://github.com/CHARMANTBISSEMOU/Afree-ERP/tree/feat/m01/socle#readme). Il comprend la connexion, les comptes, les rôles, l’interface commune, le catalogue illustré et le parcours d’installation de démonstration.
+- **Disponible pour essai local** : le [socle et son guide de démarrage](docs/demarrage-socle.md). Il comprend la connexion, les comptes, les rôles, l’interface commune, le catalogue illustré et le parcours d’installation de démonstration.
 - **À intégrer** : la fiche Organisation métier et les vrais modules livrés par les groupes. Les écrans et chiffres de démonstration sont fictifs. L’envoi réel d’e-mails ou de messages Telegram n’est pas raccordé.
 - **Captures d’écran** : à ajouter après validation de l’interface, avec des données fictives uniquement.
 
 ## Lancer le socle sur votre PC
 
-1. Tant que le socle n’est pas dans `main`, clonez la branche qui contient l’application :
-
-   ```powershell
-   git clone --branch feat/m01/socle https://github.com/CHARMANTBISSEMOU/Afree-ERP.git
-   ```
-
-2. Dans **VS Code**, choisissez **Fichier → Ouvrir le dossier** et ouvrez le dossier cloné `Afree-ERP`. Vous devez voir `artisan`, `composer.json` et `README.md`. Cliquez sur **Terminal → Nouveau terminal**. Il n’y a pas de fichier PHP à ouvrir ou de script à double-cliquer.
-3. Lancez `composer install`, puis `Copy-Item .env.example .env` et `php artisan key:generate`. Ne recopiez pas `.env.example` si vous avez déjà configuré votre `.env`.
-4. Démarrez PostgreSQL et créez une **base vide dédiée**, différente de vos autres projets. Dans `.env`, renseignez `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD`. Lancez ensuite `php artisan migrate` : cette commande crée les tables dans la base, pas la base elle-même.
-5. Avec la version actuellement publiée, créez votre **premier administrateur local** avec `php artisan afree:initialiser papeterie admin@example.test`. Choisissez votre propre mot de passe (au moins 12 caractères), puis confirmez-le. Il n’y a pas de mot de passe commun à la classe. Si votre version affiche **Premier démarrage**, créez plutôt le compte directement dans cet écran ; utilisez une seule des deux méthodes.
-6. Tapez `php artisan serve --host=127.0.0.1 --port=8000`. Laissez le terminal ouvert. Dans votre navigateur, ouvrez [la page locale de connexion](http://127.0.0.1:8000/connexion). Avec la commande de l’étape 5, l’identifiant est `admin@example.test`. Une fois connecté, ouvrez **Télécharger les extensions** pour vérifier que les neuf cartes sont visibles.
-
-Si la commande `artisan` ne trouve pas le fichier, ouvrez un terminal à la racine du dossier cloné. Ne publiez jamais votre `.env`, vos identifiants ni votre base locale.
+1. Clonez le dépôt. Utilisez la branche `feat/m01/socle` tant que sa demande de fusion est ouverte, puis `main` après fusion.
+2. Dans **VS Code → Fichier → Ouvrir le dossier**, ouvrez le dossier qui contient `artisan` et `composer.json`. Cliquez sur **Terminal → Nouveau terminal**.
+3. Installez les dépendances, configurez PostgreSQL et le fichier `.env`, et générez la clé Laravel en suivant le [guide local du socle](docs/demarrage-socle.md).
+4. Tapez `php artisan afree:demarrer`. Si le compte PostgreSQL y est autorisé, le socle crée la base locale quand elle manque, applique les migrations et lance le serveur. Gardez le terminal ouvert et ouvrez [la page de connexion locale](http://127.0.0.1:8000/connexion).
+5. Sur **Premier démarrage**, créez votre administrateur avec vos propres identifiants. Le lien **Extensions installées** donne accès aux écrans de désinstallation ; Organisation reste permanente.
 
 ## Architecture
 
-**Technologies :** PHP 8.2 ou plus récent, Laravel 12, Blade, PostgreSQL, Git et GitHub. Les tests Laravel peuvent utiliser une base SQLite en mémoire.
+**Technologies :** PHP 8.4 ou plus récent, Laravel 12, Blade, PostgreSQL, Git et GitHub. Les tests Laravel peuvent utiliser une base SQLite en mémoire.
 
 | Partie | Responsabilité |
 | --- | --- |
@@ -57,7 +49,7 @@ Afree-ERP/
 └── .github/CODEOWNERS            Relecteurs pour la branche protégée
 ```
 
-Les chemins ci-dessus décrivent l’organisation cible. Le code du socle reste sur sa branche tant que sa fusion n’a pas été approuvée.
+Les chemins ci-dessus décrivent l’organisation cible. Avant la fusion du socle, utilisez sa branche pour les essais locaux ; ensuite, travaillez à partir de main.
 
 ## Répartition des dix groupes
 
@@ -84,7 +76,7 @@ Le socle est commun à tous. Quand un groupe peut avancer avec des exemples fict
 
 ## Travailler avec GitHub
 
-1. Clonez le dépôt et lancez-le sur votre PC avec le [guide du socle](https://github.com/CHARMANTBISSEMOU/Afree-ERP/tree/feat/m01/socle#readme). Utilisez votre propre base PostgreSQL et vos propres identifiants.
+1. Clonez le dépôt et lancez-le sur votre PC avec le [guide du socle](docs/demarrage-socle.md). Utilisez votre propre base PostgreSQL et vos propres identifiants.
 2. Utilisez la branche attribuée à votre tâche, du type `feat/m03/nom-de-la-tache`. Suivez le point de départ indiqué par le groupe 1 tant que le socle n’est pas sur `main`.
 3. Commitez seulement vos fichiers. Un clone contient tous les modules pour pouvoir les tester ; cela ne veut pas dire que votre commit doit les inclure. Vérifiez `git diff --cached --name-only` avant le commit et **Files changed** dans la pull request.
 4. Dans la pull request, indiquez ce qui change, quels modules sont nécessaires, comment reproduire le test et ce que vous n’avez pas encore pu vérifier. **Aucun push direct sur `main` : un relecteur du groupe 1 désigné dans CODEOWNERS doit approuver avant fusion.**

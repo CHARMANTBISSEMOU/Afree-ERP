@@ -1,0 +1,20 @@
+{
+  "id": "afree_crm",
+  "name": "CRM",
+  "version": "1.0.0",
+  "table_prefix": "crm_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "prospects": "Prospects",
+      "opportunites": "Opportunités",
+      "relances": "Relances"
+    },
+    "example": "Une relance fictive, aucun message envoyé."
+  }
+}
