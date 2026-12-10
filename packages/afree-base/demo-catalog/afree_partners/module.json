@@ -1,0 +1,24 @@
+{
+  "id": "afree_partners",
+  "name": "Partenaires",
+  "version": "1.0.0",
+  "table_prefix": "partners_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "clients": "Clients",
+      "fournisseurs": "Fournisseurs"
+    },
+    "example": "Une école fictive est cliente de la papeterie.",
+    "extensions": {
+      "afree_org": {
+        "clients": "clients",
+        "fournisseurs": "fournisseurs"
+      }
+    }
+  }
+}

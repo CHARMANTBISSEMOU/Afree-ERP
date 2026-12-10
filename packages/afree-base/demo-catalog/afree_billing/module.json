@@ -1,0 +1,21 @@
+{
+  "id": "afree_billing",
+  "name": "Facturation",
+  "version": "1.0.0",
+  "table_prefix": "billing_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_sales": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "factures": "Factures",
+      "paiements": "Paiements",
+      "avoirs": "Avoirs"
+    },
+    "example": "Une facture fictive sans encaissement."
+  }
+}

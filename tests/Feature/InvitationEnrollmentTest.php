@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class InvitationEnrollmentTest extends TestCase
+{
+    use RefreshDatabase;
+    private function account(string $role): array
+    {
+        $user=User::factory()->create();
+        $org=(string)Str::uuid();
+        DB::table('base_organizations')->insert(['id'=>$org,'key'=>Str::random(12),'active'=>true]);
+        $membership=DB::table('base_memberships')->insertGetId(['user_id'=>$user->id,'organization_id'=>$org]);
+        $roleId=DB::table('base_roles')->insertGetId(['code'=>$role]);
+        DB::table('base_membership_roles')->insert(['membership_id'=>$membership,'role_id'=>$roleId]);
+        return [$user,$org];
+    }
+
+    public function test_invitation_requires_admin_verification_and_is_single_use(): void
+    {
+        [$member,$otherOrg]=$this->account('member');
+        $this->actingAs($member)->withSession(['organization_id'=>$otherOrg]);
+        $this->get('/organisation/utilisateurs/inviter')->assertForbidden();
+        $this->post('/organisation/utilisateurs/inviter',['channel'=>'email','recipient'=>'invite@example.org'])->assertForbidden();
+        [$admin,$org]=$this->account('admin');
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $permission=DB::table('base_permissions')->insertGetId(['code'=>'afree.home.read']);
+        DB::table('base_role_permissions')->insert(['role_id'=>DB::table('base_roles')->where('code','admin')->value('id'),'permission_id'=>$permission]);
+        $this->get('/espace/afree_org')->assertOk()->assertSee('Inviter un utilisateur');
+        $this->get('/organisation/utilisateurs/inviter')->assertOk()->assertSee('L’envoi par e-mail et Telegram n’est pas configuré');
+        $this->post('/organisation/utilisateurs/inviter',['channel'=>'email','recipient'=>'invite@example.org'])->assertRedirect();
+        $delivery=session('invitation_delivery');
+        $path=parse_url($delivery['url'],PHP_URL_PATH);
+        $this->assertDatabaseMissing('base_users',['email'=>'invite@example.org']);
+        $this->assertDatabaseMissing('base_invitations',['code_hash'=>$delivery['code']]);
+        Auth::logout();
+        $form=['name'=>'Compte fictif','username'=>'Fictif','password'=>'mot-de-passe-2026','password_confirmation'=>'mot-de-passe-2026'];
+        $this->get($path)->assertOk()->assertSee('Vérifier mon invitation');
+        $this->post($path,$form)->assertForbidden();
+        $bad=$delivery['code']==='123456'?'234567':'123456';
+        $this->post($path.'/verifier',['invitation_code'=>$bad])->assertRedirect($path)->assertSessionHasErrors('invitation_code');
+        $this->post($path.'/verifier',['invitation_code'=>$delivery['code']])->assertRedirect($path);
+        $this->get($path)->assertOk()->assertSee('Créer mon compte');
+        $this->post($path,$form)->assertRedirect('/connexion');
+        $user=User::where('username','fictif')->firstOrFail();
+        $this->assertDatabaseHas('base_memberships',['user_id'=>$user->id,'organization_id'=>$org]);
+        $this->get($path)->assertGone();
+        $this->post('/connexion',['identifiant'=>'Fictif','password'=>$form['password']])->assertRedirect('/accueil');
+        $this->get('/accueil')->assertOk();
+    }
+
+    public function test_expired_invitations_and_profiles(): void
+    {
+        [$user,$org]=$this->account('admin');
+        $this->actingAs($user)->withSession(['organization_id'=>$org]);
+        $this->post('/organisation/utilisateurs/inviter',['channel'=>'telegram','recipient'=>'+237 600 00 00 00'])->assertRedirect();
+        $path=parse_url(session('invitation_delivery')['url'],PHP_URL_PATH);
+        $this->get('/profil/parametres')->assertOk()->assertDontSee('Mot de passe actuel')->assertSee('Photo de profil');
+        $this->get('/profil/adresse-email')->assertOk()->assertSee('Mot de passe actuel');
+        $this->get('/profil/photo')->assertNotFound();
+        $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0XQAAAAASUVORK5CYII=');
+        $file=UploadedFile::fake()->createWithContent('profil.png',$png);
+        $this->post('/profil/photo',['photo'=>$file])->assertRedirect('/profil/parametres')->assertSessionHasNoErrors();
+        $this->get('/profil/photo')->assertOk()->assertHeader('Content-Type','image/png');
+        $this->get('/profil/parametres')->assertOk()->assertSee('Votre photo de profil');
+        $this->delete('/profil/photo')->assertRedirect('/profil/parametres');
+        $this->get('/profil/photo')->assertNotFound();
+        Auth::logout();
+        $this->travel(25)->hours();
+        $this->get($path)->assertGone();
+    }
+}
