@@ -10,6 +10,22 @@ Une papeterie peut, par exemple, commander des ramettes à un fournisseur, les r
 - **À intégrer** : la fiche Organisation métier et les vrais modules livrés par les groupes. Les écrans et chiffres de démonstration sont fictifs. L’envoi réel d’e-mails ou de messages Telegram n’est pas raccordé.
 - **Captures d’écran** : à ajouter après validation de l’interface, avec des données fictives uniquement.
 
+## Lancer le socle sur votre PC
+
+1. Tant que le socle n’est pas dans `main`, clonez la branche qui contient l’application :
+
+   ```powershell
+   git clone --branch feat/m01/socle https://github.com/CHARMANTBISSEMOU/Afree-ERP.git
+   ```
+
+2. Dans **VS Code**, choisissez **Fichier → Ouvrir le dossier** et ouvrez le dossier cloné `Afree-ERP`. Vous devez voir `artisan`, `composer.json` et `README.md`. Cliquez sur **Terminal → Nouveau terminal**. Il n’y a pas de fichier PHP à ouvrir ou de script à double-cliquer.
+3. Lancez `composer install`, puis `Copy-Item .env.example .env` et `php artisan key:generate`. Ne recopiez pas `.env.example` si vous avez déjà configuré votre `.env`.
+4. Démarrez PostgreSQL et créez une **base vide dédiée**, différente de vos autres projets. Dans `.env`, renseignez `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` et `DB_PASSWORD`. Lancez ensuite `php artisan migrate` : cette commande crée les tables dans la base, pas la base elle-même.
+5. Avec la version actuellement publiée, créez votre **premier administrateur local** avec `php artisan afree:initialiser papeterie admin@example.test`. Choisissez votre propre mot de passe (au moins 12 caractères), puis confirmez-le. Il n’y a pas de mot de passe commun à la classe. Si votre version affiche **Premier démarrage**, créez plutôt le compte directement dans cet écran ; utilisez une seule des deux méthodes.
+6. Tapez `php artisan serve --host=127.0.0.1 --port=8000`. Laissez le terminal ouvert. Dans votre navigateur, ouvrez [la page locale de connexion](http://127.0.0.1:8000/connexion). Avec la commande de l’étape 5, l’identifiant est `admin@example.test`. Une fois connecté, ouvrez **Télécharger les extensions** pour vérifier que les neuf cartes sont visibles.
+
+Si la commande `artisan` ne trouve pas le fichier, ouvrez un terminal à la racine du dossier cloné. Ne publiez jamais votre `.env`, vos identifiants ni votre base locale.
+
 ## Architecture
 
 **Technologies :** PHP 8.2 ou plus récent, Laravel 12, Blade, PostgreSQL, Git et GitHub. Les tests Laravel peuvent utiliser une base SQLite en mémoire.
