@@ -1,0 +1,41 @@
+{
+  "id": "afree_sales",
+  "name": "Ventes",
+  "version": "1.0.0",
+  "table_prefix": "sales_",
+  "provider": "Afree\\Sales\\SalesServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_catalog": "^1.0",
+      "afree_stock": "^1.0"
+    }
+  },
+  "ui_extensions": [
+    {
+      "target": "sidebar.sales",
+      "id": "sales_quotes",
+      "label": "Devis",
+      "route": "afree.sales.quotes.index",
+      "permission": "afree.modules.afree_sales.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.sales",
+      "id": "sales_orders",
+      "label": "Commandes",
+      "route": "afree.sales.orders.index",
+      "permission": "afree.modules.afree_sales.read",
+      "order": 20
+    },
+    {
+      "target": "sidebar.sales",
+      "id": "sales_deliveries",
+      "label": "Livraisons",
+      "route": "afree.sales.deliveries.index",
+      "permission": "afree.modules.afree_sales.read",
+      "order": 30
+    }
+  ]
+}
