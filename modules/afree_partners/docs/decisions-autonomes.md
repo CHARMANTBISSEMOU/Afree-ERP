@@ -3,6 +3,7 @@
 - Rédigé par : M2-A (chef du module 2)
 - Date : 12/12/2026
 - Base : `main` au commit `0c15dec`
+- Mise à jour : M2-E, 12/12/2026, base `main` au commit `ffbf9d8` (D1, D2 et `module.json`)
 
 ## Pourquoi ce document
 
@@ -20,8 +21,8 @@ ces décisions s'appliquent.
 
 | N° | Sujet | Ce que fait le socle aujourd'hui | Notre décision | Retrait prévu |
 |---|---|---|---|---|
-| D1 | Chargement du module | Il lit seulement `packages/afree-base/demo-catalog` | Chaque membre ajoute **en local** l'autoload `Afree\Partners\` dans `composer.json` et `PartnersServiceProvider` dans `bootstrap/providers.php`. **Ces deux fichiers ne sont jamais commités.** | Le socle charge `modules/*` |
-| D2 | Lancer nos tests | `phpunit.xml` ne contient pas `modules/*/tests` | Commande : `php artisan test modules/afree_partners/tests` | `phpunit.xml` inclut les modules |
+| D1 | Chargement du module | Il charge les modules de `modules/*` qui ont un `module.json` (`docs/raccordement-modules.md`) | Notre `module.json` déclare le module : plus aucune modification locale de `composer.json` ni de `bootstrap/providers.php`. L'option `AFREE_ENABLE_PARTNERS_PILOT` ne sert plus. | Fait |
+| D2 | Lancer nos tests | `phpunit.xml` ne contient pas `modules/*/tests` ; `tests/bootstrap-modules.php` charge les modules | Avec `APP_ENV=testing` et `APP_LOCALE=fr` : `php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_partners/tests` | `phpunit.xml` inclut les modules |
 | D3 | Permissions `partners.*` | Seule `afree.modules.afree_partners.read` est créée, à l'installation | `PartnersGate` : un code fin attribué compte ; tant qu'il n'existe pas en base, la permission du module suffit (réglage `PARTNERS_PERMISSIONS_FALLBACK`). La commande `php artisan partners:permissions --role=admin` crée les 10 codes en local. | Le socle enregistre les permissions déclarées |
 | D4 | Adresses des écrans | Une route générique `/espace/{module}/{tab?}` sert les aperçus | Nos écrans sont sous `/espace/afree_partners/…`, aux mêmes adresses que les menus du socle. Nos routes, chargées dans `boot()`, passent avant la route générique (ADR 0003). | Aucun |
 | D5 | Ordre des contrôles d'accès | Le socle répond 404 pour un module inactif | Membre de l'entreprise (sinon 403), puis module actif (sinon 404), puis permission du module (sinon 403), puis droit fin par rôle (sinon 403) | Aucun |
@@ -38,7 +39,7 @@ ces décisions s'appliquent.
 - **Événements et `DuplicatePartner` :** ils sont dans `src/Domain/Partner/` (dossier de M2-A), pas dans
   `src/Contracts/`, qui appartient à M2-E. M2-E décide s'il les promeut en contrats publics. Il suffit
   alors de déplacer les classes et de changer leur `namespace`.
-- **`module.json` :** fichier de M2-E (tâche E1). Il n'a pas été créé par M2-A.
+- **`module.json` et contrat public :** créés par M2-E (tâche E1), dans `module.json`, `src/Contracts/` et `docs/contracts.md`.
 - **Onglets de la fiche :** une vue Blade suffit pour qu'un onglet apparaisse, sans modifier le travail
   de M2-A. M2-B crée `resources/views/fiche/tabs/contacts.blade.php` et
   `resources/views/fiche/tabs/addresses.blade.php` ; M2-D crée

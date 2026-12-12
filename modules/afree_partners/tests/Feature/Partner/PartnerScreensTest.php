@@ -189,9 +189,11 @@ final class PartnerScreensTest extends TestCase
         $this->actAs($this->memberWith($this->org, ['partners.customer.create', 'partners.supplier.create', 'partners.customer.read']), $this->org);
         $this->get('/espace/afree_partners/nouveau-client')->assertOk()
             ->assertSee('<h1>Ajouter un client</h1>', false)
-            ->assertSee('name="is_customer" value="1" checked', false);
+            ->assertSee('type="hidden" name="is_customer" value="1"', false)
+            ->assertSee('E-mail de facturation')->assertDontSee('E-mail pour les commandes');
         $this->get('/espace/afree_partners/nouveau-fournisseur')->assertOk()
-            ->assertSee('name="is_supplier" value="1" checked', false);
+            ->assertSee('type="hidden" name="is_supplier" value="1"', false)
+            ->assertSee('E-mail pour les commandes')->assertDontSee('E-mail de facturation');
 
         $response = $this->post('/espace/afree_partners/clients', $this->formPayload(['is_customer' => '1', 'is_supplier' => '0']));
         $partner = Partner::query()->sole();
@@ -210,7 +212,9 @@ final class PartnerScreensTest extends TestCase
     {
         $this->actAs($this->memberWith($this->org, ['partners.customer.create']), $this->org);
         $this->get('/espace/afree_partners/nouveau-client')->assertOk()->assertSee('action="'.route('partners.customers.store').'"', false);
-        // La liste « clients » (tâche C2) reste servie par l'aperçu du socle.
-        $this->get('/espace/afree_partners/clients')->assertOk()->assertSee('École Les Acacias');
+        $this->get('/espace/afree_partners/clients')->assertForbidden();
+        $this->actAs($this->memberWith($this->org, ['partners.customer.read']), $this->org);
+        $this->partner();
+        $this->get('/espace/afree_partners/clients')->assertOk()->assertSee('École Les Acacias')->assertDontSee('Données d’illustration');
     }
 }
