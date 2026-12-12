@@ -5,10 +5,12 @@
 @section('page_title', $partner->name.' | Afree-ERP')
 @section('content')
 @php($p = 'partners::partners.')
+@include('partners::directory.styles')
+<div class="pt-workspace">
 <style>.partner-facts{display:grid;grid-template-columns:minmax(9rem,15rem) 1fr;gap:.5rem 1.2rem;margin:0}.partner-facts dt{font-weight:650;color:var(--muted)}.partner-facts dd{margin:0;overflow-wrap:anywhere}@media(max-width:560px){.partner-facts{grid-template-columns:1fr;gap:.15rem}.partner-facts dd{margin-bottom:.6rem}}</style>
 @php($missing = '<span class="muted">'.e(__($p.'not_provided')).'</span>')
-<div class="breadcrumb"><a href="{{ route('afree.home') }}">{{ __($p.'home') }}</a> / <a href="{{ route('afree.module.page', 'afree_partners') }}">{{ __($p.'module') }}</a> / {{ $partner->name }}</div>
-<div class="pagehead">
+<div class="breadcrumb"><a href="{{ route('afree.home') }}">{{ __($p.'home') }}</a> / <a href="{{ route($canReadCustomer ? 'partners.customers.index' : 'partners.suppliers.index') }}">{{ $canReadCustomer ? 'Clients' : 'Fournisseurs' }}</a> / {{ $partner->name }}</div>
+<header class="pt-hero {{ $partner->is_supplier && !$partner->is_customer ? 'pt-supplier' : '' }}">
 <div><div class="eyebrow">{{ __($p.'show.eyebrow') }} · {{ $partner->reference }}</div>
 <h1>{{ $partner->name }}</h1>
 <p>@foreach($partner->roles() as $r)<span class="pill" data-role="{{ $r }}">{{ __($p.'role.'.$r) }}</span> @endforeach
@@ -22,14 +24,14 @@
 <form method="post" action="{{ route('partners.archive', $partner->id) }}" onsubmit="return confirm(@js(__($p.'show.archive_confirm')))">@csrf<button type="submit" class="danger">{{ __($p.'show.archive') }}</button></form>
 @endif
 @endif
-</div></div>
+</div></header>
 @if($errors->any())<div class="error" role="alert"><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
 @if($partner->isArchived())<div class="alert" role="status"><p>{{ __($p.'show.archived_notice', ['date' => $partner->archived_at->format('d/m/Y')]) }}</p></div>@endif
 @if(view()->exists('partners::fiche.alerts.duplicates'))@include('partners::fiche.alerts.duplicates', ['partner' => $partner])@endif
-<nav class="tools" aria-label="{{ __($p.'show.eyebrow') }}">
-<a href="#resume" aria-current="page">{{ __($p.'tabs.summary') }}</a>
-<a href="#contacts">{{ __($p.'tabs.contacts') }}</a>
-<a href="#adresses">{{ __($p.'tabs.addresses') }}</a>
+<nav class="tools afree-photo-shortcuts" aria-label="{{ __($p.'show.eyebrow') }}">
+<a href="#resume" aria-current="page">@includeIf('afree::modules.photo-icon',['name' => 'resume', 'size' => 24])<span>{{ __($p.'tabs.summary') }}</span></a>
+<a href="#contacts">@includeIf('afree::modules.photo-icon',['name' => 'contacts', 'size' => 24])<span>{{ __($p.'tabs.contacts') }}</span></a>
+<a href="#adresses">@includeIf('afree::modules.photo-icon',['name' => 'adresses', 'size' => 24])<span>{{ __($p.'tabs.addresses') }}</span></a>
 </nav>
 <div class="paper" id="resume">
 <h2>{{ __($p.'show.identity') }}</h2>
@@ -46,6 +48,12 @@
 <dt>{{ __($p.'fields.phone') }}</dt><dd>{!! $partner->phone !== null ? e($partner->phone) : $missing !!}</dd>
 <dt>{{ __($p.'fields.website') }}</dt><dd>{!! $partner->website !== null ? '<a href="'.e($partner->website).'" rel="noopener noreferrer" target="_blank">'.e($partner->website).'</a>' : $missing !!}</dd>
 </dl>
+@if($canReadCustomer && $partner->customer_billing_email)
+    <h2 class="section-title">Ventes et facturation</h2><dl class="partner-facts"><dt>E-mail de facturation</dt><dd>{{ $partner->customer_billing_email }}</dd></dl>
+@endif
+@if($canReadSupplier && $partner->supplier_order_email)
+    <h2 class="section-title">Achats et commandes</h2><dl class="partner-facts"><dt>E-mail pour les commandes</dt><dd>{{ $partner->supplier_order_email }}</dd></dl>
+@endif
 @if($partner->notes !== null)<h2 class="section-title">{{ __($p.'fields.notes') }}</h2><p style="white-space:pre-line">{{ $partner->notes }}</p>@endif
 </div>
 <section class="paper" id="contacts" style="margin-top:1rem"><h2>{{ __($p.'tabs.contacts') }}</h2>
@@ -54,4 +62,5 @@
 <section class="paper" id="adresses" style="margin-top:1rem"><h2>{{ __($p.'tabs.addresses') }}</h2>
 @if(view()->exists('partners::fiche.tabs.addresses'))@include('partners::fiche.tabs.addresses', ['partner' => $partner])@else<p class="muted">{{ __($p.'tabs.coming_soon') }}</p>@endif
 </section>
+</div>
 @endsection

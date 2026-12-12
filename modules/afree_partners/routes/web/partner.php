@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Partners\Http\Partner\PartnerController;
+use Afree\Partners\Http\Partner\PartnerDirectoryController;
 use Afree\Partners\Security\EnsurePartnersActive;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,9 @@ Route::middleware([
     RequireActiveOrganization::class, // membre actif de l'entreprise (sinon 403)
     EnsurePartnersActive::class,      // module actif (sinon 404), puis droit d'accès au module (sinon 403)
 ])->prefix('espace/afree_partners')->name('partners.')->group(function (): void {
+    Route::get('clients', PartnerDirectoryController::class)->defaults('role', 'customer')->name('customers.index');
+    Route::get('fournisseurs', PartnerDirectoryController::class)->defaults('role', 'supplier')->name('suppliers.index');
+
     Route::get('nouveau-client', [PartnerController::class, 'create'])->defaults('role', 'customer')->name('customers.create');
     Route::get('nouveau-fournisseur', [PartnerController::class, 'create'])->defaults('role', 'supplier')->name('suppliers.create');
 

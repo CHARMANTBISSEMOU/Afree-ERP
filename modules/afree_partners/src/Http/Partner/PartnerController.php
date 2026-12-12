@@ -71,6 +71,8 @@ final class PartnerController
 
         return view('partners::fiche.show', [
             'partner' => $model,
+            'canReadCustomer' => $model->is_customer && $this->can($request, 'read', ['customer']),
+            'canReadSupplier' => $model->is_supplier && $this->can($request, 'read', ['supplier']),
             'canUpdate' => ! $model->isArchived() && $this->can($request, 'update', $model->roles()),
             'canArchive' => $this->can($request, 'archive', $model->roles()),
         ]);
@@ -88,6 +90,10 @@ final class PartnerController
         return view('partners::fiche.form', [
             'partner' => $model,
             'role' => $model->is_customer ? 'customer' : 'supplier',
+            'rolePermissions' => [
+                'customer' => $this->can($request, 'update', ['customer']),
+                'supplier' => $this->can($request, 'update', ['supplier']),
+            ],
             'action' => route('partners.update', $model->id),
             'title' => __('partners::partners.edit.title', ['name' => $model->name]),
         ]);
