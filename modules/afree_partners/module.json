@@ -1,0 +1,24 @@
+{
+  "id": "afree_partners",
+  "name": "Partenaires",
+  "version": "1.0.0",
+  "table_prefix": "partners_",
+  "provider": "Afree\\Partners\\PartnersServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "permissions": [
+    "partners.customer.read",
+    "partners.customer.create",
+    "partners.customer.update",
+    "partners.customer.archive",
+    "partners.supplier.read",
+    "partners.supplier.create",
+    "partners.supplier.update",
+    "partners.supplier.archive",
+    "partners.import.run",
+    "partners.settings.manage"
+  ]
+}
