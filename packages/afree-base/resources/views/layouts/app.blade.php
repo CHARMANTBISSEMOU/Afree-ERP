@@ -70,6 +70,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .extension-card-copy{display:flex;flex-direction:column;flex:1;padding:.95rem 1rem 1.05rem}.extension-card-copy h2{font-size:1.05rem;margin:0}.extension-card-copy p{flex:1;margin:.38rem 0 .65rem;font-size:.91rem}.extension-card-more{display:flex;justify-content:space-between;gap:.5rem;color:var(--accent);font-size:.88rem;font-weight:730;border-top:1px solid var(--line);padding-top:.55rem}
 .extension-empty{grid-column:1/-1}.extension-install-art{max-width:14rem;margin-bottom:1rem;border-radius:.75rem}.extension-install-art .extension-art{border-radius:inherit}
 @media(prefers-reduced-motion:reduce){.extension-card,.extension-art svg{transition:none}.extension-card:hover,.extension-card:hover svg{transform:none}}
+.extension-art-photo{height:9.5rem}
+.extension-art-photo img{display:block;width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 44%;transition:transform .22s ease}
+.extension-card:hover .extension-art-photo img{transform:scale(1.035)}
+.extension-install-art .extension-art-photo{height:auto;aspect-ratio:16/9}
+@media(prefers-reduced-motion:reduce){.extension-art-photo img{transition:none}.extension-card:hover .extension-art-photo img{transform:none}}
 </style></head><body>
 @auth
 @php($org = request()->attributes->get('organization_id'))
