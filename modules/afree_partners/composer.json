@@ -1,0 +1,28 @@
+{
+    "name": "afree/partners",
+    "description": "Afree-ERP, module 2 : registre unique des clients et des fournisseurs.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "laravel/framework": "^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Afree\\Partners\\": "src/",
+            "Afree\\Partners\\Database\\Factories\\": "database/factories/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Afree\\Partners\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Afree\\Partners\\PartnersServiceProvider"
+            ]
+        }
+    }
+}
