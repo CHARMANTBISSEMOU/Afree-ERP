@@ -17,12 +17,12 @@ final class WorkspaceNavigation
         ],
         'Équipe'=>[['afree_hr','personnel','Employés','RH']],
     ];
-    public function visibleGroups(array $allowed): array
+    public function visibleGroups(array $allowed, ?callable $canUseTab = null): array
     {
         $result=[];
         foreach (self::GROUPS as $group=>$links) {
             foreach ($links as [$module,$tab,$label,$icon]) {
-                if (isset($allowed[$module]['preview']['tabs'][$tab])) {
+                if (isset($allowed[$module]['preview']['tabs'][$tab]) && ($canUseTab === null || $canUseTab($module, $tab))) {
                     $result[$group][]=compact('module','tab','label','icon');
                 }
             }

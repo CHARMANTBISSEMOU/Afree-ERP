@@ -36,6 +36,15 @@ final class ModuleLifecycleTest extends TestCase
         $this->post('/modules/'.$id.'/installer')->assertRedirect('/modules/'.$id.'/prete')->assertSessionHasNoErrors();
         $this->get('/modules/'.$id.'/prete')->assertOk()->assertSee('Ouvrir l’extension')->assertSee('Fermer');
     }
+    private function grantCatalogToAdmin(string ...$codes): void
+    {
+        $role = DB::table('base_roles')->where('code', 'admin')->value('id');
+        foreach ($codes as $code) {
+            DB::table('base_permissions')->insertOrIgnore(['code' => $code]);
+            $permission = DB::table('base_permissions')->where('code', $code)->value('id');
+            DB::table('base_role_permissions')->insertOrIgnore(['role_id' => $role, 'permission_id' => $permission]);
+        }
+    }
     private function stamp(string $org,string $id): string
     {
         $entries=app(ModuleLifecycle::class)->entries($org);
@@ -58,7 +67,20 @@ final class ModuleLifecycleTest extends TestCase
         $this->install('afree_catalog');
         $this->get('/modules')->assertOk()->assertDontSee('href="'.route('afree.modules.details','afree_catalog').'"',false);
         $this->get('/espace/afree_catalog')->assertOk()->assertSee('<h1>Catalogue</h1>',false);
-        $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Ajouter un produit</h1>',false);
+        if (\Illuminate\Support\Facades\Route::has('catalog.products.index')) {
+            // Installer ou administrer les extensions ne donne pas les droits métier.
+            $this->get('/accueil')->assertOk()->assertDontSee('/espace/afree_catalog/produits', false);
+            $this->get('/espace/afree_catalog/produits')->assertForbidden();
+            $this->get('/espace/afree_catalog/nouveau-produit')->assertForbidden();
+            $this->grantCatalogToAdmin('catalog.product.read');
+            $this->get('/accueil')->assertOk()->assertSee('/espace/afree_catalog/produits', false);
+            $this->get('/espace/afree_catalog/produits')->assertOk()->assertSee('<h1>Produits</h1>', false);
+            $this->get('/espace/afree_catalog/nouveau-produit')->assertForbidden();
+            $this->grantCatalogToAdmin('catalog.product.create');
+            $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Nouveau produit</h1>', false);
+        } else {
+            $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Ajouter un produit</h1>', false);
+        }
         $this->get('/espace/afree_catalog/services')->assertOk()->assertSee('<h1>Services</h1>',false);
         $this->get('/espace/afree_catalog/toto')->assertNotFound();
         $this->install('afree_catalog');
@@ -119,6 +141,9 @@ final class ModuleLifecycleTest extends TestCase
         app(ModuleLifecycle::class)->enablePreviews($org);
         $entries=app(ModuleLifecycle::class)->entries($org);
         $this->assertCount(10,$entries);
+        if (\Illuminate\Support\Facades\Route::has('catalog.products.index')) {
+            $this->grantCatalogToAdmin('catalog.product.read', 'catalog.product.create', 'catalog.price.update', 'catalog.category.manage', 'catalog.unit.manage', 'catalog.taxrate.manage');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) { $this->get('/espace/'.$key.'/'.$slug)->assertOk(); }
