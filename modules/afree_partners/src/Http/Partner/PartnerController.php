@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Afree\Partners\Http\Partner;
 
 use Afree\Partners\Application\Partner\Actor;
+use Afree\Partners\Application\Partner\ArchivePartner;
 use Afree\Partners\Application\Partner\CreatePartner;
+use Afree\Partners\Application\Partner\ReactivatePartner;
 use Afree\Partners\Application\Partner\UpdatePartner;
 use Afree\Partners\Domain\Partner\DuplicatePartner;
 use Afree\Partners\Domain\Partner\Partner;
@@ -17,7 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Écrans et réponses JSON de la fiche partenaire (tâches A3 et A4 ; l’archivage arrive avec A5).
+/** Écrans et réponses JSON de la fiche partenaire (tâches A3, A4, A5).
  *
  * Concepts POO / PHP utilisés :
  * - Contrôleur « mince » : il traduit HTTP <-> cas d'usage et ne contient aucune règle métier.
@@ -70,6 +72,7 @@ final class PartnerController
         return view('partners::fiche.show', [
             'partner' => $model,
             'canUpdate' => ! $model->isArchived() && $this->can($request, 'update', $model->roles()),
+            'canArchive' => $this->can($request, 'archive', $model->roles()),
         ]);
     }
 
@@ -108,6 +111,34 @@ final class PartnerController
 
         return redirect()->route('partners.show', $model->id)
             ->with('module_status', __('partners::partners.flash.updated', ['reference' => $model->reference]));
+    }
+
+    public function archive(Request $request, ArchivePartner $archive, string $partner): Response
+    {
+        $model = $this->find($request, $partner);
+        abort_unless($this->can($request, 'archive', $model->roles()), 403);
+        $model = $archive->handle($model, Actor::fromRequest($request));
+
+        return $this->afterStatusChange($request, $model, 'archived');
+    }
+
+    public function reactivate(Request $request, ReactivatePartner $reactivate, string $partner): Response
+    {
+        $model = $this->find($request, $partner);
+        abort_unless($this->can($request, 'archive', $model->roles()), 403);
+        $model = $reactivate->handle($model, Actor::fromRequest($request));
+
+        return $this->afterStatusChange($request, $model, 'reactivated');
+    }
+
+    private function afterStatusChange(Request $request, Partner $partner, string $flash): Response
+    {
+        if ($request->expectsJson()) {
+            return (new PartnerResource($partner))->response();
+        }
+
+        return redirect()->route('partners.show', $partner->id)
+            ->with('module_status', __('partners::partners.flash.'.$flash, ['reference' => $partner->reference]));
     }
 
     /** Recherche toujours limitée à l'organisation courante : une fiche d'une autre entreprise donne 404. */

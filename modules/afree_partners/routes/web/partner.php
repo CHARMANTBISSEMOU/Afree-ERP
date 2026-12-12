@@ -30,6 +30,8 @@ Route::middleware([
         Route::get('modifier', [PartnerController::class, 'edit'])->name('edit');
         Route::middleware('throttle:30,1')->group(function (): void {
             Route::put('/', [PartnerController::class, 'update'])->name('update');
+            Route::post('archiver', [PartnerController::class, 'archive'])->name('archive');
+            Route::post('reactiver', [PartnerController::class, 'reactivate'])->name('reactivate');
         });
     });
 });

@@ -15,6 +15,13 @@
 <span class="pill" data-status="{{ $partner->status->value }}">{{ __($p.'status.'.$partner->status->value) }}</span></p></div>
 <div class="buttons">
 @if($canUpdate)<a class="btn" href="{{ route('partners.edit', $partner->id) }}">{{ __($p.'show.edit') }}</a>@endif
+@if($canArchive)
+@if($partner->isArchived())
+<form method="post" action="{{ route('partners.reactivate', $partner->id) }}">@csrf<button type="submit" class="secondary">{{ __($p.'show.reactivate') }}</button></form>
+@else
+<form method="post" action="{{ route('partners.archive', $partner->id) }}" onsubmit="return confirm(@js(__($p.'show.archive_confirm')))">@csrf<button type="submit" class="danger">{{ __($p.'show.archive') }}</button></form>
+@endif
+@endif
 </div></div>
 @if($errors->any())<div class="error" role="alert"><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
 @if($partner->isArchived())<div class="alert" role="status"><p>{{ __($p.'show.archived_notice', ['date' => $partner->archived_at->format('d/m/Y')]) }}</p></div>@endif
