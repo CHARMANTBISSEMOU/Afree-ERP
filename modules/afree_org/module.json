@@ -1,0 +1,22 @@
+{
+  "id": "afree_org",
+  "name": "Organisation",
+  "version": "1.0.0",
+  "table_prefix": "org_",
+  "provider": "Afree\\Organisation\\FournisseurServices",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "permissions": [
+    {
+      "code": "org.profil.lire",
+      "label": "Consulter le profil de l’organisation"
+    },
+    {
+      "code": "org.profil.modifier",
+      "label": "Modifier le profil de l’organisation"
+    }
+  ]
+}
