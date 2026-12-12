@@ -6,15 +6,18 @@ namespace Afree\Partners\Http\Partner;
 
 use Afree\Partners\Application\Partner\Actor;
 use Afree\Partners\Application\Partner\CreatePartner;
+use Afree\Partners\Application\Partner\UpdatePartner;
 use Afree\Partners\Domain\Partner\DuplicatePartner;
 use Afree\Partners\Domain\Partner\Partner;
 use Afree\Partners\Domain\Partner\PartnerRuleViolation;
 use Afree\Partners\Security\PartnersGate;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Écrans et réponses JSON de la fiche partenaire (tâche A3 : création et lecture JSON ; écrans en A4, archivage en A5).
+/** Écrans et réponses JSON de la fiche partenaire (tâches A3 et A4 ; l’archivage arrive avec A5).
  *
  * Concepts POO / PHP utilisés :
  * - Contrôleur « mince » : il traduit HTTP <-> cas d'usage et ne contient aucune règle métier.
@@ -27,6 +30,18 @@ use Symfony\Component\HttpFoundation\Response;
 final class PartnerController
 {
     public function __construct(private readonly PartnersGate $gate) {}
+
+    public function create(Request $request, string $role): View
+    {
+        abort_unless($this->gate->allows($this->userId($request), $this->org($request), PartnersGate::code($role, 'create')), 403);
+
+        return view('partners::fiche.form', [
+            'partner' => null,
+            'role' => $role,
+            'action' => route($role === 'supplier' ? 'partners.suppliers.store' : 'partners.customers.store'),
+            'title' => __('partners::partners.create.'.$role),
+        ]);
+    }
 
     public function store(StorePartnerRequest $request, CreatePartner $create, string $role): Response
     {
@@ -44,19 +59,67 @@ final class PartnerController
             ->with('module_status', __('partners::partners.flash.created', ['reference' => $partner->reference]));
     }
 
-    public function show(Request $request, string $partner): JsonResponse
+    public function show(Request $request, string $partner): View|JsonResponse
     {
         $model = $this->find($request, $partner);
         abort_unless($this->gate->allowsAny($this->userId($request), $this->org($request), 'read', $model->roles()), 403);
+        if ($request->expectsJson()) {
+            return (new PartnerResource($model))->response();
+        }
 
-        // Tâche A3 : lecture JSON seulement ; la page HTML de la fiche arrive avec A4.
-        return (new PartnerResource($model))->response();
+        return view('partners::fiche.show', [
+            'partner' => $model,
+            'canUpdate' => ! $model->isArchived() && $this->can($request, 'update', $model->roles()),
+        ]);
+    }
+
+    public function edit(Request $request, string $partner): View|RedirectResponse
+    {
+        $model = $this->find($request, $partner);
+        abort_unless($this->can($request, 'update', $model->roles()), 403);
+        if ($model->isArchived()) {
+            return redirect()->route('partners.show', $model->id)
+                ->withErrors(['status' => __('partners::partners.errors.archived')]);
+        }
+
+        return view('partners::fiche.form', [
+            'partner' => $model,
+            'role' => $model->is_customer ? 'customer' : 'supplier',
+            'action' => route('partners.update', $model->id),
+            'title' => __('partners::partners.edit.title', ['name' => $model->name]),
+        ]);
+    }
+
+    public function update(UpdatePartnerRequest $request, UpdatePartner $update, string $partner): Response
+    {
+        $model = $this->find($request, $partner);
+        $input = $request->toInput();
+        // Il faut le droit de modifier pour chaque rôle touché : rôles actuels et rôles demandés.
+        $roles = array_values(array_unique([...$model->roles(), ...$input->roles()]));
+        abort_unless($this->can($request, 'update', $roles), 403);
+        try {
+            $model = $update->handle($model, $input, Actor::fromRequest($request));
+        } catch (DuplicatePartner|PartnerRuleViolation $e) {
+            return $this->refuse($request, $e);
+        }
+        if ($request->expectsJson()) {
+            return (new PartnerResource($model))->response();
+        }
+
+        return redirect()->route('partners.show', $model->id)
+            ->with('module_status', __('partners::partners.flash.updated', ['reference' => $model->reference]));
     }
 
     /** Recherche toujours limitée à l'organisation courante : une fiche d'une autre entreprise donne 404. */
     private function find(Request $request, string $id): Partner
     {
         return Partner::query()->forOrganization($this->org($request))->findOrFail($id);
+    }
+
+    /** @param list<string> $roles */
+    private function can(Request $request, string $action, array $roles): bool
+    {
+        return $this->gate->allowsAll($this->userId($request), $this->org($request), $action, $roles);
     }
 
     private function refuse(Request $request, DuplicatePartner|PartnerRuleViolation $e): Response

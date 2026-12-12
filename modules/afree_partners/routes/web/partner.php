@@ -17,6 +17,9 @@ Route::middleware([
     RequireActiveOrganization::class, // membre actif de l'entreprise (sinon 403)
     EnsurePartnersActive::class,      // module actif (sinon 404), puis droit d'accès au module (sinon 403)
 ])->prefix('espace/afree_partners')->name('partners.')->group(function (): void {
+    Route::get('nouveau-client', [PartnerController::class, 'create'])->defaults('role', 'customer')->name('customers.create');
+    Route::get('nouveau-fournisseur', [PartnerController::class, 'create'])->defaults('role', 'supplier')->name('suppliers.create');
+
     Route::middleware('throttle:30,1')->group(function (): void {
         Route::post('clients', [PartnerController::class, 'store'])->defaults('role', 'customer')->name('customers.store');
         Route::post('fournisseurs', [PartnerController::class, 'store'])->defaults('role', 'supplier')->name('suppliers.store');
@@ -24,5 +27,9 @@ Route::middleware([
 
     Route::prefix('fiche/{partner}')->whereUuid('partner')->group(function (): void {
         Route::get('/', [PartnerController::class, 'show'])->name('show');
+        Route::get('modifier', [PartnerController::class, 'edit'])->name('edit');
+        Route::middleware('throttle:30,1')->group(function (): void {
+            Route::put('/', [PartnerController::class, 'update'])->name('update');
+        });
     });
 });
