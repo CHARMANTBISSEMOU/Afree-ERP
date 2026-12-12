@@ -34,6 +34,8 @@ abstract class PartnerRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+().\s-]{6,40}$/'],
             'website' => ['nullable', 'string', 'url:http,https', 'max:190'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'customer_billing_email' => ['exclude_unless:is_customer,true,1', 'nullable', 'string', 'email', 'max:190'],
+            'supplier_order_email' => ['exclude_unless:is_supplier,true,1', 'nullable', 'string', 'email', 'max:190'],
         ];
     }
 
