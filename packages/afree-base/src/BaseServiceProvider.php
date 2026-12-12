@@ -6,6 +6,15 @@ use Afree\Base\Modules\ListModules;
 use Illuminate\Support\ServiceProvider;
 final class BaseServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $pilots = [];
+        if ($this->app->environment('local', 'testing') && config('afree-module-providers.partners_pilot') === true) {
+            $pilots['afree_partners'] = 'Afree\Partners\PartnersServiceProvider';
+        }
+        (new \Afree\Base\Modules\RepositoryProviders())->register($this->app, base_path('modules'), $pilots);
+    }
+
     public function boot(): void
     {
         $this->loadMigrationsFrom(__DIR__.'/../migrations');
