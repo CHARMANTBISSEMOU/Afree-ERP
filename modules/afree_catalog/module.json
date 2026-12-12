@@ -1,0 +1,49 @@
+{
+  "id": "afree_catalog",
+  "name": "Catalogue",
+  "version": "1.0.0",
+  "table_prefix": "catalog_",
+  "provider": "Afree\\Catalog\\CatalogServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "permissions": [
+    "catalog.product.read",
+    "catalog.product.create",
+    "catalog.product.update",
+    "catalog.product.archive",
+    "catalog.price.update",
+    "catalog.taxrate.manage",
+    "catalog.category.manage",
+    "catalog.unit.manage",
+    "catalog.cost.read"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.catalog",
+      "id": "catalog.products",
+      "label": "Produits",
+      "route": "catalog.products.index",
+      "permission": "catalog.product.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.catalog",
+      "id": "catalog.services",
+      "label": "Services",
+      "route": "catalog.services.index",
+      "permission": "catalog.product.read",
+      "order": 20
+    },
+    {
+      "target": "sidebar.catalog",
+      "id": "catalog.settings",
+      "label": "Paramètres du catalogue",
+      "route": "catalog.settings.index",
+      "permission": "catalog.price.update",
+      "order": 30
+    }
+  ]
+}
