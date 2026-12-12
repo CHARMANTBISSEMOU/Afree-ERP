@@ -18,9 +18,9 @@
 @if(!$activeTab)
 <div class="grid">@foreach($tools as $slug=>$tool)<a class="tile" href="{{ $tool['url'] }}"><h2>{{ $tool['label'] }}</h2><span class="more">Ouvrir →</span></a>@endforeach</div>
 @else
-<nav aria-label="Pages de {{ $module['name'] }}" class="tools">@foreach($tools as $slug=>$tool)
+<nav aria-label="Pages de {{ $module['name'] }}" class="tools afree-photo-shortcuts">@foreach($tools as $slug=>$tool)
 @if(!$isTask && isset($details['tasks'][$slug])) @continue @endif
-<a href="{{ $tool['url'] }}" @if($slug===$activeTab)aria-current="page"@endif>{{ $tool['label'] }}</a>@endforeach</nav>
+<a href="{{ $tool['url'] }}" @if($slug===$activeTab)aria-current="page"@endif>@include('afree::modules.photo-icon',['name' => $slug, 'moduleId' => $module['id'], 'size' => 24])<span>{{ $tool['label'] }}</span></a>@endforeach</nav>
 @if($isTask)<div class="sample"><h2>{{ $activeTab==='creer-facture'?'Nouvelle facture':'Aperçu de l’action' }}</h2>
 @if($activeTab==='creer-facture')
 <label for="client-example">Client</label><input id="client-example" value="{{ \Afree\Base\Modules\PreviewInvoice::CUSTOMER }}" readonly>
