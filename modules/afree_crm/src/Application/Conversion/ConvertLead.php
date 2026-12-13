@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * Convertit un prospect accepté en client, uniquement par le contrat public de Partenaires.
+ * Convertit un prospect accepté (statut « qualified ») en client, uniquement par le contrat public de Partenaires.
  *
  * - Un prospect déjà converti renvoie son client : aucun nouvel appel à Partenaires.
  * - La création utilise un requestId stable (crm:prospect:<id>:conversion) : un double clic ou un
@@ -53,7 +53,8 @@ final class ConvertLead
             if ($lead->converted_partner_id !== null) {
                 return ConversionResult::alreadyConverted((string) $lead->converted_partner_id);
             }
-            if ($lead->status === 'disqualified') {
+            // Seul un prospect accepté (« qualifié ») devient client.
+            if ($lead->status !== 'qualified') {
                 return ConversionResult::failed(ConversionOutcome::NotConvertible);
             }
 

@@ -18,6 +18,6 @@ enum ConversionOutcome: string
     case CustomerNotFound = 'customer_not_found';
     /** Données refusées par Partenaires (nom, e-mail, téléphone ou NIU). */
     case InvalidData = 'invalid_data';
-    /** Prospect « non retenu » : il doit être requalifié avant d'être converti. */
+    /** Le prospect n'est pas encore accepté (statut « qualifié ») : on ne le convertit pas. */
     case NotConvertible = 'not_convertible';
 }
