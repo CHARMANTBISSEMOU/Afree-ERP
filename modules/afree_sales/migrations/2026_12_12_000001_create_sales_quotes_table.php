@@ -14,6 +14,10 @@ return new class extends Migration
             $table->string('number', 50);
             $table->uuid('customer_id');              // identifiant prévalidé par contrat, sans FK vers partners_
             $table->string('customer_name', 255);     // instantané pour l'historique (client archivé)
+            $table->string('customer_reference', 50)->nullable();
+            $table->string('customer_tax_id', 50)->nullable();
+            $table->json('billing_address_snapshot')->nullable();
+            $table->unsignedSmallInteger('payment_term_days')->nullable();
             $table->date('issued_on');
             $table->date('valid_until');
             $table->string('status', 20)->default('draft');
