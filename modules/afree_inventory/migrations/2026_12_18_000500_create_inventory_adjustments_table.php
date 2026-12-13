@@ -34,7 +34,10 @@ return new class extends Migration
                 ->on('inventory_warehouses');
         });
 
-        DB::statement("ALTER TABLE inventory_adjustments ADD CONSTRAINT inventory_adjustments_status_chk CHECK (status IN ('draft','validated','cancelled'))");
+        // Contrainte CHECK : PostgreSQL seulement (les tests tournent sur SQLite, qui ne sait pas l'ajouter après coup).
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement("ALTER TABLE inventory_adjustments ADD CONSTRAINT inventory_adjustments_status_chk CHECK (status IN ('draft','validated','cancelled'))");
+        }
     }
 
     public function down(): void

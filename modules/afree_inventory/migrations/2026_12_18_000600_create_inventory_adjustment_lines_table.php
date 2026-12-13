@@ -34,7 +34,10 @@ return new class extends Migration
                 ->cascadeOnDelete();
         });
 
-        DB::statement('ALTER TABLE inventory_adjustment_lines ADD CONSTRAINT inventory_adjustment_lines_qty_chk CHECK (expected_qty >= 0 AND (counted_qty IS NULL OR counted_qty >= 0))');
+        // Contrainte CHECK : PostgreSQL seulement (les tests tournent sur SQLite, qui ne sait pas l'ajouter après coup).
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE inventory_adjustment_lines ADD CONSTRAINT inventory_adjustment_lines_qty_chk CHECK (expected_qty >= 0 AND (counted_qty IS NULL OR counted_qty >= 0))');
+        }
     }
 
     public function down(): void

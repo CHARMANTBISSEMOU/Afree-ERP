@@ -143,7 +143,9 @@ final class AdjustmentService
     /** Numéro lisible INV-2026-0001, unique par entreprise (verrou pour éviter deux numéros identiques). */
     private function nextReference(string $organizationId): string
     {
-        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['inventory_adjustments:'.$organizationId]);
+        if (DB::getDriverName() === 'pgsql') {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['inventory_adjustments:'.$organizationId]);
+        }
 
         $prefix = 'INV-'.now()->format('Y').'-';
         $last = StockAdjustment::query()
