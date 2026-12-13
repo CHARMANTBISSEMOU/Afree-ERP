@@ -35,6 +35,19 @@ final class QuoteWorkflowTest extends TestCase
         (new QuoteWorkflow())->accept(QuoteStatus::Sent, $this->day('2026-12-31'), $this->day('2027-01-01'));
     }
 
+    public function test_devis_brouillon_non_acceptable_ni_refusable(): void
+    {
+        $w = new QuoteWorkflow();
+        foreach (['accept', 'reject'] as $action) {
+            try {
+                $w->$action(QuoteStatus::Draft, $this->day('2026-12-31'), $this->day('2026-12-20'));
+                $this->fail('Un brouillon ne doit pas être '.$action);
+            } catch (QuoteTransitionException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
     public function test_devis_deja_refuse_non_acceptable(): void
     {
         $this->expectException(QuoteTransitionException::class);

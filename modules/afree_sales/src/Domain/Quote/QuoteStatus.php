@@ -18,7 +18,7 @@ enum QuoteStatus: string
     public function allowedNext(): array
     {
         return match ($this) {
-            self::Draft => [self::Sent, self::Accepted, self::Rejected, self::Expired],
+            self::Draft => [self::Sent, self::Expired],
             self::Sent => [self::Accepted, self::Rejected, self::Expired],
             self::Accepted, self::Rejected, self::Expired => [],
         };
