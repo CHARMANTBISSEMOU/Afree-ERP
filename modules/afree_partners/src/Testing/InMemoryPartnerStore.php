@@ -35,6 +35,9 @@ final class InMemoryPartnerStore
     /** @var array<string, int> dernier numéro de référence par organisation, préfixe et année */
     private array $sequences = [];
 
+    /** @var array<string, array<string, string>> fiche obtenue, par organisation puis identifiant de demande */
+    private array $requests = [];
+
     /**
      * Ajoute une fiche active et renvoie son identifiant.
      *
@@ -83,6 +86,16 @@ final class InMemoryPartnerStore
         );
 
         return $id;
+    }
+
+    public function partnerIdForRequest(string $organizationId, string $requestId): ?string
+    {
+        return $this->requests[$organizationId][$requestId] ?? null;
+    }
+
+    public function rememberRequest(string $organizationId, string $requestId, string $partnerId): void
+    {
+        $this->requests[$organizationId][$requestId] = $partnerId;
     }
 
     /** @throws PartnerNotFound */

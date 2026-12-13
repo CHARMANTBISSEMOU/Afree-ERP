@@ -57,7 +57,7 @@ final class InMemoryCommandTest extends TestCase
     {
         $customer = (new InMemoryCustomerCommand($this->store))->create(
             'org-a',
-            new NewCustomerData(' Ets Mbarga ', 1, taxId: ' m123 ', email: 'A@B.CM', phone: ' '),
+            new NewCustomerData(' Ets Mbarga ', 1, 'demande-1', taxId: ' m123 ', email: 'A@B.CM', phone: ' '),
         );
 
         $this->assertSame(['Ets Mbarga', 'M123', 'a@b.cm', null], [$customer->name, $customer->taxId, $customer->email, $customer->phone]);
@@ -65,17 +65,38 @@ final class InMemoryCommandTest extends TestCase
         $this->assertTrue((new InMemoryCustomerQuery($this->store))->exists('org-a', $customer->id));
     }
 
+    public function test_replaying_a_request_without_tax_id_creates_only_one_customer(): void
+    {
+        $command = new InMemoryCustomerCommand($this->store);
+        $data = new NewCustomerData('Prospect', 1, 'crm:prospect:42:conversion');
+
+        $first = $command->create('org-a', $data);
+        $second = $command->create('org-a', $data);
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertCount(1, $this->store->all('org-a'));
+    }
+
+    public function test_requests_are_not_deduplicated_by_name_or_across_organizations(): void
+    {
+        $command = new InMemoryCustomerCommand($this->store);
+        $first = $command->create('org-a', new NewCustomerData('Prospect', 1, 'demande-a'));
+
+        $this->assertNotSame($first->id, $command->create('org-a', new NewCustomerData('Prospect', 1, 'demande-b'))->id);
+        $this->assertNotSame($first->id, $command->create('org-b', new NewCustomerData('Prospect', 1, 'demande-a'))->id);
+    }
+
     public function test_command_adds_the_customer_role_to_an_active_supplier(): void
     {
         $id = $this->store->addPartner('org-a', 'Fournisseur', isCustomer: false, isSupplier: true, taxId: 'M123');
         $command = new InMemoryCustomerCommand($this->store);
 
-        $customer = $command->create('org-a', new NewCustomerData('Autre nom', 1, taxId: 'm123'));
+        $customer = $command->create('org-a', new NewCustomerData('Autre nom', 1, 'demande-2', taxId: 'm123'));
 
         $this->assertSame([$id, 'Fournisseur'], [$customer->id, $customer->name]);
         $this->assertStringStartsWith('FRN-', $customer->reference);
         // Le même NIU dans une autre organisation crée une autre fiche.
-        $this->assertNotSame($id, $command->create('org-b', new NewCustomerData('X', 1, taxId: 'M123'))->id);
+        $this->assertNotSame($id, $command->create('org-b', new NewCustomerData('X', 1, 'demande-3', taxId: 'M123'))->id);
     }
 
     public function test_command_refuses_a_tax_id_already_used_by_a_customer(): void
@@ -83,7 +104,7 @@ final class InMemoryCommandTest extends TestCase
         $id = $this->store->addPartner('org-a', 'Client', taxId: 'M123');
 
         try {
-            (new InMemoryCustomerCommand($this->store))->create('org-a', new NewCustomerData('Doublon', 1, taxId: 'm123'));
+            (new InMemoryCustomerCommand($this->store))->create('org-a', new NewCustomerData('Doublon', 1, 'demande-4', taxId: 'm123'));
             $this->fail('Le doublon doit être refusé.');
         } catch (DuplicatePartner $e) {
             $this->assertSame($id, $e->existingId);
@@ -96,7 +117,7 @@ final class InMemoryCommandTest extends TestCase
         $this->store->archive('org-a', $id);
 
         $this->expectException(PartnerArchived::class);
-        (new InMemoryCustomerCommand($this->store))->create('org-a', new NewCustomerData('Ancien', 1, taxId: 'M123'));
+        (new InMemoryCustomerCommand($this->store))->create('org-a', new NewCustomerData('Ancien', 1, 'demande-5', taxId: 'M123'));
     }
 
     public function test_search_ignores_archived_partners(): void

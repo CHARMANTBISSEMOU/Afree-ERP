@@ -27,6 +27,12 @@ final class InMemoryCustomerCommand implements CustomerCommand
 
     public function create(string $organizationId, NewCustomerData $data): CustomerSummary
     {
+        $query = new InMemoryCustomerQuery($this->store);
+        $replayed = $this->store->partnerIdForRequest($organizationId, $data->requestId);
+        if ($replayed !== null) {
+            return $query->requireActive($organizationId, $replayed);
+        }
+
         PartnerKind::from($data->kind);
         $taxId = PartnerRules::normalizeTaxId($data->taxId);
         $existing = $this->store->findByTaxId($organizationId, $taxId);
@@ -51,6 +57,8 @@ final class InMemoryCustomerCommand implements CustomerCommand
             $id = $existing->id;
         }
 
-        return (new InMemoryCustomerQuery($this->store))->requireActive($organizationId, $id);
+        $this->store->rememberRequest($organizationId, $data->requestId, $id);
+
+        return $query->requireActive($organizationId, $id);
     }
 }

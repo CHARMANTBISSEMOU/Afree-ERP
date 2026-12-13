@@ -6,12 +6,18 @@ namespace Afree\Partners\Contracts\Dto;
 
 use InvalidArgumentException;
 
-/** Ce qu'un autre module fournit pour créer un client. kind : 'company' ou 'individual'. */
+/**
+ * Ce qu'un autre module fournit pour créer un client. kind : 'company' ou 'individual'.
+ *
+ * requestId identifie la demande : l'appelant le choisit et renvoie la même valeur à chaque nouvel essai.
+ * Exemple pour le CRM : « crm:prospect:42:conversion ».
+ */
 final readonly class NewCustomerData
 {
     public function __construct(
         public string $name,
         public int $actorUserId,
+        public string $requestId,
         public string $kind = 'company',
         public ?string $taxId = null,
         public ?string $email = null,
@@ -20,6 +26,7 @@ final readonly class NewCustomerData
     ) {
         // Vérifié ici : le faux et la vraie commande refusent les mêmes données.
         $valid = trim($name) !== '' && mb_strlen(trim($name)) <= 190
+            && trim($requestId) !== '' && mb_strlen($requestId) <= 100
             && in_array($kind, ['company', 'individual'], true)
             && mb_strlen(trim((string) $taxId)) <= 50
             && mb_strlen(trim((string) $phone)) <= 40
