@@ -15,7 +15,7 @@ return new class extends Migration {
             $t->uuid('product_id');
             $t->uuid('warehouse_id');
             $t->string('type', 16);            // receipt, issue, transfer_out, transfer_in
-            $t->decimal('quantity', 14, 3);    // toujours > 0
+            $t->decimal('quantity', 15, 3);    // toujours > 0, même précision que le niveau
             $t->string('reason', 255);
             $t->string('source_reference', 120)->nullable();
             $t->string('idempotency_key', 120)->nullable();

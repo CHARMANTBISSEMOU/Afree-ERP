@@ -35,6 +35,9 @@ return new class extends Migration
         });
 
         if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE inventory_stock_levels ADD CONSTRAINT inventory_stock_levels_physical_nonnegative CHECK (physical_qty >= 0)');
+            DB::statement('ALTER TABLE inventory_stock_levels ADD CONSTRAINT inventory_stock_levels_reserved_nonnegative CHECK (reserved_qty >= 0)');
+            DB::statement('ALTER TABLE inventory_stock_levels ADD CONSTRAINT inventory_stock_levels_reserved_within_physical CHECK (reserved_qty <= physical_qty)');
             DB::statement("ALTER TABLE inventory_reservations ADD CONSTRAINT inventory_reservations_quantity_positive CHECK (quantity > 0)");
             DB::statement("ALTER TABLE inventory_reservations ADD CONSTRAINT inventory_reservations_status_valid CHECK (status IN ('reserved','released','committed'))");
         }
@@ -43,5 +46,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('inventory_reservations');
+
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE inventory_stock_levels DROP CONSTRAINT IF EXISTS inventory_stock_levels_physical_nonnegative');
+            DB::statement('ALTER TABLE inventory_stock_levels DROP CONSTRAINT IF EXISTS inventory_stock_levels_reserved_nonnegative');
+            DB::statement('ALTER TABLE inventory_stock_levels DROP CONSTRAINT IF EXISTS inventory_stock_levels_reserved_within_physical');
+        }
     }
 };
