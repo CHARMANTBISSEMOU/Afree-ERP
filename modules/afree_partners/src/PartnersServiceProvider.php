@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Afree\Partners;
 
+use Afree\Partners\Application\Commands\CreateCustomer;
 use Afree\Partners\Console\SyncPartnerPermissions;
+use Afree\Partners\Contracts\Services\CustomerCommand;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -23,6 +25,9 @@ final class PartnersServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/partners.php', 'partners');
+
+        // Contrats publics : les autres modules demandent l'interface, le conteneur fournit la classe.
+        $this->app->bind(CustomerCommand::class, CreateCustomer::class);
     }
 
     public function boot(): void
