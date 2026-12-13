@@ -6,7 +6,7 @@ namespace Afree\Hr\Tests\Unit\Domain\Attendance;
 use Afree\Hr\Domain\Attendance\AttendanceException;
 use Afree\Hr\Domain\Attendance\AttendanceRecord;
 use DateTimeImmutable;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 final class AttendanceRecordTest extends TestCase
 {
