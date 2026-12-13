@@ -14,9 +14,15 @@ final readonly class AlertCandidate
         public string $message,
     ) {}
 
-    /** Clé de déduplication : une seule alerte par règle et par source, pour une organisation. */
+    /** Clé de déduplication d'une règle et d'une source (sans l'organisation). */
+    public static function keyFor(string $ruleCode, string $sourceId): string
+    {
+        return $ruleCode.':'.$sourceId;
+    }
+
+    /** Clé de déduplication : une seule alerte active par règle et par source, pour une organisation. */
     public function dedupKey(): string
     {
-        return $this->ruleCode.':'.$this->sourceId;
+        return self::keyFor($this->ruleCode, $this->sourceId);
     }
 }
