@@ -32,7 +32,7 @@ final class InMemoryPartnerStore
     /** @var array<string, array{organizationId: string, active: bool, summary: PaymentTermSummary}> */
     private array $paymentTerms = [];
 
-    /** @var array<string, int> dernier numéro de référence par organisation et préfixe */
+    /** @var array<string, int> dernier numéro de référence par organisation, préfixe et année */
     private array $sequences = [];
 
     /**
@@ -61,14 +61,15 @@ final class InMemoryPartnerStore
         }
 
         $prefix = $isCustomer ? 'CLI' : 'FRN';
-        $key = $organizationId.'/'.$prefix;
+        $year = (int) now()->year;
+        $key = $organizationId.'/'.$prefix.'/'.$year;
         $this->sequences[$key] = ($this->sequences[$key] ?? 0) + 1;
 
         $id = (string) Str::uuid7();
         $this->partners[$id] = new InMemoryPartner(
             $id,
             $organizationId,
-            PartnerRules::formatReference($prefix, (int) now()->year, $this->sequences[$key]),
+            PartnerRules::formatReference($prefix, $year, $this->sequences[$key]),
             $name,
             $isCustomer,
             $isSupplier,

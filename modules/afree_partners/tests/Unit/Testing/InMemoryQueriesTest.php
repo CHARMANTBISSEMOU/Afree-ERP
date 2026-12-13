@@ -10,6 +10,7 @@ use Afree\Partners\Contracts\Exceptions\PartnerNotFound;
 use Afree\Partners\Testing\InMemoryCustomerQuery;
 use Afree\Partners\Testing\InMemoryPartnerStore;
 use Afree\Partners\Testing\InMemorySupplierQuery;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\TestCase;
 
 /** Faux de lecture des clients et fournisseurs. */
@@ -49,5 +50,22 @@ final class InMemoryQueriesTest extends TestCase
         $this->assertTrue((new InMemorySupplierQuery($this->store))->exists('org-a', $id));
         $this->expectException(PartnerArchived::class);
         (new InMemorySupplierQuery($this->store))->requireActive('org-a', $id);
+    }
+
+    public function test_reference_numbering_restarts_each_year(): void
+    {
+        $customers = new InMemoryCustomerQuery($this->store);
+
+        try {
+            Carbon::setTestNow('2026-12-31 12:00:00');
+            $december = $this->store->addPartner('org-a', 'Décembre');
+            Carbon::setTestNow('2027-01-01 12:00:00');
+            $january = $this->store->addPartner('org-a', 'Janvier');
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        $this->assertSame('CLI-2026-0001', $customers->findById('org-a', $december)?->reference);
+        $this->assertSame('CLI-2027-0001', $customers->findById('org-a', $january)?->reference);
     }
 }
