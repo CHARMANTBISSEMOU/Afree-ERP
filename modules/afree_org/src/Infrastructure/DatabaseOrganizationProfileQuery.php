@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Organisation\Infrastructure;
 
+use Afree\Organisation\Contracts\Dto\OrganizationLogo;
 use Afree\Organisation\Contracts\Dto\OrganizationProfile;
 use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Illuminate\Support\Carbon;
@@ -62,5 +63,33 @@ final class DatabaseOrganizationProfileQuery implements OrganizationProfileQuery
             ->value('devise');
 
         return is_string($currency) && $currency !== '' ? $currency : $default;
+    }
+
+    public function logoFor(string $organizationId): ?OrganizationLogo
+    {
+        $row = DB::table('org_profils')
+            ->where('organization_id', $organizationId)
+            ->first(['fichier_logo_id', 'logo_mime', 'logo_encode']);
+
+        if (
+            $row === null
+            || ! is_string($row->fichier_logo_id)
+            || ! is_string($row->logo_mime)
+            || ! is_string($row->logo_encode)
+            || ! in_array($row->logo_mime, ['image/jpeg', 'image/png'], true)
+        ) {
+            return null;
+        }
+
+        $bytes = base64_decode($row->logo_encode, true);
+        if ($bytes === false || $bytes === '') {
+            return null;
+        }
+
+        return new OrganizationLogo(
+            fileId: $row->fichier_logo_id,
+            mimeType: $row->logo_mime,
+            bytes: $bytes,
+        );
     }
 }

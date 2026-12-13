@@ -8,9 +8,19 @@ Leaflet 1.9.4 est fourni avec sa licence BSD-2-Clause dans public/vendor/leaflet
 
 ## Contrat public pour les autres modules
 
-Les autres modules ne lisent jamais la table `org_profils`. Ils injectent `Afree\Organisation\Contracts\Services\OrganizationProfileQuery` qui renvoie un DTO immuable `OrganizationProfile` (ou `null` si la fiche n’est pas encore initialisée) et la devise ISO 4217 via `currencyFor($organizationId)`.
+Les autres modules ne lisent jamais la table `org_profils`. Ils injectent `Afree\Organisation\Contracts\Services\OrganizationProfileQuery` :
+- `findByOrganization($organizationId)` renvoie un DTO immuable `OrganizationProfile` (léger, sans le binaire du logo), ou `null` si la fiche n’est pas encore initialisée ;
+- `currencyFor($organizationId)` renvoie le code devise ISO 4217 ;
+- `logoFor($organizationId)` renvoie un DTO immuable `OrganizationLogo` (`fileId`, `mimeType`, `bytes` et `dataUri()`), ou `null` si aucun logo valide n’est enregistré.
 
-Pour les tests unitaires des autres modules, utilisez la doublure `Afree\Organisation\Testing\InMemoryOrganizationProfileQuery`.
+Exemple d’utilisation côté Facturation pour imprimer le logo sur un PDF :
+
+```php
+$logo = $profileQuery->logoFor($organizationId);
+// Dans le gabarit PDF : @if($logo)<img src="{{ $logo->dataUri() }}" alt="Logo">@endif
+```
+
+Pour les tests unitaires des autres modules, utilisez la doublure `Afree\Organisation\Testing\InMemoryOrganizationProfileQuery` (`put()` et `putLogo()`).
 
 ## API et tests
 

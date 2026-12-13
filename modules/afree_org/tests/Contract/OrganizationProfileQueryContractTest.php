@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Organisation\Tests\Contract;
 
+use Afree\Organisation\Contracts\Dto\OrganizationLogo;
 use Afree\Organisation\Contracts\Dto\OrganizationProfile;
 use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Organisation\Infrastructure\DatabaseOrganizationProfileQuery;
@@ -78,6 +79,36 @@ final class OrganizationProfileQueryContractTest extends TestCase
 
         // Isolation stricte : l'organisation B ne voit jamais le profil de A.
         $this->assertNull($query->findByOrganization($orgB));
+
+        // Lecture dédiée du logo (ex. Facturation pour impression PDF) + isolation entre A et B.
+        $logo = $query->logoFor($orgA);
+        $this->assertInstanceOf(OrganizationLogo::class, $logo);
+        $this->assertSame($logoId, $logo->fileId);
+        $this->assertSame('image/png', $logo->mimeType);
+        $this->assertSame('secret-binary-data', $logo->bytes);
+        $this->assertSame('data:image/png;base64,'.base64_encode('secret-binary-data'), $logo->dataUri());
+        $this->assertNull($query->logoFor($orgB));
+    }
+
+    public function test_logo_for_returns_null_when_missing_or_unsupported_mime(): void
+    {
+        $orgId = (string) Str::uuid();
+        $now = now();
+
+        DB::table('org_profils')->insert([
+            'id' => (string) Str::uuid(),
+            'organization_id' => $orgId,
+            'raison_sociale' => 'Sans Logo',
+            'devise' => 'XAF',
+            'fichier_logo_id' => (string) Str::uuid(),
+            'logo_mime' => 'image/svg+xml',
+            'logo_encode' => base64_encode('<svg></svg>'),
+            'cree_le' => $now,
+            'modifie_le' => $now,
+        ]);
+
+        $query = $this->app->make(OrganizationProfileQuery::class);
+        $this->assertNull($query->logoFor($orgId));
     }
 
     public function test_in_memory_fake_matches_contract_behavior(): void
@@ -86,6 +117,7 @@ final class OrganizationProfileQueryContractTest extends TestCase
         $fake = new InMemoryOrganizationProfileQuery();
 
         $this->assertNull($fake->findByOrganization($orgId));
+        $this->assertNull($fake->logoFor($orgId));
         $this->assertSame('XAF', $fake->currencyFor($orgId));
 
         $dto = new OrganizationProfile(
@@ -107,7 +139,11 @@ final class OrganizationProfileQueryContractTest extends TestCase
         );
         $fake->put($dto);
 
+        $fakeLogo = new OrganizationLogo((string) Str::uuid(), 'image/png', 'fake-png-bytes');
+        $fake->putLogo($orgId, $fakeLogo);
+
         $this->assertSame($dto, $fake->findByOrganization($orgId));
         $this->assertSame('EUR', $fake->currencyFor($orgId));
+        $this->assertSame($fakeLogo, $fake->logoFor($orgId));
     }
 }
