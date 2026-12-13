@@ -1,0 +1,13 @@
+{
+  "id": "afree_billing",
+  "name": "Facturation",
+  "version": "0.1.0",
+  "table_prefix": "billing_",
+  "provider": "Afree\\Billing\\BillingServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0"
+    }
+  }
+}
