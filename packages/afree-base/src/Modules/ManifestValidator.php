@@ -48,6 +48,17 @@ final class ManifestValidator
         if (! array_key_exists('afree_base', (array) ($m['dependencies']['required'] ?? []))) {
             $e[] = 'afree_base doit figurer dans dependencies.required';
         }
+        foreach (['required', 'optional'] as $kind) {
+            foreach ((array) ($m['dependencies'][$kind] ?? []) as $dep => $range) {
+                if (! is_string($range) || ! VersionConstraint::isValid($range)) {
+                    $e[] = 'contrainte de version invalide pour '.$dep;
+                }
+            }
+        }
+        $compat = $m['compatibility']['afree_erp'] ?? null;
+        if ($compat !== null && (! is_string($compat) || ! VersionConstraint::isValid($compat))) {
+            $e[] = 'compatibility.afree_erp invalide';
+        }
         $both = array_intersect_key((array) ($m['dependencies']['required'] ?? []), (array) ($m['dependencies']['optional'] ?? []));
         foreach (array_keys($both) as $dep) {
             $e[] = 'dépendance à la fois requise et optionnelle : '.$dep;

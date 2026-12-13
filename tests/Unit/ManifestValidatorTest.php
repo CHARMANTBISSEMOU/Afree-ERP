@@ -88,6 +88,13 @@ final class ManifestValidatorTest extends TestCase
         (new ManifestValidator)->assertValid($this->base(['permissions' => ['bad']]));
     }
 
+    public function test_invalid_version_constraints_are_reported(): void
+    {
+        $m = $this->base(['compatibility' => ['afree_erp' => 'bientot']]);
+        $m['dependencies']['required']['afree_partners'] = '^';
+        self::assertCount(2, (new ManifestValidator)->errors($m));
+    }
+
     public function test_every_manifest_in_the_repository_passes_discovery(): void
     {
         $found = (new ManifestRegistry)->discover(dirname(__DIR__, 2).'/modules');
