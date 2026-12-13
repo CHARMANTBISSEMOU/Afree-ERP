@@ -131,6 +131,10 @@ final class ModuleController
     }
     public function page(Request $r,string $module,?string $tab=null): View
     {
+        if ($module === 'afree_org' && in_array($tab, [null, 'apercu-du-profil'], true)
+            && \Illuminate\Support\Facades\Route::has('organisation.profil.voir')) {
+            return app(\Afree\Organisation\ProfilOrganisationController::class)->show($r);
+        }
         $org=$this->org($r); $uid=$this->user($r);
         $entry=$this->modules->entries($org)[$module]??abort(404);
         abort_unless($entry['state']==='active',404);

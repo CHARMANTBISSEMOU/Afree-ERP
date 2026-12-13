@@ -1,5 +1,9 @@
 @php($tone = match($extensionId) {'afree_billing'=>'plum','afree_catalog'=>'ink','afree_crm'=>'mint','afree_hr'=>'ink','afree_partners'=>'mint','afree_purchases'=>'sand','afree_reports'=>'mint','afree_sales'=>'plum','afree_stock'=>'sand',default=>'ink'})
-<div class="extension-art tone-{{ $tone }}" aria-hidden="true">
+@php($extensionPhoto = in_array($extensionId,['afree_partners','afree_catalog','afree_stock','afree_sales','afree_purchases','afree_crm','afree_billing','afree_hr','afree_reports'],true) ? 'images/afree/extensions/'.$extensionId.'.webp' : null)
+<div class="extension-art tone-{{ $tone }}{{ $extensionPhoto ? ' extension-art-photo' : '' }}" aria-hidden="true">
+@if($extensionPhoto)
+<img src="{{ asset($extensionPhoto) }}" alt="" width="544" height="306" decoding="async">
+@else
 <svg viewBox="0 0 200 112" fill="none" focusable="false">
 <ellipse cx="101" cy="98" rx="57" ry="7" fill="var(--extension-fill)" stroke="none" opacity=".65"/>
 <path d="M30 46h10m-5-5v10m123-19h12m-6-6v12m-3 40h6" opacity=".42"/>
@@ -35,4 +39,6 @@
 @default
 <path d="m50 38 50-20 50 20v36l-50 20-50-20z" fill="var(--extension-fill)"/><path d="m50 38 50 20 50-20m-50 20v36"/>
 @endswitch
-</g></svg></div>
+</g></svg>
+@endif
+</div>

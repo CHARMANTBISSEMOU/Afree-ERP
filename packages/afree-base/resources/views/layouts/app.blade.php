@@ -70,7 +70,21 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .extension-card-copy{display:flex;flex-direction:column;flex:1;padding:.95rem 1rem 1.05rem}.extension-card-copy h2{font-size:1.05rem;margin:0}.extension-card-copy p{flex:1;margin:.38rem 0 .65rem;font-size:.91rem}.extension-card-more{display:flex;justify-content:space-between;gap:.5rem;color:var(--accent);font-size:.88rem;font-weight:730;border-top:1px solid var(--line);padding-top:.55rem}
 .extension-empty{grid-column:1/-1}.extension-install-art{max-width:14rem;margin-bottom:1rem;border-radius:.75rem}.extension-install-art .extension-art{border-radius:inherit}
 @media(prefers-reduced-motion:reduce){.extension-card,.extension-art svg{transition:none}.extension-card:hover,.extension-card:hover svg{transform:none}}
-</style></head><body>
+.extension-art-photo{height:9.5rem}
+.extension-art-photo img{display:block;width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 44%;transition:transform .22s ease}
+.extension-card:hover .extension-art-photo img{transform:scale(1.035)}
+.extension-install-art .extension-art-photo{height:auto;aspect-ratio:16/9}
+@media(prefers-reduced-motion:reduce){.extension-art-photo img{transition:none}.extension-card:hover .extension-art-photo img{transform:none}}
+.afree-back-bar{position:sticky;top:.5rem;z-index:5;width:max-content;margin:0 0 .85rem}
+.afree-back-link{display:inline-flex;align-items:center;gap:.4rem;min-height:2.55rem;padding:.32rem .72rem;background:#fff;border:1px solid #bccedb;border-radius:.55rem;box-shadow:0 2px 8px #17365022;color:#183954;font-weight:700;text-decoration:none}
+.afree-back-link:hover{background:#eaf3f9}.afree-back-link:focus-visible{outline:2px solid #176c63;outline-offset:2px}
+@media print{.afree-back-bar{display:none}}
+/* afree-independent-rail */
+@media (min-width:761px){
+    .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
+}
+@media print{.shell>.rail{position:static;height:auto;overflow:visible}}
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=6"></head><body class="afree-wallpaper-preview">
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -81,6 +95,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 
 @php($allowed = $lifecycle->visible($uid,$org))
 @php($nav = app(\Afree\Base\Modules\WorkspaceNavigation::class))
+@include('afree::layouts.wallpaper-birds')
 <div class="shell">
 <aside class="rail">
 <a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
@@ -129,6 +144,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <small>E-mail : {{ auth()->user()->email ?: 'Non renseigné' }}</small>
 <small>Téléphone : {{ auth()->user()->contact_phone ?: 'Non renseigné' }}</small>
 <a class="quiet-link" href="{{ route('afree.profile.settings') }}">Paramètres</a>
+<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>
 </div>
 <form method="post" action="{{ route('afree.logout') }}">@csrf<button class="logout" type="submit">Se déconnecter</button></form>
 </div>
@@ -136,6 +152,12 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </div>
 </header>
 <main class="main" id="contenu">
+@unless(request()->routeIs('afree.home') || (request()->route('module') === 'afree_reports' && request()->route('tab') === 'tableau-de-bord'))
+<div class="afree-back-bar">
+<a class="afree-back-link" href="{{ route('afree.home') }}" data-afree-back><span aria-hidden="true">←</span> Retour</a>
+</div>
+<script src="{{ asset('js/afree-back.js') }}" defer></script>
+@endunless
 @if(session('module_status'))<p class="notice" role="status">{{ session('module_status') }}</p>@endif
 @yield('content')
 </main>

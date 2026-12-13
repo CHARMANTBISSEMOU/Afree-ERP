@@ -1,0 +1,16 @@
+{
+  "name": "afree/organisation",
+  "type": "library",
+  "autoload": {
+    "psr-4": {
+      "Afree\\Organisation\\": "src/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Afree\\Organisation\\FournisseurServices"
+      ]
+    }
+  }
+}
