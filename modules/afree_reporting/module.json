@@ -1,0 +1,16 @@
+{
+  "id": "afree_reporting",
+  "name": "Pilotage",
+  "version": "1.0.0",
+  "table_prefix": "reporting_",
+  "provider": "Afree\\Reporting\\ReportingServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "permissions": [
+    "reporting.alert.read",
+    "reporting.rule.manage"
+  ]
+}
