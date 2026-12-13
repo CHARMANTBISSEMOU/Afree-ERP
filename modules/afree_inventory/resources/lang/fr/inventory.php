@@ -25,4 +25,11 @@ return [
         'status_active' => 'Actif',
         'status_inactive' => 'Inactif',
     ],
+    'adjustments' => [
+        'title' => 'Inventaires',
+        'subtitle' => 'Saisissez le comptage physique, consultez les écarts et faites valider par un compte habilité.',
+        'created' => 'Inventaire :reference ouvert.',
+        'line_saved' => 'Comptage enregistré.',
+        'cancelled' => 'Inventaire annulé.',
+    ],
 ];
