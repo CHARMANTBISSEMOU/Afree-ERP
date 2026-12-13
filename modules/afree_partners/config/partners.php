@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+// Configuration du module : repli temporaire des permissions et préfixes de référence.
 return [
     /*
      * Repli de permissions (ADR 0002, décision D3) : tant que le socle n'enregistre pas les codes

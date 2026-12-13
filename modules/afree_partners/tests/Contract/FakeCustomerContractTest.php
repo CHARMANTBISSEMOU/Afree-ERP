@@ -13,7 +13,12 @@ use Afree\Partners\Testing\InMemoryPartnerSearch;
 use Afree\Partners\Testing\InMemoryPartnerStore;
 use Tests\TestCase;
 
-/** Tâche E5 : le contrat joué sur les faux. */
+/**
+ * Tâche E5 : rejoue les scénarios du contrat sur les faux en mémoire.
+ *
+ * Concepts POO : hérite des assertions de `TestCase` et réutilise le trait `CustomerContractScenarios`;
+ * seuls les adaptateurs fournis changent par rapport au test de l'implémentation réelle.
+ */
 final class FakeCustomerContractTest extends TestCase
 {
     use CustomerContractScenarios;

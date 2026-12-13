@@ -6,7 +6,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** Tâche E3 : demandes de création déjà traitées, pour qu'un rejeu ne crée pas de doublon. */
+/**
+ * Tâche E3 : mémorise une demande CRM traitée pour qu'un rejeu ne crée pas de doublon.
+ *
+ * Concepts PHP : migration anonyme Laravel ; `up()` crée la table et `down()` l'enlève pour permettre le rollback.
+ */
 return new class extends Migration
 {
     public function up(): void
