@@ -1,0 +1,28 @@
+{
+  "id": "afree_sales",
+  "name": "Ventes",
+  "version": "1.0.0",
+  "table_prefix": "sales_",
+  "namespace": "Afree\\Sales",
+  "provider": "Afree\\Sales\\SalesServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_catalog": "^1.0"
+    },
+    "optional": {
+      "afree_inventory": "^1.0"
+    }
+  },
+  "permissions": [
+    "sales.quote.read",
+    "sales.order.read",
+    "sales.order.manage",
+    "sales.delivery.read",
+    "sales.stock.reserve"
+  ],
+  "services": [
+    "Afree\\Sales\\Contracts\\Services\\StockBridge"
+  ]
+}

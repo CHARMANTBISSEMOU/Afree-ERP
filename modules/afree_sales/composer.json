@@ -1,0 +1,25 @@
+{
+  "name": "afree/sales",
+  "type": "library",
+  "require": {
+    "php": "^8.2",
+    "laravel/framework": "^12.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Afree\\Sales\\": "src/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Afree\\Sales\\SalesServiceProvider"
+      ]
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Afree\\Sales\\Tests\\": "tests/"
+    }
+  }
+}
