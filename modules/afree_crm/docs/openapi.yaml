@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: Afree-ERP — API du CRM
+  version: 1.1.0
+  description: |
+    API du module CRM (Groupe 7). Authentification par la session de l'ERP ;
+    l'organisation active est vérifiée côté serveur. Aucune coordonnée de contact
+    n'est renvoyée : le client se lit dans le module Partenaires.
+servers:
+  - url: /api/v1/crm
+paths:
+  /leads/{id}/convert:
+    post:
+      operationId: convertLead
+      summary: Convertir un prospect qualifié en client
+      description: |
+        Droit exigé : crm.lead.convert. Crée le client par CustomerCommand (Partenaires)
+        avec le requestId « crm:prospect:{id}:conversion », ou rattache un client existant.
+        Rejouer l'appel ne crée jamais un second client.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConvertLeadRequest' }
+      responses:
+        '201':
+          description: Prospect converti.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+        '200':
+          description: Prospect déjà converti ; le client existant est renvoyé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+        '403': { description: Droit crm.lead.convert manquant ou organisation inactive. }
+        '404': { description: Prospect introuvable dans l'organisation active. }
+        '409':
+          description: Conflit (archived, duplicate_tax_id, not_convertible). Rien n'est rattaché.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+        '422':
+          description: Client introuvable, données refusées par Partenaires ou requête invalide.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+components:
+  schemas:
+    ConvertLeadRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [create, existing]
+        partner_id:
+          type: string
+          format: uuid
+          description: Obligatoire si mode = existing.
+        kind:
+          type: string
+          enum: [company, individual]
+          default: company
+        tax_id:
+          type: string
+          maxLength: 50
+          description: NIU facultatif, transmis à Partenaires.
+    ConversionResponse:
+      type: object
+      required: [leadId, outcome, message]
+      properties:
+        leadId: { type: string, format: uuid }
+        outcome:
+          type: string
+          enum: [converted, already_converted, archived, duplicate_tax_id, customer_not_found, invalid_data, not_convertible]
+        customerId: { type: string, format: uuid }
+        customerReference: { type: string }
+        reused:
+          type: boolean
+          description: Vrai si un client existant a été rattaché.
+        customerUrl:
+          type: string
+          description: Lien vers la fiche client du module Partenaires.
+        message: { type: string }
+  x-events:
+    crm.lead.converted:
+      description: Émis après validation de la transaction (ShouldDispatchAfterCommit).
+      payload: [eventId, event, version, occurredAt, organizationId, correlationId, leadId, customerId, reused, actorUserId]
