@@ -91,6 +91,29 @@ final class ModuleLifecycleTest extends TestCase
         $this->install('afree_catalog');
         $this->assertDatabaseCount('base_module_previews',1);
     }
+    public function test_catalogue_preview_only_offers_actions_available_to_the_current_role(): void
+    {
+        $org = $this->org();
+        $this->actingAs($this->member($org, true))->withSession(['organization_id' => $org]);
+        $this->install('afree_catalog');
+
+        $this->get('/espace/afree_catalog')->assertOk()
+            ->assertSee('Demandez les droits Catalogue correspondants')
+            ->assertDontSee(route('catalog.products.index'), false);
+        $this->get('/espace/afree_catalog/produits')->assertForbidden();
+
+        $this->grantCatalogToAdmin('catalog.product.read');
+        $this->get('/espace/afree_catalog')->assertOk()
+            ->assertSee(route('catalog.products.index'), false)
+            ->assertDontSee(route('catalog.special-prices.index'), false);
+        $this->get('/espace/afree_catalog/produits')->assertOk();
+        $this->get('/espace/afree_catalog/tarifs-speciaux')->assertForbidden();
+
+        $this->grantCatalogToAdmin('catalog.price.update');
+        $this->get('/espace/afree_catalog')->assertOk()
+            ->assertSee(route('catalog.special-prices.index'), false);
+    }
+
     public function test_home_prompts_only_authorized_users_before_first_extension(): void
     {
         $org=$this->org();

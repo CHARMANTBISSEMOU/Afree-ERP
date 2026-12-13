@@ -151,7 +151,30 @@ final class ModuleController
         $details=$this->flow->presentation($module);
         $own=$details['tasks'] + $entry['preview']['tabs'];
         $tools=[];
-        foreach ($own as $slug=>$label) { $tools[$slug]=['label'=>$label,'url'=>route('afree.module.page',[$module,$slug])]; }
+        $catalogBlocked = false;
+        $catalogLive = $module === 'afree_catalog'
+            && \Illuminate\Support\Facades\Route::has('catalog.products.index');
+        if ($catalogLive) {
+            $catalogLinks = [
+                'produits' => ['catalog.products.index', ['catalog.product.read']],
+                'services' => ['catalog.services.index', ['catalog.product.read']],
+                'nouveau-produit' => ['catalog.products.create', ['catalog.product.read', 'catalog.product.create']],
+                'tarifs-speciaux' => ['catalog.special-prices.index', ['catalog.product.read', 'catalog.price.update']],
+            ];
+            $own['tarifs-speciaux'] = 'Tarifs spéciaux';
+
+            foreach ($catalogLinks as $slug => [$route, $permissions]) {
+                foreach ($permissions as $permission) {
+                    if (! $this->modules->permitted($uid, $org, $permission)) {
+                        $catalogBlocked = true;
+                        continue 2;
+                    }
+                }
+                $tools[$slug] = ['label' => $own[$slug], 'url' => route($route)];
+            }
+        } else {
+            foreach ($own as $slug=>$label) { $tools[$slug]=['label'=>$label,'url'=>route('afree.module.page',[$module,$slug])]; }
+        }
         foreach ($this->modules->visible($uid,$org) as $source=>$other) {
             foreach ($other['preview']['extensions'][$module]??[] as $slug=>$target) {
                 if (!isset($tools[$slug]) && isset($other['preview']['tabs'][$target])) {
@@ -161,6 +184,6 @@ final class ModuleController
         }
         abort_if($tab!==null&&!isset($own[$tab]),404);
         return view('afree::modules.preview',['module'=>$entry,'tools'=>$tools,'activeTab'=>$tab,'pageTitle'=>$tab===null?$entry['name']:$own[$tab],
-            'isTask'=>isset($details['tasks'][$tab]),'details'=>$details,'example'=>$this->modules->example($org,$module)??$entry['preview']['example']]);
+            'catalogLive'=>$catalogLive,'catalogBlocked'=>$catalogBlocked,'isTask'=>isset($details['tasks'][$tab]),'details'=>$details,'example'=>$this->modules->example($org,$module)??$entry['preview']['example']]);
     }
 }
