@@ -129,7 +129,7 @@ final class ModuleController
         }
         return redirect()->route('afree.modules.index')->with('module_status','Désinstallation terminée. Vos données sont conservées.');
     }
-    public function page(Request $r,string $module,?string $tab=null): View
+    public function page(Request $r,string $module,?string $tab=null): View|RedirectResponse
     {
         if ($module === 'afree_org' && in_array($tab, [null, 'apercu-du-profil'], true)
             && \Illuminate\Support\Facades\Route::has('organisation.profil.voir')) {
@@ -139,6 +139,10 @@ final class ModuleController
         $entry=$this->modules->entries($org)[$module]??abort(404);
         abort_unless($entry['state']==='active',404);
         abort_unless($this->modules->permitted($uid,$org,ModuleLifecycle::permission($module)),403);
+        if ($module === 'afree_crm' && $tab === 'nouveau-prospect'
+            && \Illuminate\Support\Facades\Route::has('crm.leads.create')) {
+            return redirect()->route('crm.leads.create');
+        }
         if ($module==='afree_reports' && $tab==='tableau-de-bord') {
             return $this->home($r);
         }
