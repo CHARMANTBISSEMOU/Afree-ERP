@@ -16,7 +16,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Tâche E4 : lecture et recherche, limitées à une organisation. */
+/**
+ * Tâche E4 : intégration des contrats de lecture et de recherche avec les données persistées.
+ *
+ * Concepts POO : hérite de `TestCase`; les contrats sont injectés comme interfaces pour tester leurs adaptateurs réels.
+ */
 final class PartnerQueriesTest extends TestCase
 {
     use RefreshDatabase;
