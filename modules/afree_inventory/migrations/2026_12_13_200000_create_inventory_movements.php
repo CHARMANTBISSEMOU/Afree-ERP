@@ -31,8 +31,10 @@ return new class extends Migration {
             $t->index(['organization_id', 'transfer_group_id']);
         });
 
-        DB::statement('ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_quantity_positive CHECK (quantity > 0)');
-        DB::statement("ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_type_valid CHECK (type IN ('receipt','issue','transfer_out','transfer_in'))");
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_quantity_positive CHECK (quantity > 0)');
+            DB::statement("ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_type_valid CHECK (type IN ('receipt','issue','transfer_out','transfer_in'))");
+        }
     }
 
     public function down(): void

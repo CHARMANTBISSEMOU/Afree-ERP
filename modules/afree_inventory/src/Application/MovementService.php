@@ -3,27 +3,29 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Application;
 
-use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Inventory\Domain\InventoryDomainException;
 use Afree\Inventory\Domain\InventoryException;
+use Afree\Inventory\Domain\Quantity;
 use Afree\Inventory\Infrastructure\Models\StockMovement;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 final class MovementService
 {
-    public function __construct(private ProductQuery $products) {}
+    public function __construct(private CatalogProductValidator $products) {}
 
     /** Entrée : ajoute $quantity au stock physique. */
     public function receive(string $org, string $productId, string $warehouseId, string $quantity, string $reason, ?string $sourceRef, string $key, ?int $userId): StockMovement
     {
-        $payload = ['receipt', $productId, $warehouseId, $quantity, $sourceRef];
+        $payload = ['receipt', $productId, $warehouseId, $quantity, $reason, $sourceRef];
 
         return $this->idempotent($org, $key, $payload, function (string $hash) use ($org, $productId, $warehouseId, $quantity, $reason, $sourceRef, $key, $userId) {
-            $this->checkQuantity($quantity);
-            $this->checkProduct($org, $productId);
+            $allowedDecimals = $this->checkProduct($org, $productId);
+            $this->checkQuantity($quantity, $allowedDecimals);
             $this->checkWarehouse($org, $warehouseId);
 
             $level = $this->lockLevel($org, $productId, $warehouseId);
@@ -36,11 +38,11 @@ final class MovementService
     /** Sortie : retire $quantity, refusée si le disponible (physique - réservé) ne suffit pas. */
     public function issue(string $org, string $productId, string $warehouseId, string $quantity, string $reason, ?string $sourceRef, string $key, ?int $userId): StockMovement
     {
-        $payload = ['issue', $productId, $warehouseId, $quantity, $sourceRef];
+        $payload = ['issue', $productId, $warehouseId, $quantity, $reason, $sourceRef];
 
         return $this->idempotent($org, $key, $payload, function (string $hash) use ($org, $productId, $warehouseId, $quantity, $reason, $sourceRef, $key, $userId) {
-            $this->checkQuantity($quantity);
-            $this->checkProduct($org, $productId);
+            $allowedDecimals = $this->checkProduct($org, $productId);
+            $this->checkQuantity($quantity, $allowedDecimals);
             $this->checkWarehouse($org, $warehouseId);
 
             $level = $this->lockLevel($org, $productId, $warehouseId);
@@ -54,14 +56,14 @@ final class MovementService
     /** Transfert : sortie de A + entrée dans B, liées, dans la même transaction. */
     public function transfer(string $org, string $productId, string $fromId, string $toId, string $quantity, string $reason, ?string $sourceRef, string $key, ?int $userId): Collection
     {
-        $payload = ['transfer', $productId, $fromId, $toId, $quantity, $sourceRef];
+        $payload = ['transfer', $productId, $fromId, $toId, $quantity, $reason, $sourceRef];
 
         $out = $this->idempotent($org, $key, $payload, function (string $hash) use ($org, $productId, $fromId, $toId, $quantity, $reason, $sourceRef, $key, $userId) {
-            $this->checkQuantity($quantity);
             if ($fromId === $toId) {
                 throw new InventoryException('inventory.same_warehouse', 'Le transfert demande deux entrepôts différents.');
             }
-            $this->checkProduct($org, $productId);
+            $allowedDecimals = $this->checkProduct($org, $productId);
+            $this->checkQuantity($quantity, $allowedDecimals);
             $this->checkWarehouse($org, $fromId);
             $this->checkWarehouse($org, $toId);
 
@@ -129,19 +131,21 @@ final class MovementService
 
     // ---------- Vérifications ----------
 
-    private function checkQuantity(string $quantity): void
+    private function checkQuantity(string $quantity, int $allowedDecimals): void
     {
-        $valid = preg_match('/^\d{1,11}(\.\d{1,3})?$/', $quantity) === 1;
-        if (!$valid || (float) $quantity <= 0) {
-            throw new InventoryException('inventory.invalid_quantity', 'La quantité doit être positive (3 décimales au plus).');
+        try {
+            Quantity::parse($quantity, $allowedDecimals);
+        } catch (InvalidArgumentException $exception) {
+            throw new InventoryException('inventory.invalid_quantity', $exception->getMessage());
         }
     }
 
-    private function checkProduct(string $org, string $productId): void
+    private function checkProduct(string $org, string $productId): int
     {
-        $product = $this->products->findActive($org, $productId);
-        if ($product === null || $product->archived || !$product->isStockable()) {
-            throw new InventoryException('inventory.product_not_stockable', 'Article introuvable, archivé ou non stockable.');
+        try {
+            return $this->products->requireActiveStockable($org, $productId)['allowedDecimals'];
+        } catch (InventoryDomainException $exception) {
+            throw new InventoryException($exception->errorCode, $exception->getMessage());
         }
     }
 
@@ -175,7 +179,7 @@ final class MovementService
     {
         DB::statement(
             'INSERT INTO inventory_stock_levels (id, organization_id, product_id, warehouse_id, physical_qty, reserved_qty, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 0, 0, now(), now())
+             VALUES (?, ?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
              ON CONFLICT (organization_id, product_id, warehouse_id) DO NOTHING',
             [(string) Str::uuid(), $org, $productId, $warehouseId]
         );
@@ -192,7 +196,7 @@ final class MovementService
     private function changePhysical(string $levelId, string $delta): void
     {
         DB::update(
-            'UPDATE inventory_stock_levels SET physical_qty = physical_qty + CAST(? AS numeric), updated_at = now() WHERE id = ?',
+            'UPDATE inventory_stock_levels SET physical_qty = physical_qty + CAST(? AS numeric), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
             [$delta, $levelId]
         );
     }
