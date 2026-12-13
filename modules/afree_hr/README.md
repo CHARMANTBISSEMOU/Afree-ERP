@@ -1,30 +1,37 @@
-# Afree-ERP · Ressources humaines (Groupe 9)
+# Afree-ERP — Ressources humaines (Groupe 9)
 
-Ce squelette prépare le développement de RH. Il ne livre encore ni fiche employé, ni écran, ni migration métier. La carte RH du socle reste un aperçu.
+Module RH `afree_hr`, préfixe de tables `hr_`. Le périmètre est la gestion des dossiers du personnel, contrats, congés et présences, hors paie.
 
-## Installer le squelette dans un clone
+## Rôle M5 — contrats, tests et intégration
 
-1. Partez d'une copie à jour de main, sur votre branche dédiée au squelette. Le dossier extrait doit se retrouver exactement à l'emplacement modules/afree_hr/.
-2. Suivez le guide de démarrage du socle dans docs/demarrage-socle.md pour les dépendances, la clé Laravel et la base locale. Ne copiez jamais la base d'un autre membre.
-3. Lancez php artisan afree:modules:list : afree_hr doit apparaître. Lancez php artisan migrate lorsque vous ajoutez des migrations. Le socle charge déjà le provider depuis le manifeste ; ne modifiez ni le Composer racine, ni bootstrap/providers.php.
-4. Après relecture et fusion du squelette par le groupe 1, chaque membre récupère main dans sa branche de travail, sans réécrire les commits déjà partagés.
+- Contrats publics: voir [docs/CONTRACTS.md](docs/CONTRACTS.md).
+- DTO et événements versionnés: `src/Contracts/`.
+- Fakes réservés aux tests: `tests/Contract/Fakes/`.
+- Tests de contrat: `tests/Contract/`.
+- Contrat OpenAPI commun: `docs/openapi.yaml`.
 
-## Répartition
+## Règles d'intégration
 
-- feat/m09/dossiers-personnel : dossiers employés, postes et liaison facultative à un compte existant.
-- feat/m09/equipes-departements : tables hr_departments, hr_teams et, si nécessaire, hr_team_members ; responsables et affectations.
-- feat/m09/conges : types, soldes, demandes et décisions.
-- feat/m09/presences : arrivées, départs et historique.
-- feat/m09/contrats-tests : interfaces publiques, documentation et validation.
+Les classes de `src/Contracts/` sont la seule surface publique du module. Les modèles Eloquent, repositories et tables restent internes. Les appels inter-modules passent par des interfaces/DTO; aucune lecture directe des tables d'un autre module.
 
-RH dépend d'afree_base, pas d'afree_org. Les équipes et départements appartiennent à RH. Utilisez l'organisation active fournie par le socle, jamais un identifiant envoyé par le navigateur pour choisir à quelle organisation appartiennent les données. Gardez la connexion PostgreSQL commune, les tables hr_ et des données fictives en local.
+L'organisation active vient du contexte authentifié d'afree_base, jamais d'un identifiant fourni par le navigateur. Chaque lecture/écriture RH doit être filtrée par organisation et, selon l'action, par équipe ou propre dossier. Les données sensibles (salaire, documents RH) doivent avoir des permissions spécifiques et un audit d'accès.
 
-Les groupes de routes prévus vérifient la connexion, l'organisation, le droit de lecture du module et son activation. Ils ne remplacent pas les droits métier : chaque action doit aussi vérifier ses permissions et le périmètre (organisation, équipe ou propre dossier). Ne déclarez dans le manifeste que les entrées qui fonctionnent réellement.
+Les événements sont immuables, versionnés et publiés après commit. Les listeners doivent être idempotents.
 
-## Vérifier le squelette
+## Dépendances à confirmer
 
-Avec APP_ENV=testing dans le terminal et la clé Laravel générée, depuis la racine du dépôt :
+La fiche d'architecture décrit une dépendance requise vers `afree_org` et les contrats `DepartmentQuery`, `UserDirectory`, plus les événements `UserDeactivated` et `DepartmentCreated`. Le dépôt actuel de `modules/afree_org` ne livre pas ces éléments. Le manifeste RH ne déclare donc pas encore cette dépendance: elle sera ajoutée après accord/livraison du Groupe 1. Ne pas créer d'interface fournisseur fictive.
 
-    php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_hr/tests
+## Tests
 
-Les contrôles du squelette vérifient le chargement du provider et le refus d'accès à un module inactif. Ajoutez des tests métier et complétez docs/openapi.yaml au fil des livraisons. Ne versionnez aucun fichier .env, identifiant, document RH ni export de base.
+Dans un environnement disposant des dépendances Composer du dépôt:
+
+```powershell
+php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_hr/tests/Contract
+```
+
+Les tests d'intégration sur le vrai noyau, l'isolation par organisation et l'isolation par équipe restent bloqués par l'absence des contrats fournisseur afree_org et des implémentations/schémas RH livrés par M1-M4. Aucun faux noyau n'est utilisé pour les tests d'intégration.
+
+## Contribution
+
+Chaque membre travaille sur sa branche `feat/m09/*`. Les commits de ce module ne doivent modifier que `modules/afree_hr/`; aucune poussée directe sur `main`. Ne jamais versionner `.env`, exports SQL ou documents RH réels.

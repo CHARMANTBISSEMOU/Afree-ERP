@@ -1,8 +1,65 @@
 openapi: 3.0.3
 info:
   title: Afree-ERP - Ressources humaines
-  version: 0.1.0
-  description: Squelette uniquement. Aucune opération métier n’est encore livrée.
+  version: 0.2.0
+  description: >
+    Contrats API communs préparés par M5. Les opérations métier seront ajoutées
+    après réception et revue des chemins, schémas et permissions livrés par M1 à M4.
 servers:
   - url: /api/v1/hr
+security:
+  - bearerAuth: []
 paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code, correlation_id]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        code: { type: string, example: hr.employee_not_found }
+        correlation_id: { type: string, format: uuid }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+  responses:
+    Unauthorized:
+      description: Jeton absent ou invalide.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Permission ou périmètre organisation/équipe insuffisant.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ressource RH inexistante dans l'organisation active.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflit avec une règle métier RH.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationError:
+      description: Données invalides.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServerError:
+      description: Erreur technique inattendue.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

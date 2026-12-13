@@ -1,12 +1,32 @@
 {
   "id": "afree_hr",
   "name": "Ressources humaines",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "table_prefix": "hr_",
   "provider": "Afree\\Hr\\HrServiceProvider",
   "dependencies": {
     "required": {
       "afree_base": "^1.0"
     }
-  }
+  },
+  "permissions": [
+    "hr.employee.read",
+    "hr.employee.create",
+    "hr.employee.update",
+    "hr.employee.terminate",
+    "hr.contract.read",
+    "hr.contract.manage",
+    "hr.salary.read",
+    "hr.leave.read",
+    "hr.leave.request",
+    "hr.leave.approve",
+    "hr.attendance.read",
+    "hr.attendance.check_in",
+    "hr.attendance.check_out",
+    "hr.attendance.correct",
+    "hr.department.manage",
+    "hr.team.manage",
+    "hr.document.read",
+    "hr.document.manage"
+  ]
 }
