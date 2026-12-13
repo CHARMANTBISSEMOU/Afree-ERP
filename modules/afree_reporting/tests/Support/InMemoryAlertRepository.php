@@ -6,6 +6,7 @@ namespace Afree\Reporting\Tests\Support;
 
 use Afree\Reporting\Domain\Alert\AlertCandidate;
 use Afree\Reporting\Domain\Alert\AlertRepository;
+use Afree\Reporting\Domain\Alert\AlertSummary;
 
 /** Faux dépôt pour les tests unitaires : même comportement de déduplication, sans base de données. */
 final class InMemoryAlertRepository implements AlertRepository
@@ -37,5 +38,28 @@ final class InMemoryAlertRepository implements AlertRepository
         unset($this->stored[$key]);
 
         return true;
+    }
+
+    public function listActive(string $organizationId, ?string $ruleCode = null): array
+    {
+        $alerts = [];
+        foreach (array_reverse($this->stored, true) as $key => $candidate) {
+            if ($candidate->organizationId !== $organizationId) {
+                continue;
+            }
+            if ($ruleCode !== null && $candidate->ruleCode !== $ruleCode) {
+                continue;
+            }
+            $alerts[] = new AlertSummary(
+                $key,
+                $candidate->ruleCode,
+                $candidate->sourceId,
+                $candidate->message,
+                'open',
+                new \DateTimeImmutable(),
+            );
+        }
+
+        return $alerts;
     }
 }

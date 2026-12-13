@@ -27,3 +27,8 @@ La table `reporting_alerts` a un index unique sur `(organization_id, dedup_key)`
 
 ## Tests
 `php artisan test modules\afree_reporting\tests\Unit`
+
+## Événements attendus (à confirmer avec les groupes 4 et 8)
+- Stocks (groupe 4) : événement « stock bas » avec organizationId, productId, nom du produit, quantité disponible, seuil.
+- Facturation (groupe 8) : événement « facture émise ou en retard » avec organizationId, invoiceId, numéro, date d'échéance, solde, devise.
+Les règles `LowStockRule` et `OverdueInvoiceRule` prennent déjà ces champs en paramètres : il restera à écrire les écouteurs (listeners) quand ces événements existeront.

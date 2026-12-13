@@ -6,6 +6,7 @@ namespace Afree\Reporting\Infrastructure\Alert;
 
 use Afree\Reporting\Domain\Alert\AlertCandidate;
 use Afree\Reporting\Domain\Alert\AlertRepository;
+use Afree\Reporting\Domain\Alert\AlertSummary;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -45,5 +46,32 @@ final class DatabaseAlertRepository implements AlertRepository
             ]);
 
         return $updated === 1;
+    }
+
+    public function listActive(string $organizationId, ?string $ruleCode = null): array
+    {
+        $query = DB::table('reporting_alerts')
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('active_key')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if ($ruleCode !== null) {
+            $query->where('rule_code', $ruleCode);
+        }
+
+        $alerts = [];
+        foreach ($query->get() as $row) {
+            $alerts[] = new AlertSummary(
+                (string) $row->id,
+                (string) $row->rule_code,
+                (string) $row->source_id,
+                (string) $row->message,
+                (string) $row->status,
+                new \DateTimeImmutable((string) $row->created_at),
+            );
+        }
+
+        return $alerts;
     }
 }

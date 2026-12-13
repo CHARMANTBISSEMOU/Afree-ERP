@@ -11,4 +11,11 @@ interface AlertRepository
 
     /** Clôture l'alerte active de cette règle et de cette source. Retourne false s'il n'y en avait aucune. */
     public function close(string $organizationId, string $ruleCode, string $sourceId): bool;
+
+    /**
+     * Alertes actives (ni clôturées) d'une organisation, les plus récentes d'abord.
+     *
+     * @return list<AlertSummary>
+     */
+    public function listActive(string $organizationId, ?string $ruleCode = null): array;
 }
