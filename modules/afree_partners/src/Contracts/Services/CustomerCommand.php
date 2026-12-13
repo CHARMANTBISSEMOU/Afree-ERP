@@ -17,10 +17,13 @@ use Afree\Partners\Contracts\Exceptions\PartnerArchived;
 interface CustomerCommand
 {
     /**
+     * Rejouer une demande (même organisation, même requestId) renvoie la fiche déjà obtenue, sans rien créer.
+     * Les autres données du rejeu sont ignorées. Une demande refusée n'est pas mémorisée.
+     *
      * Si le NIU appartient à un fournisseur actif, le rôle client est ajouté à sa fiche.
      *
      * @throws DuplicatePartner NIU déjà porté par un client
-     * @throws PartnerArchived NIU porté par une fiche archivée
+     * @throws PartnerArchived NIU porté par une fiche archivée, ou fiche de la demande archivée depuis
      */
     public function create(string $organizationId, NewCustomerData $data): CustomerSummary;
 }
