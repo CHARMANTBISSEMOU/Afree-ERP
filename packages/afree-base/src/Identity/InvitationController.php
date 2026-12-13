@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -27,8 +28,34 @@ final class InvitationController
 
     public function index(Request $r, OrganizationContext $ctx): Response
     {
-        $this->office($r,$ctx);
-        return response()->view('afree::identity.invite',['delivery'=>$r->session()->get('invitation_delivery')],200,[
+        $org=$this->office($r,$ctx);
+        $uid=(int)$r->user()->id;
+        $invitations=DB::table('base_invitations')->where('organization_id',$org)
+            ->orderByDesc('id')->paginate(20);
+        foreach ($invitations as $row) {
+            $expiry=Carbon::parse($row->expires_at);
+            $row->expires_at_display=$expiry->format('d/m/Y H:i').' '.$expiry->format('T');
+            $row->status=match (true) {
+                $row->used_at!==null => 'Acceptée',
+                $expiry->isPast() => 'Expirée',
+                $row->attempts>=5 => 'Bloquée',
+                default => 'En attente',
+            };
+            $row->preview=null;
+            if ($row->status==='En attente' && (int)$row->inviter_id===$uid && $row->encrypted_preview!==null) {
+                try {
+                    $preview=Crypt::decrypt($row->encrypted_preview, false);
+                    $payload=json_decode($preview, true);
+                    if (is_array($payload) && preg_match('/^[0-9]{6}$/D', $payload['code']??'')
+                        && preg_match('/^[a-f0-9]{64}$/D', $payload['token']??'')) {
+                        $row->preview=['url'=>route('afree.invitation.show',$payload['token']),'code'=>$payload['code']];
+                    }
+                } catch (\Illuminate\Contracts\Encryption\DecryptException) {
+                    // An older preview may be unreadable after rotation of the application key.
+                }
+            }
+        }
+        return response()->view('afree::identity.invite',['invitations'=>$invitations],200,[
             'Cache-Control'=>'private, no-store',
             'Referrer-Policy'=>'no-referrer',
         ]);
@@ -54,10 +81,9 @@ final class InvitationController
         DB::table('base_invitations')->insert([
             'organization_id'=>$org,'inviter_id'=>$r->user()->id,'channel'=>$channel,'recipient'=>$recipient,
             'token_hash'=>hash('sha256',$token),'code_hash'=>Hash::make($code),'expires_at'=>now()->addHours(24),'created_at'=>now(),
+            'encrypted_preview'=>Crypt::encryptString(json_encode(['token'=>$token,'code'=>$code],JSON_THROW_ON_ERROR)),
         ]);
-        return redirect()->route('afree.invite.index')->with('invitation_delivery',[
-            'url'=>route('afree.invitation.show',$token),'code'=>$code,
-        ]);
+        return redirect()->route('afree.invite.index')->with('module_status','Invitation créée. Aucun message n’a été envoyé.');
     }
 
     private function invitation(string $token, bool $lock=false): object
@@ -86,7 +112,10 @@ final class InvitationController
         $id=DB::transaction(function() use ($token,$code): ?int {
             $row=$this->invitation($token,true);
             if (!Hash::check($code,$row->code_hash)) {
-                DB::table('base_invitations')->where('id',$row->id)->increment('attempts');
+                DB::table('base_invitations')->where('id',$row->id)->update([
+                    'attempts'=>$row->attempts+1,
+                    ...($row->attempts>=4 ? ['encrypted_preview'=>null] : []),
+                ]);
                 return null;
             }
             return (int)$row->id;
@@ -130,7 +159,7 @@ final class InvitationController
                 DB::table('base_role_permissions')->insertOrIgnore(['role_id'=>$role,'permission_id'=>$permission]);
                 $m=DB::table('base_memberships')->insertGetId(['user_id'=>$user->id,'organization_id'=>$row->organization_id,'created_at'=>now(),'updated_at'=>now()]);
                 DB::table('base_membership_roles')->insert(['membership_id'=>$m,'role_id'=>$role]);
-                DB::table('base_invitations')->where('id',$row->id)->update(['used_at'=>now()]);
+                DB::table('base_invitations')->where('id',$row->id)->update(['used_at'=>now(),'encrypted_preview'=>null]);
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['username'=>'Cet identifiant ou cette adresse est déjà utilisé.']);

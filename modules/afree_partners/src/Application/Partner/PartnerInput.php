@@ -28,6 +28,7 @@ final readonly class PartnerInput
         public ?string $phone = null,
         public ?string $website = null,
         public ?string $notes = null,
+        public array $roleContactEmails = [],
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -46,6 +47,8 @@ final readonly class PartnerInput
             phone: $text('phone'),
             website: $text('website'),
             notes: $text('notes'),
+            roleContactEmails: array_map(static fn ($email) => is_string($email) ? mb_strtolower(trim($email)) : null,
+                array_intersect_key($data, array_flip(['customer_billing_email', 'supplier_order_email']))),
         );
     }
 

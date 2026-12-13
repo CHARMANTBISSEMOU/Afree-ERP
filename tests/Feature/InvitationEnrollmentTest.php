@@ -37,7 +37,7 @@ final class InvitationEnrollmentTest extends TestCase
         $this->get('/espace/afree_org')->assertOk()->assertSee('Inviter un utilisateur');
         $this->get('/organisation/utilisateurs/inviter')->assertOk()->assertSee('L’envoi par e-mail et Telegram n’est pas configuré');
         $this->post('/organisation/utilisateurs/inviter',['channel'=>'email','recipient'=>'invite@example.org'])->assertRedirect();
-        $delivery=session('invitation_delivery');
+        $delivery=$this->delivery('invite@example.org');
         $path=parse_url($delivery['url'],PHP_URL_PATH);
         $this->assertDatabaseMissing('base_users',['email'=>'invite@example.org']);
         $this->assertDatabaseMissing('base_invitations',['code_hash'=>$delivery['code']]);
@@ -62,7 +62,7 @@ final class InvitationEnrollmentTest extends TestCase
         [$user,$org]=$this->account('admin');
         $this->actingAs($user)->withSession(['organization_id'=>$org]);
         $this->post('/organisation/utilisateurs/inviter',['channel'=>'telegram','recipient'=>'+237 600 00 00 00'])->assertRedirect();
-        $path=parse_url(session('invitation_delivery')['url'],PHP_URL_PATH);
+        $path=parse_url($this->delivery('+237600000000')['url'],PHP_URL_PATH);
         $this->get('/profil/parametres')->assertOk()->assertDontSee('Mot de passe actuel')->assertSee('Photo de profil');
         $this->get('/profil/adresse-email')->assertOk()->assertSee('Mot de passe actuel');
         $this->get('/profil/photo')->assertNotFound();
@@ -77,4 +77,45 @@ final class InvitationEnrollmentTest extends TestCase
         $this->travel(25)->hours();
         $this->get($path)->assertGone();
     }
+
+
+    private function delivery(string $recipient): array
+    {
+        $row=DB::table('base_invitations')->where('recipient',$recipient)->first();
+        $payload=json_decode(\Illuminate\Support\Facades\Crypt::decryptString($row->encrypted_preview), true, flags: JSON_THROW_ON_ERROR);
+        return ['url'=>route('afree.invitation.show',$payload['token']),'code'=>$payload['code']];
+    }
+
+    public function test_invitation_history_preserves_each_code_and_scopes_secrets_to_the_sender(): void
+    {
+        [$admin,$org]=$this->account('admin');
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $page='/organisation/utilisateurs/inviter';
+        $this->post($page,['channel'=>'email','recipient'=>'premier@example.org'])->assertRedirect();
+        $this->get($page)->assertSee('premier@example.org');
+        $this->get($page)->assertSee('premier@example.org');
+        $this->post($page,['channel'=>'telegram','recipient'=>'+237600000001'])->assertRedirect();
+        $first=$this->delivery('premier@example.org');
+        $second=$this->delivery('+237600000001');
+
+        $this->get($page)->assertOk()->assertSee('premier@example.org')->assertSee('+237600000001')
+            ->assertSee($first['url'])->assertSee($first['code'])->assertSee($second['url'])->assertSee($second['code']);
+
+        $other=User::factory()->create();
+        $membership=DB::table('base_memberships')->insertGetId(['user_id'=>$other->id,'organization_id'=>$org]);
+        DB::table('base_membership_roles')->insert([
+            'membership_id'=>$membership,'role_id'=>DB::table('base_roles')->where('code','admin')->value('id'),
+        ]);
+        $outside=(string)Str::uuid();
+        DB::table('base_organizations')->insert(['id'=>$outside,'key'=>'autre-espace','active'=>true]);
+        $this->actingAs($other)->get($page)->assertOk()->assertSee('premier@example.org')
+            ->assertDontSee($first['url'])->assertDontSee($second['url']);
+        $this->withSession(['organization_id'=>$outside])->get($page)->assertForbidden();
+
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $this->travel(25)->hours();
+        $this->get($page)->assertOk()->assertSee('Expirée')->assertSee('premier@example.org')
+            ->assertDontSee($first['url'])->assertDontSee($second['url']);
+    }
+
 }

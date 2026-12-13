@@ -10,7 +10,7 @@
 label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:inherit;border-radius:.42rem}input:not([type=checkbox]),select{width:100%;padding:.61rem .7rem;border:1px solid #90a4b9}button,.btn{display:inline-block;cursor:pointer;border:none;text-decoration:none;background:var(--accent);color:white;padding:.55rem .8rem;font-weight:700;border-radius:.45rem}button.secondary,.btn.secondary{background:#eef3f7;color:#183954}button.danger{background:#962b23}.login-wrap button{margin-top:.9rem}.panel{padding-top:1rem}.sample{margin:.7rem 0;background:#f7f9fc;border:1px solid var(--line);border-radius:.5rem;padding:.65rem .9rem}.sample p:last-child{margin-bottom:0}.checkline{margin:.7rem 0;font-weight:500}.checkline input{margin-right:.35rem}
 @media(max-width:760px){.shell{grid-template-columns:1fr}.rail{padding:.9rem 1rem}.rail .nav-label{margin:.9rem .45rem .25rem}.rail nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:.2rem}.nav-unit .subnav{font-size:.85rem}.main{padding:1rem}.top{padding:.65rem 1rem}}
 
-[hidden]{display:none!important}.business-nav{display:block!important;margin-top:1.4rem}.nav-group+.nav-group{margin-top:.85rem}.rail .nav-label{font-size:.66rem;margin:.4rem .52rem .3rem;letter-spacing:.10em}.rail .nav-link{display:flex!important;align-items:center;gap:.65rem;line-height:1.25;padding:.5rem .54rem!important;font-size:.91rem;min-height:2.45rem}.rail .nav-link .icon{width:1.36rem;height:1.36rem;min-width:1.36rem;margin:0;color:#bcd6eb;background:transparent}.rail .nav-link .icon svg{width:1.17rem;height:1.17rem}.rail .nav-link .nav-dot{width:1.36rem;min-width:1.36rem;text-align:center;color:#bfd0dd}.rail .overview{border:1px solid #527089}.top .product-context{font-size:.84rem;color:var(--muted);display:inline-block;margin-left:.48rem;font-weight:500}
+[hidden]{display:none!important}.business-nav{display:block!important;margin-top:1.4rem}.nav-group+.nav-group{margin-top:.85rem}.rail .nav-label{font-size:.66rem;margin:.4rem .52rem .3rem;letter-spacing:.10em}.rail .nav-link{display:flex!important;align-items:center;gap:.65rem;line-height:1.25;padding:.5rem .54rem!important;font-size:.91rem;min-height:2.45rem}.rail .nav-link .icon{width:1.36rem;height:1.36rem;min-width:1.36rem;margin:0;color:#bcd6eb;background:transparent}.rail .nav-link .icon svg{width:1.17rem;height:1.17rem}.afree-photo-icon{display:inline-block;flex:0 0 auto;object-fit:cover;border-radius:.26rem;vertical-align:middle;filter:saturate(.85);box-shadow:0 0 0 1px #5f789336}.afree-photo-shortcuts>a{display:inline-flex;align-items:center;gap:.35rem}.catalog-nav>a,.tools.afree-photo-shortcuts>a{display:inline-flex;align-items:center;gap:.48rem}.rail .nav-link .nav-dot{width:1.36rem;min-width:1.36rem;text-align:center;color:#bfd0dd}.rail .overview{border:1px solid #527089}.top .product-context{font-size:.84rem;color:var(--muted);display:inline-block;margin-left:.48rem;font-weight:500}
 .pagehead{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.6rem 1.3rem;margin-bottom:1.2rem}.pagehead h1{margin:.25rem 0 .35rem}.pagehead p{margin-bottom:.35rem}.section-title{margin:1.5rem 0 .75rem}.dash-card{padding:1.2rem;background:white;border:1px solid var(--line);border-radius:.85rem}.metric-label{font-size:.88rem;font-weight:650;color:var(--muted)}.metric-number{display:block;font-size:clamp(1.4rem,3vw,2rem);line-height:1.15;margin:.45rem 0 .5rem;letter-spacing:-.03em}.metric-note{font-size:.77rem;color:var(--muted)}.dash-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.65rem}.quick-link{display:flex;gap:.8rem;align-items:center;min-width:0;background:#fff;border:1px solid var(--line);border-radius:.65rem;padding:.72rem;text-decoration:none;color:var(--ink)}.quick-link .icon{margin:0;width:2.3rem;height:2.3rem;min-width:2.3rem;border-radius:.5rem}.quick-link .icon svg{width:1.2rem;height:1.2rem}.quick-link:hover{border-color:#52789c;background:#f8fbff}.quick-link small{display:block;color:var(--muted);font-size:.8rem}.quiet-link{font-size:.88rem}.document-list{overflow-x:auto;border:1px solid var(--line);border-radius:.7rem}.document-list table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{padding:.65rem .7rem;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}th{background:#f1f6fa;font-size:.8rem;color:#405a72}tbody tr:last-child td{border-bottom:0}.settings-strip{margin-top:1.35rem;display:flex;gap:.65rem;flex-wrap:wrap}.settings-strip .btn{font-size:.9rem}.install-progress{margin-top:1rem;border:1px solid var(--line);border-radius:.65rem;background:#f5f9fc;padding:1rem}.install-track{height:.36rem;overflow:hidden;position:relative;border-radius:1rem;background:#d8e5ef}.install-track:before{content:"";position:absolute;inset:0 auto 0 0;width:35%;background:#2e6697;animation:working 1.15s ease-in-out infinite alternate}.install-progress[data-state="ready"] .install-track:before{width:100%;animation:none;background:#2b7758}.install-progress[data-state="error"] .install-track:before{width:100%;animation:none;background:#a13c32}.install-progress h2{margin-top:.7rem}.install-progress p{margin-bottom:.6rem}.install-progress ol{margin:.5rem 0 .8rem;padding-left:1.3rem;color:var(--muted)}.install-progress li[aria-current=step]{color:var(--accent);font-weight:800}.install-progress li[data-done=true]{color:#28634e}.install-progress li[data-done=true]::after{content:" ✓"}.btn:disabled,button:disabled{opacity:.62;cursor:wait}
 @keyframes working{from{transform:translateX(-20%)}to{transform:translateX(185%)}}@media(prefers-reduced-motion:reduce){.install-track:before{animation:none}}
 @media(max-width:760px){.business-nav{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:.35rem}.nav-group+.nav-group{margin-top:0}.rail .nav-link{font-size:.83rem;padding:.38rem!important}.top .product-context{display:none}}
@@ -70,7 +70,21 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .extension-card-copy{display:flex;flex-direction:column;flex:1;padding:.95rem 1rem 1.05rem}.extension-card-copy h2{font-size:1.05rem;margin:0}.extension-card-copy p{flex:1;margin:.38rem 0 .65rem;font-size:.91rem}.extension-card-more{display:flex;justify-content:space-between;gap:.5rem;color:var(--accent);font-size:.88rem;font-weight:730;border-top:1px solid var(--line);padding-top:.55rem}
 .extension-empty{grid-column:1/-1}.extension-install-art{max-width:14rem;margin-bottom:1rem;border-radius:.75rem}.extension-install-art .extension-art{border-radius:inherit}
 @media(prefers-reduced-motion:reduce){.extension-card,.extension-art svg{transition:none}.extension-card:hover,.extension-card:hover svg{transform:none}}
-</style></head><body>
+.extension-art-photo{height:9.5rem}
+.extension-art-photo img{display:block;width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 44%;transition:transform .22s ease}
+.extension-card:hover .extension-art-photo img{transform:scale(1.035)}
+.extension-install-art .extension-art-photo{height:auto;aspect-ratio:16/9}
+@media(prefers-reduced-motion:reduce){.extension-art-photo img{transition:none}.extension-card:hover .extension-art-photo img{transform:none}}
+.afree-back-bar{position:sticky;top:.5rem;z-index:5;width:max-content;margin:0 0 .85rem}
+.afree-back-link{display:inline-flex;align-items:center;gap:.4rem;min-height:2.55rem;padding:.32rem .72rem;background:#fff;border:1px solid #bccedb;border-radius:.55rem;box-shadow:0 2px 8px #17365022;color:#183954;font-weight:700;text-decoration:none}
+.afree-back-link:hover{background:#eaf3f9}.afree-back-link:focus-visible{outline:2px solid #176c63;outline-offset:2px}
+@media print{.afree-back-bar{display:none}}
+/* afree-independent-rail */
+@media (min-width:761px){
+    .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
+}
+@media print{.shell>.rail{position:static;height:auto;overflow:visible}}
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=6"></head><body class="afree-wallpaper-preview">
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -81,20 +95,23 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 
 @php($allowed = $lifecycle->visible($uid,$org))
 @php($nav = app(\Afree\Base\Modules\WorkspaceNavigation::class))
+@include('afree::layouts.wallpaper-birds')
 <div class="shell">
 <aside class="rail">
 <a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
 <nav aria-label="Navigation principale" class="business-nav">
 <div class="nav-group">
 <a class="nav-link overview" href="{{ route('afree.home') }}" @if(request()->routeIs('afree.home') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
-@include('afree::modules.icon',['icon'=>'PI']){{ isset($allowed['afree_reports'])?'Tableau de bord':'Accueil' }}</a>
+@include('afree::modules.photo-icon',['name' => isset($allowed['afree_reports']) ? 'tableau-de-bord' : 'accueil'])
+{{ isset($allowed['afree_reports'])?'Tableau de bord':'Accueil' }}</a>
 </div>
-@foreach($nav->visibleGroups($allowed) as $group=>$links)
+@php($canUseWorkspaceTab = fn ($module, $tab) => $module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read'))
+@foreach($nav->visibleGroups($allowed, $canUseWorkspaceTab) as $group=>$links)
 <div class="nav-group"><div class="nav-label">{{ $group }}</div>
 @foreach($links as $link)
 <a class="nav-link" href="{{ route('afree.module.page',[$link['module'],$link['tab']]) }}"
 @if(request()->route('module')===$link['module'] && request()->route('tab')===$link['tab'])aria-current="page"@endif>
-@if($link['icon'])@include('afree::modules.icon',['icon'=>$link['icon']])@else<span class="nav-dot" aria-hidden="true">·</span>@endif
+@include('afree::modules.photo-icon',['name' => $link['tab']])
 {{ $link['label'] }}</a>
 @endforeach
 </div>
@@ -105,12 +122,12 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <header class="top">
 <p>Afree-ERP <span class="product-context">· Espace de travail</span></p>
 <div class="top-actions">
-<nav class="top-shortcuts" aria-label="Raccourcis de l’espace">
-<a href="{{ route('afree.module.page','afree_org') }}">Organisation</a>
-@if($canManage)<a href="{{ route('afree.modules.index') }}">Télécharger les extensions</a><a href="{{ route('afree.modules.installed') }}">Extensions installées</a>@endif
+<nav class="top-shortcuts afree-photo-shortcuts" aria-label="Raccourcis de l’espace">
+<a href="{{ route('afree.module.page','afree_org') }}">@include('afree::modules.photo-icon',['name' => 'organisation', 'size' => 20])<span>Organisation</span></a>
+@if($canManage)<a href="{{ route('afree.modules.index') }}">@include('afree::modules.photo-icon',['name' => 'extensions', 'size' => 20])<span>Télécharger les extensions</span></a><a href="{{ route('afree.modules.installed') }}">@include('afree::modules.photo-icon',['name' => 'extensions-installees', 'size' => 20])<span>Extensions installées</span></a>@endif
 @if(isset($allowed['afree_reports']))
-<a href="{{ route('afree.module.page',['afree_reports','rapports']) }}">Consulter les rapports</a>
-<a href="{{ route('afree.module.page',['afree_reports','alertes']) }}">Voir les alertes</a>
+<a href="{{ route('afree.module.page',['afree_reports','rapports']) }}">@include('afree::modules.photo-icon',['name' => 'rapports', 'size' => 20])<span>Consulter les rapports</span></a>
+<a href="{{ route('afree.module.page',['afree_reports','alertes']) }}">@include('afree::modules.photo-icon',['name' => 'alertes', 'size' => 20])<span>Voir les alertes</span></a>
 @endif
 </nav>
 <details class="account">
@@ -127,6 +144,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <small>E-mail : {{ auth()->user()->email ?: 'Non renseigné' }}</small>
 <small>Téléphone : {{ auth()->user()->contact_phone ?: 'Non renseigné' }}</small>
 <a class="quiet-link" href="{{ route('afree.profile.settings') }}">Paramètres</a>
+<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>
 </div>
 <form method="post" action="{{ route('afree.logout') }}">@csrf<button class="logout" type="submit">Se déconnecter</button></form>
 </div>
@@ -134,6 +152,12 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </div>
 </header>
 <main class="main" id="contenu">
+@unless(request()->routeIs('afree.home') || (request()->route('module') === 'afree_reports' && request()->route('tab') === 'tableau-de-bord'))
+<div class="afree-back-bar">
+<a class="afree-back-link" href="{{ route('afree.home') }}" data-afree-back><span aria-hidden="true">←</span> Retour</a>
+</div>
+<script src="{{ asset('js/afree-back.js') }}" defer></script>
+@endunless
 @if(session('module_status'))<p class="notice" role="status">{{ session('module_status') }}</p>@endif
 @yield('content')
 </main>

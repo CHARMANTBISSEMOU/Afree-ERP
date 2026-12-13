@@ -48,6 +48,11 @@ final class PartnerWriter
         $partner->phone = $input->phone;
         $partner->website = $input->website;
         $partner->notes = $input->notes;
+        foreach (['customer_billing_email', 'supplier_order_email'] as $field) {
+            if (array_key_exists($field, $input->roleContactEmails)) {
+                $partner->{$field} = $input->roleContactEmails[$field];
+            }
+        }
         $partner->updated_by = $actor->userId;
     }
 }

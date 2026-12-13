@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Afree\Partners\Application\Partner;
 
-use Afree\Partners\Domain\Partner\Events\CustomerArchived;
-use Afree\Partners\Domain\Partner\Events\CustomerCreated;
-use Afree\Partners\Domain\Partner\Events\CustomerReactivated;
-use Afree\Partners\Domain\Partner\Events\CustomerUpdated;
-use Afree\Partners\Domain\Partner\Events\PartnerEvent;
-use Afree\Partners\Domain\Partner\Events\SupplierArchived;
-use Afree\Partners\Domain\Partner\Events\SupplierCreated;
-use Afree\Partners\Domain\Partner\Events\SupplierReactivated;
-use Afree\Partners\Domain\Partner\Events\SupplierUpdated;
+use Afree\Partners\Contracts\Events\CustomerArchived;
+use Afree\Partners\Contracts\Events\CustomerCreated;
+use Afree\Partners\Contracts\Events\CustomerReactivated;
+use Afree\Partners\Contracts\Events\CustomerUpdated;
+use Afree\Partners\Contracts\Events\PartnerEvent;
+use Afree\Partners\Contracts\Events\SupplierArchived;
+use Afree\Partners\Contracts\Events\SupplierCreated;
+use Afree\Partners\Contracts\Events\SupplierReactivated;
+use Afree\Partners\Contracts\Events\SupplierUpdated;
 use Afree\Partners\Domain\Partner\Partner;
 use Illuminate\Support\Facades\Log;
 
