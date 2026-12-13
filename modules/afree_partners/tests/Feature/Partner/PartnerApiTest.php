@@ -38,6 +38,8 @@ final class PartnerApiTest extends TestCase
 
     public function test_api_enforces_session_permissions_and_returns_problem_details(): void
     {
+        $this->declarePermission('partners.supplier.read');
+
         $this->get('/api/v1/partners/clients')->assertUnauthorized()
             ->assertHeader('Content-Type', 'application/problem+json')
             ->assertJsonPath('status', 401);
