@@ -7,6 +7,12 @@ namespace Afree\Partners;
 use Afree\Partners\Application\Commands\CreateCustomer;
 use Afree\Partners\Console\SyncPartnerPermissions;
 use Afree\Partners\Contracts\Services\CustomerCommand;
+use Afree\Partners\Contracts\Services\CustomerQuery;
+use Afree\Partners\Contracts\Services\PartnerSearch;
+use Afree\Partners\Contracts\Services\SupplierQuery;
+use Afree\Partners\Infrastructure\Queries\EloquentCustomerQuery;
+use Afree\Partners\Infrastructure\Queries\EloquentPartnerSearch;
+use Afree\Partners\Infrastructure\Queries\EloquentSupplierQuery;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,6 +34,9 @@ final class PartnersServiceProvider extends ServiceProvider
 
         // Contrats publics : les autres modules demandent l'interface, le conteneur fournit la classe.
         $this->app->bind(CustomerCommand::class, CreateCustomer::class);
+        $this->app->bind(CustomerQuery::class, EloquentCustomerQuery::class);
+        $this->app->bind(SupplierQuery::class, EloquentSupplierQuery::class);
+        $this->app->bind(PartnerSearch::class, EloquentPartnerSearch::class);
     }
 
     public function boot(): void
