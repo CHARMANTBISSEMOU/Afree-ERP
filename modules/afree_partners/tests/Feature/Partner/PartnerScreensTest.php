@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Afree\Partners\Tests\Feature\Partner;
 
-use Afree\Partners\Domain\Partner\Events\CustomerArchived;
-use Afree\Partners\Domain\Partner\Events\CustomerUpdated;
-use Afree\Partners\Domain\Partner\Events\SupplierCreated;
+use Afree\Partners\Contracts\Events\CustomerArchived;
+use Afree\Partners\Contracts\Events\CustomerUpdated;
+use Afree\Partners\Contracts\Events\SupplierCreated;
 use Afree\Partners\Domain\Partner\Partner;
 use Afree\Partners\Tests\Support\PartnersTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;

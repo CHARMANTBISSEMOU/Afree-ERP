@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace Afree\Partners\Domain\Partner\Events;
+namespace Afree\Partners\Contracts\Events;
 
 /**
  * Concepts POO / PHP utilisés :
- * - Classe finale qui hérite de CustomerEvent et implémente la méthode abstraite name() (polymorphisme : chaque événement donne son propre nom).
+ * - Classe finale qui hérite de SupplierEvent et implémente la méthode abstraite name() (polymorphisme : chaque événement donne son propre nom).
  * - Les concepts communs (classe abstraite, interface, méthode modèle) sont décrits dans PartnerEvent.
  */
-final class CustomerArchived extends CustomerEvent
+final class SupplierArchived extends SupplierEvent
 {
     public function __construct(
         string $organizationId,
         string $correlationId,
-        string $customerId,
+        string $supplierId,
         string $reference,
         string $name,
         public readonly string $archivedAt,
     ) {
-        parent::__construct($organizationId, $correlationId, $customerId, $reference, $name);
+        parent::__construct($organizationId, $correlationId, $supplierId, $reference, $name);
     }
 
     public function name(): string
     {
-        return 'partners.customer.archived';
+        return 'partners.supplier.archived';
     }
 
     protected function extra(): array

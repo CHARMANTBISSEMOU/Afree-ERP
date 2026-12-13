@@ -27,8 +27,23 @@ Les autres modules n'utilisent que `Afree\Partners\Contracts`. Ils ne lisent jam
 
 ## Événements
 
-`partners.customer.*` et `partners.supplier.*` : `created`, `updated`, `archived`, `reactivated`.
-Envoyés après validation de la transaction. Leurs classes seront déplacées dans `Contracts/Events` avant le gel.
+Les classes sont dans `Afree\Partners\Contracts\Events`. Elles sont envoyées après validation de la transaction.
+
+| Nom | Classe | Champs en plus |
+|---|---|---|
+| `partners.customer.created` | `CustomerCreated` | `categoryId` |
+| `partners.customer.updated` | `CustomerUpdated` | |
+| `partners.customer.archived` | `CustomerArchived` | `archivedAt` |
+| `partners.customer.reactivated` | `CustomerReactivated` | |
+| `partners.supplier.created` | `SupplierCreated` | `categoryId` |
+| `partners.supplier.updated` | `SupplierUpdated` | |
+| `partners.supplier.archived` | `SupplierArchived` | `archivedAt` |
+| `partners.supplier.reactivated` | `SupplierReactivated` | |
+
+- Champs communs : `eventId`, `version` (1), `occurredAt`, `organizationId`, `correlationId`, `reference`, `name`.
+- Identifiant de la fiche : `customerId` ou `supplierId`, aussi donné par `partnerId()`.
+- `toArray()` renvoie la charge utile avec le nom (`event`) ; les valeurs `null` sont omises.
+- Pour écouter un rôle entier, on peut viser `CustomerEvent` ou `SupplierEvent` avec `instanceof` (Laravel, lui, écoute la classe exacte).
 
 ## À valider avec les groupes 5 à 8
 
