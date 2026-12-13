@@ -16,6 +16,8 @@
 @switch($resource)
 @case('categories')
 @include('catalog::select', ['label'=>'Catégorie parente','field'=>'parent_id','options'=>$categories->where('id','!=',$record->id ?? null),'current'=>$record->parent_id ?? null,'optional'=>true])
+<label>Préfixe de référence (facultatif) <input name="reference_prefix" value="{{ old('reference_prefix', $record->reference_prefix ?? '') }}" maxlength="8" placeholder="CAH" pattern="[A-Za-z][A-Za-z0-9]{1,7}"></label>
+<small class="catalog-help">Exemple : CAH donne CAH-0001, puis CAH-0002.</small>
 @break
 @case('units')
 <label>Code <input name="code" value="{{ old('code', $record->code ?? '') }}" maxlength="20" required></label>

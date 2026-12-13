@@ -25,7 +25,9 @@ final class CatalogServiceProvider extends ServiceProvider
         }
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'catalog');
         if (!$this->app->routesAreCached()) {
-            Route::middleware('web')->group(__DIR__.'/../routes/catalog.php');
+            foreach (['web', 'api'] as $file) {
+                Route::middleware('web')->group(__DIR__.'/../routes/'.$file.'.php');
+            }
         }
     }
 }

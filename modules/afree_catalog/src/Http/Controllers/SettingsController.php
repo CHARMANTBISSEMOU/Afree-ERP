@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
-namespace Afree\Catalog;
+namespace Afree\Catalog\Http\Controllers;
+
+use Afree\Catalog\CatalogHttp;
 
 use Afree\Catalog\Contracts\Events\ProductPriceChanged;
 use Afree\Catalog\Domain\Decimal;
@@ -52,10 +54,26 @@ final class SettingsController extends CatalogHttp
         abort_unless($edit === null || (is_string($edit) && Str::isUuid($edit)), 404);
         $record = $edit ? ($this->table($request, $table)->where('id', $edit)->first() ?? abort(404)) : null;
 
-        return $this->page($request, 'settings', $this->references($request) + [
+        return $this->page($request, 'settings.index', $this->references($request) + [
             'visible'=>$visible, 'resource'=>$resource, 'record'=>$record,
             'rows'=>$this->table($request, $table)->orderBy('id')->paginate(25)->appends(['resource'=>$resource]),
         ]);
+    }
+
+    public function show(Request $request, string $resource, string $id)
+    {
+        $this->require($request, 'product.read');
+        [$table, $permission] = match ($resource) {
+            'categories'=>['categories', null],
+            'price-lists'=>['price_lists', 'price.update'],
+            default=>abort(404),
+        };
+        if ($permission !== null) {
+            $this->require($request, $permission);
+        }
+        $record = $this->table($request, $table)->where('id', $id)->first() ?? abort(404);
+        unset($record->organization_id);
+        return response()->json($record);
     }
 
     private function rules(Request $request, string $resource, string $table, ?string $id): array
@@ -65,6 +83,7 @@ final class SettingsController extends CatalogHttp
             'categories'=>[
                 'name'=>[...$required,'string','max:120',$this->unique($request,$table,'name',$id)],
                 'parent_id'=>['nullable','uuid',$this->exists($request,$table)],
+                'reference_prefix'=>['nullable','string','regex:/^[A-Z][A-Z0-9]{1,7}$/D','not_in:ART,CAT',$this->unique($request,$table,'reference_prefix',$id)],
             ],
             'units'=>[
                 'name'=>[...$required,'string','max:120'],
@@ -93,6 +112,10 @@ final class SettingsController extends CatalogHttp
     public function save(Request $request, string $resource, ?string $id = null)
     {
         [$table, $permission] = self::RESOURCES[$resource] ?? abort(404);
+        if ($resource === 'categories' && is_string($request->input('reference_prefix'))) {
+            $prefix = strtoupper(trim($request->input('reference_prefix')));
+            $request->merge(['reference_prefix'=>$prefix === '' ? null : $prefix]);
+        }
         $this->require($request, 'product.read');
         $this->require($request, $permission);
         $fields = $request->validate($this->rules($request, $resource, $table, $id)

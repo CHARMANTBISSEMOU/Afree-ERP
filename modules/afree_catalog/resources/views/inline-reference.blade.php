@@ -11,6 +11,8 @@
 <label>Nom <input name="name" maxlength="120" required autofocus></label>
 @if($resource === 'categories')
 @include('catalog::select', ['label'=>'Catégorie parente','field'=>'parent_id','options'=>$categories,'current'=>null,'optional'=>true,'emptyLabel'=>'Aucune'])
+<label>Préfixe de référence (facultatif) <input name="reference_prefix" maxlength="8" placeholder="CAH" pattern="[A-Za-z][A-Za-z0-9]{1,7}"></label>
+<small class="catalog-help">Exemple : CAH donne CAH-0001, puis CAH-0002.</small>
 @elseif($resource === 'units')
 <label>Code court <input name="code" maxlength="20" required placeholder="PC"></label>
 @else

@@ -24,6 +24,10 @@
 .catalog-workspace details { margin:.75rem 0; }
 .catalog-workspace summary { cursor:pointer; width:fit-content; font-weight:650; }
 .catalog-workspace :focus-visible { outline:2px solid #1d5c89; outline-offset:3px; }
+.catalog-picture{display:block;max-width:min(100%,17rem);max-height:13rem;object-fit:contain;margin:.4rem 0 .9rem;border-radius:.7rem;background:var(--catalog-tint)}
+.catalog-picture-field{border:1px solid var(--catalog-border);border-radius:.6rem;padding:.75rem;margin:1rem 0 0}
+.catalog-picture-field input[type=checkbox]{width:auto;display:inline;margin-right:.4rem}
+.catalog-workspace .document-list{overflow-x:auto}
 .catalog-empty { text-align:center; padding:1rem; }
 .catalog-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr)); gap:.85rem; margin:0; }
 .catalog-facts div { padding:.65rem; background:var(--catalog-tint); border-radius:.45rem; overflow-wrap:anywhere; }

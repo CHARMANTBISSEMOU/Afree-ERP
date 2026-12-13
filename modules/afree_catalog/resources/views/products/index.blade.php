@@ -18,7 +18,7 @@
 }
 .catalog-search-filters {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: .75rem;
     margin-top: .85rem;
 }
@@ -59,6 +59,11 @@
 <option value="{{ $key }}" @selected(($filters['state'] ?? 'active') === $key)>{{ $label }}</option>
 @endforeach
 </select></label>
+<label>Trier par <select name="sort">
+@foreach(['name'=>'Libellé (A à Z)','sku'=>'Référence interne','recent'=>'Ajouts récents','price_asc'=>'Prix croissant par devise','price_desc'=>'Prix décroissant par devise'] as $key=>$label)
+<option value="{{ $key }}" @selected(($filters['sort'] ?? 'name') === $key)>{{ $label }}</option>
+@endforeach
+</select></label>
 </div>
 </form>
 <div class="paper">
@@ -73,10 +78,15 @@
 </div>
 @else
 <div class="document-list">
-<table><thead><tr><th>Libellé</th><th>Référence interne</th><th>Type</th><th>Prix normal HT</th><th>État</th></tr></thead><tbody>
+<table><thead><tr><th>Libellé</th><th>Référence interne</th><th>Type</th><th>Catégorie</th><th>Unité</th><th>Prix normal HT</th><th>Taxe</th><th>État</th></tr></thead><tbody>
+@php($categoryNames = $categories->pluck('name', 'id'))
 @foreach($items as $item)
 <tr><td><a href="{{ route('catalog.products.show', $item->id) }}">{{ $item->name }}</a></td>
-<td>{{ $item->sku }}</td><td>{{ $types[$item->type] }}</td><td>{{ $item->standard_price }} {{ $item->currency }}</td>
+<td>{{ $item->sku }}</td><td>{{ $types[$item->type] }}</td>
+<td>{{ $categoryNames->get($item->category_id, '—') }}</td><td>{{ $units->get($item->unit_id, '—') }}</td>
+<td>{{ $item->standard_price }} {{ $item->currency }}</td>
+@php($lineTax = $taxes->get($item->tax_rate_id))
+<td>{{ $lineTax ? $lineTax->name : '—' }}</td>
 <td>{{ $item->archived_at ? 'Archivé' : 'Actif' }}</td></tr>
 @endforeach
 </tbody></table>

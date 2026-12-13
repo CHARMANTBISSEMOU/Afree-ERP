@@ -371,6 +371,14 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "reference_prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Z][A-Z0-9]{1,7}$",
+                    "description": "Préfixe de référence interne, unique par entreprise."
                   }
                 },
                 "required": [
@@ -428,6 +436,14 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "reference_prefix": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Z][A-Z0-9]{1,7}$",
+                    "description": "Préfixe de référence interne, unique par entreprise."
                   }
                 },
                 "required": []
@@ -448,6 +464,62 @@
           },
           "default": {
             "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "summary": "Lire une catégorie",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ressource trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "parent_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "reference_prefix": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[A-Z][A-Z0-9]{1,7}$",
+                      "description": "Préfixe de référence interne, unique par entreprise."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès refusé"
+          },
+          "404": {
+            "description": "Ressource introuvable dans cette organisation"
           }
         }
       }
@@ -880,6 +952,50 @@
           },
           "default": {
             "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "get": {
+        "summary": "Lire une liste de prix",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ressource trouvée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "priority": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Accès refusé"
+          },
+          "404": {
+            "description": "Ressource introuvable dans cette organisation"
           }
         }
       }
@@ -1329,6 +1445,14 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "reference_prefix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Z][A-Z0-9]{1,7}$",
+            "description": "Préfixe de référence interne, unique par entreprise."
           }
         },
         "required": [

@@ -22,6 +22,9 @@
 @endif
 <section class="paper" aria-labelledby="catalog-overview">
 <h2 id="catalog-overview">Informations</h2>
+@if($hasImage)
+<img class="catalog-picture" src="{{ route('catalog.products.image', $product->id) }}" alt="Photo de {{ $product->name }}">
+@endif
 <dl class="catalog-facts">
 <div><dt>Référence interne</dt><dd>{{ $product->sku }}</dd></div>
 <div><dt>Catégorie</dt><dd>{{ $categories->firstWhere('id', $product->category_id)?->name ?? 'Aucune' }}</dd></div>

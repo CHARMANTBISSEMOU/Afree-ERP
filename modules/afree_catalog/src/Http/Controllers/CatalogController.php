@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
-namespace Afree\Catalog;
+namespace Afree\Catalog\Http\Controllers;
+
+use Afree\Catalog\{CatalogAccess, CatalogHttp, CatalogQueries};
 
 use Afree\Catalog\Contracts\Events\{ProductArchived, ProductCreated, ProductPriceChanged, ProductUpdated};
 use Afree\Catalog\Contracts\Services\PriceResolver;
@@ -56,6 +58,7 @@ final class CatalogController extends CatalogHttp
             'q'=>['nullable','string','max:160'], 'barcode'=>['nullable','string','max:80'],
             'type'=>['nullable',Rule::in(array_keys(self::TYPES))],
             'state'=>['nullable',Rule::in(['active','archived','all'])], 'category'=>['nullable','uuid'],
+            'sort'=>['nullable',Rule::in(['name','sku','recent','price_asc','price_desc'])],
         ]);
         $query = $this->products($request);
         $section = $request->route('section');
@@ -77,13 +80,23 @@ final class CatalogController extends CatalogHttp
             'archived'=>$query->whereNotNull('archived_at'),
             default=>null,
         };
-        $items = $query->orderBy('name')->orderBy('id')->paginate(25)->appends($filters)->through($this->present(...));
+        match ($filters['sort'] ?? 'name') {
+            'sku'=>$query->orderBy('sku'),
+            'recent'=>$query->orderByDesc('created_at'),
+            // Do not compare prices expressed in different currencies.
+            'price_asc'=>$query->orderBy('currency')->orderBy('standard_price'),
+            'price_desc'=>$query->orderBy('currency')->orderByDesc('standard_price'),
+            default=>$query->orderBy('name'),
+        };
+        $items = $query->orderBy('id')->paginate(25)->appends($filters)->through($this->present(...));
         if ($this->api($request)) {
             return response()->json($items);
         }
-        return $this->page($request, 'index', [
+        return $this->page($request, $section === 'services' ? 'services.index' : 'products.index', [
             'items'=>$items, 'section'=>$section, 'filters'=>$filters,
             'categories'=>$this->table($request, 'categories')->orderBy('name')->get(),
+            'units'=>$this->table($request, 'units')->pluck('name', 'id'),
+            'taxes'=>$this->table($request, 'tax_rates')->get(['id','name','rate'])->keyBy('id'),
         ]);
     }
 
@@ -115,8 +128,9 @@ final class CatalogController extends CatalogHttp
         if ($this->api($request)) {
             return response()->json($product);
         }
-        return $this->page($request, 'show', $this->references($request) + [
+        return $this->page($request, 'products.show', $this->references($request) + [
             'product'=>$product, 'price'=>$product->archived_at ? null : $this->resolve($request, $id),
+            'hasImage'=>$this->images($request, $id)->exists(),
         ]);
     }
 
@@ -124,9 +138,29 @@ final class CatalogController extends CatalogHttp
     {
         $this->require($request, 'product.read');
         $this->require($request, $id ? 'product.update' : 'product.create');
-        return $this->page($request, 'form', $this->references($request) + [
+        return $this->page($request, 'products.form', $this->references($request) + [
             'product'=>$id ? $this->find($request, $id, true) : null,
+            'hasImage'=>$id !== null && $this->images($request, $id)->exists(),
             'defaultType'=>$request->routeIs('catalog.services.create') ? 'service' : 'stockable',
+        ]);
+    }
+
+    private function images(Request $request, string $id): Builder
+    {
+        return $this->table($request, 'product_images')->where('product_id', $id);
+    }
+
+    public function image(Request $request, string $id)
+    {
+        $this->require($request, 'product.read');
+        $image = $this->images($request, $id)->first() ?? abort(404);
+        abort_unless(in_array($image->mime, ['image/jpeg','image/png','image/webp'], true), 404);
+        $bytes = base64_decode($image->content, true);
+        abort_if($bytes === false, 404);
+        return response($bytes, 200, [
+            'Content-Type'=>$image->mime,
+            'Cache-Control'=>'private, no-store',
+            'X-Content-Type-Options'=>'nosniff',
         ]);
     }
 
@@ -160,15 +194,31 @@ final class CatalogController extends CatalogHttp
             'standard_price'=>['sometimes','required','string',self::MONEY],
             'purchase_cost'=>['nullable','string',self::MONEY],
             'currency'=>['sometimes','required','regex:/^[A-Z]{3}$/D'],
+            'article_image'=>['nullable','file','image','mimetypes:image/jpeg,image/png,image/webp','max:1024','dimensions:max_width=3000,max_height=3000','prohibits:remove_image'],
+            'remove_image'=>['sometimes','boolean'],
         ]);
-        unset($fields['organization_id'], $fields['id'], $fields['archived_at']);
+        $file = $request->file('article_image');
+        $image = null;
+        if ($file) {
+            $mime = $file->getMimeType();
+            $bytes = $file->get();
+            if (!in_array($mime, ['image/jpeg','image/png','image/webp'], true) || !$bytes) {
+                throw ValidationException::withMessages(['article_image'=>'Choisissez une image JPG, PNG ou WebP lisible.']);
+            }
+            $image = ['mime'=>$mime, 'content'=>base64_encode($bytes)];
+        }
+        $removeImage = $request->boolean('remove_image');
+        unset($fields['organization_id'], $fields['id'], $fields['archived_at'], $fields['article_image'], $fields['remove_image']);
         $org = $this->org($request);
         $key = $id ?? (string)Str::uuid();
         try {
-            DB::transaction(function () use ($request, $id, $fields, $org, $key): void {
+            DB::transaction(function () use ($request, $id, $fields, $org, $key, $image, $removeImage): void {
                 if (!$id) {
                     $fields['sku'] ??= $this->nextReference($request, $fields['category_id'] ?? null);
                     $this->insert($request, 'products', $key, $fields + ['standard_price'=>'0.00', 'currency'=>'XAF']);
+                    if ($image !== null) {
+                        $this->table($request, 'product_images')->insert($image + ['organization_id'=>$org,'product_id'=>$key]);
+                    }
                     event(new ProductCreated($org, $key));
                     return;
                 }
@@ -184,7 +234,14 @@ final class CatalogController extends CatalogHttp
                     }
                     return $old->$field !== $value;
                 }, ARRAY_FILTER_USE_BOTH);
-                if ($changed) {
+                $imageChanged = false;
+                if ($image !== null) {
+                    $imageChanged = true;
+                    $this->table($request, 'product_images')->updateOrInsert(['organization_id'=>$org, 'product_id'=>$key], $image);
+                } elseif ($removeImage) {
+                    $imageChanged = $this->images($request, $key)->delete() > 0;
+                }
+                if ($changed || $imageChanged) {
                     $query->update($changed + ['updated_at'=>now()]);
                     event(new ProductUpdated($org, $key));
                     if (array_intersect(array_keys($changed), ['standard_price','currency','tax_rate_id'])) {
@@ -206,7 +263,12 @@ final class CatalogController extends CatalogHttp
             DB::select('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$this->org($request), $scope]);
         }
 
-        $prefix = $categoryId ? 'CAT-'.strtoupper(str_replace('-', '', $categoryId)).'-' : 'ART-';
+        $categoryPrefix = $categoryId
+            ? $this->table($request, 'categories')->where('id', $categoryId)->value('reference_prefix')
+            : null;
+        $prefix = $categoryPrefix !== null
+            ? $categoryPrefix.'-'
+            : ($categoryId ? 'CAT-'.strtoupper(str_replace('-', '', $categoryId)).'-' : 'ART-');
         $highest = 0;
         foreach ($this->table($request, 'products')->where('sku', 'like', $prefix.'%')->pluck('sku') as $sku) {
             $suffix = substr($sku, strlen($prefix));

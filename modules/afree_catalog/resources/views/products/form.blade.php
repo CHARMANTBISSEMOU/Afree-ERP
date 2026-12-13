@@ -7,7 +7,7 @@
 </div>
 </div>
 
-<form id="catalog-item-form" method="post" action="{{ $product ? route('catalog.products.update', $product->id) : route('catalog.products.store') }}">
+<form id="catalog-item-form" method="post" enctype="multipart/form-data" action="{{ $product ? route('catalog.products.update', $product->id) : route('catalog.products.store') }}">
 @csrf
 @if($product) @method('PATCH') @endif
 <section class="paper" aria-labelledby="catalog-identity">
@@ -30,6 +30,16 @@
 </div>
 </div>
 <label>Description <textarea name="description" maxlength="10000">{{ old('description', $product->description ?? '') }}</textarea></label>
+<fieldset class="catalog-picture-field">
+<legend>Photo de l’article (facultative)</legend>
+@if($hasImage)
+<img class="catalog-picture" src="{{ route('catalog.products.image', $product->id) }}" alt="Photo actuelle de {{ $product->name }}">
+<label><input type="checkbox" name="remove_image" value="1"> Retirer la photo actuelle</label>
+@endif
+<label>{{ $hasImage ? 'Remplacer la photo' : 'Ajouter une photo' }}
+<input type="file" name="article_image" accept="image/jpeg,image/png,image/webp" aria-describedby="catalog-picture-help"></label>
+<small id="catalog-picture-help" class="catalog-help">JPG, PNG ou WebP, 1 Mo maximum.</small>
+</fieldset>
 </section>
 
 <section class="paper" aria-labelledby="catalog-classification">

@@ -1,7 +1,9 @@
 <?php
 declare(strict_types=1);
 
-namespace Afree\Catalog;
+namespace Afree\Catalog\Http\Controllers;
+
+use Afree\Catalog\CatalogHttp;
 
 use Afree\Catalog\Contracts\Events\ProductPriceChanged;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -27,7 +29,7 @@ final class SpecialPricesController extends CatalogHttp
             ->orderBy('min_qty')->orderBy('id')->get()->groupBy('price_list_id');
 
         $metadata = $list && !$record && ($request->boolean('metadata') || $legacyResource === 'price-lists');
-        return $this->page($request, 'special-prices', compact('list', 'record', 'lists', 'rules', 'products', 'metadata'));
+        return $this->page($request, 'settings.special-prices', compact('list', 'record', 'lists', 'rules', 'products', 'metadata'));
     }
 
     public function save(Request $request)

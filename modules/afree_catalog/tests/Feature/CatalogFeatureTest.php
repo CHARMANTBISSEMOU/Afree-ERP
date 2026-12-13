@@ -6,6 +6,7 @@ use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Catalog\Contracts\Events\{ProductArchived, ProductCreated, ProductPriceChanged, ProductUpdated};
 use Afree\Catalog\Contracts\Services\{ProductQuery, TaxRateQuery, UnitQuery};
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
@@ -87,6 +88,78 @@ final class CatalogFeatureTest extends TestCase
             'sku'=>'  ca-01 ', 'name'=>'Cahier recette', 'type'=>'stockable','unit_id'=>$unit,
             'barcode'=>'000543','standard_price'=>'1000','currency'=>'XAF',
         ];
+    }
+
+    public function test_photo_classification_and_reference_details_are_scoped(): void
+    {
+        $org = $this->organization();
+        $this->login($org);
+        $this->install();
+        $unit = $this->create('units', ['name'=>'Ramette test','code'=>'RAM']);
+        $category = $this->create('categories', ['name'=>'Papeterie test']);
+        $tax = $this->create('tax-rates', ['name'=>'Taxe exemple','rate'=>'4.125']);
+        $list = $this->create('price-lists', ['name'=>'Grossistes test','priority'=>1]);
+        $this->getJson(self::API.'categories/'.$category)->assertOk()->assertJsonPath('name','Papeterie test')->assertJsonMissingPath('organization_id');
+        $this->getJson(self::API.'price-lists/'.$list)->assertOk()->assertJsonPath('name','Grossistes test');
+        $this->getJson(self::API.'categories/'.Str::uuid())->assertNotFound();
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aQ1sAAAAASUVORK5CYII=');
+        $fields = $this->item($unit, ['category_id'=>$category, 'tax_rate_id'=>$tax, 'name'=>'Produit illustré']);
+        $this->post(self::WEB.'produits', $fields + ['article_image'=>UploadedFile::fake()->createWithContent('notice.txt','texte')])
+            ->assertSessionHasErrors('article_image');
+        $this->post(self::WEB.'produits', $fields + ['article_image'=>UploadedFile::fake()->createWithContent('cahier.png',$png)])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $id = (string)DB::table('catalog_products')->where('organization_id',$org)->value('id');
+        $url = route('catalog.products.image', $id);
+        $this->get($url)->assertOk()->assertHeader('Content-Type','image/png')->assertContent($png);
+        $this->get(route('catalog.products.show',$id))->assertOk()->assertSee('Photo de Produit illustré')->assertSee($url);
+        $this->get(route('catalog.products.index',['sort'=>'recent']))->assertOk()
+            ->assertSee('Papeterie test')->assertSee('Ramette test')->assertSee('Taxe exemple');
+        $this->getJson(self::API.'products/'.$id)->assertOk()->assertJsonMissingPath('content');
+
+        $other = $this->organization();
+        $this->login($other);
+        $this->install();
+        $this->get($url)->assertNotFound();
+        $this->getJson(self::API.'categories/'.$category)->assertNotFound();
+        $this->getJson(self::API.'price-lists/'.$list)->assertNotFound();
+
+        $this->login($org, false, false);
+        $this->get($url)->assertOk();
+        $this->getJson(self::API.'price-lists/'.$list)->assertForbidden();
+        $this->patch(self::WEB.'produits/'.$id, ['remove_image'=>'1'])->assertForbidden();
+        $this->login($org);
+        $this->patch(self::WEB.'produits/'.$id, ['remove_image'=>'1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($url)->assertNotFound();
+    }
+
+    public function test_category_prefix_creates_short_sequential_references(): void
+    {
+        $org = $this->organization();
+        $this->login($org);
+        $this->install();
+        $unit = $this->create('units', ['name'=>'Pièce','code'=>'PCE']);
+        $category = $this->create('categories', ['name'=>'Cahiers','reference_prefix'=>'cah']);
+        $this->postJson(self::API.'categories', ['name'=>'Copie','reference_prefix'=>'CAH'])
+            ->assertUnprocessable()->assertJsonValidationErrors('reference_prefix');
+        $this->getJson(self::API.'categories/'.$category)->assertOk()->assertJsonPath('reference_prefix','CAH');
+        $fields = ['type'=>'stockable','unit_id'=>$unit,'category_id'=>$category];
+        $this->post(self::WEB.'produits', $fields + ['name'=>'Cahier A4'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->post(self::WEB.'produits', $fields + ['name'=>'Cahier A5'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(['CAH-0001','CAH-0002'],
+            DB::table('catalog_products')->where('organization_id',$org)->orderBy('sku')->pluck('sku')->all());
+    }
+
+    public function test_catalog_migrations_can_roll_back_and_reapply(): void
+    {
+        $migrations = dirname(__DIR__, 2).'/migrations';
+        $this->artisan('migrate:rollback', ['--path'=>$migrations,'--realpath'=>true])->assertSuccessful();
+        foreach (['categories','units','tax_rates','products','price_lists','price_list_items','product_images'] as $table) {
+            $this->assertFalse(DB::getSchemaBuilder()->hasTable('catalog_'.$table), $table);
+        }
+        $this->assertTrue(DB::getSchemaBuilder()->hasTable('base_organizations'));
+        $this->artisan('migrate', ['--path'=>$migrations,'--realpath'=>true])->assertSuccessful();
+        $this->assertTrue(DB::getSchemaBuilder()->hasTable('catalog_product_images'));
     }
 
     public function test_existing_navigation_product_lifecycle_and_permissions(): void
