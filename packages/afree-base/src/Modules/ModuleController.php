@@ -133,7 +133,7 @@ final class ModuleController
     {
         if ($module === 'afree_org' && in_array($tab, [null, 'apercu-du-profil'], true)
             && \Illuminate\Support\Facades\Route::has('organisation.profil.voir')) {
-            return app(\Afree\Organisation\ProfilOrganisationController::class)->show($r);
+            return redirect()->route('organisation.profil.voir');
         }
         $org=$this->org($r); $uid=$this->user($r);
         $entry=$this->modules->entries($org)[$module]??abort(404);

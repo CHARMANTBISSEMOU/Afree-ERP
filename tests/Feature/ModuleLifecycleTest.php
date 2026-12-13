@@ -57,7 +57,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($org,true))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertSee('Télécharger les extensions')->assertSee('/espace/afree_org',false);
         $this->get('/modules')->assertOk()->assertSee('/modules/afree_catalog',false)->assertDontSee('/modules/afree_org',false);
-        $this->get('/espace/afree_org')->assertOk();
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk();
         $this->post('/modules/afree_org/installer')->assertForbidden();
         $this->get('/modules/afree_org/desinstaller')->assertForbidden();
         $this->post('/modules/afree_org/desinstaller')->assertForbidden();
@@ -169,9 +169,17 @@ final class ModuleLifecycleTest extends TestCase
         }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
-            foreach (array_keys($module['preview']['tabs']) as $slug) { $this->get('/espace/'.$key.'/'.$slug)->assertOk(); }
+            foreach (array_keys($module['preview']['tabs']) as $slug) {
+                $response = $this->get('/espace/'.$key.'/'.$slug);
+                if ($key === 'afree_org' && $slug === 'apercu-du-profil') {
+                    $response->assertRedirectToRoute('organisation.profil.voir');
+                    $this->get(route('organisation.profil.voir'))->assertOk();
+                } else {
+                    $response->assertOk();
+                }
+            }
         }
-        $this->get('/espace/afree_org')->assertSee('/espace/afree_partners/clients',false);
+        $this->followingRedirects()->get('/espace/afree_org')->assertSee('/espace/afree_partners/clients',false);
         $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Créer une facture</h1>',false);
         $this->get('/modules/afree_partners/desinstaller')->assertOk()->assertSee('/modules/afree_billing/desinstaller',false)->assertSee('Tout désinstaller');
         $stamp=$this->stamp($org,'afree_partners');
@@ -184,7 +192,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/espace/afree_billing')->assertNotFound();
         $this->get('/espace/afree_catalog')->assertOk();
         $this->get('/espace/afree_hr')->assertOk();
-        $this->get('/espace/afree_org')->assertOk()->assertDontSee('/espace/afree_partners/clients',false);
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk()->assertDontSee('/espace/afree_partners/clients',false);
         $this->assertDatabaseHas('base_module_previews',['organization_id'=>$org,'module_id'=>'afree_billing']);
     }
     public function test_permission_and_tenant_boundary_apply_to_menu_and_direct_routes(): void
@@ -202,7 +210,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($other)->withSession(['organization_id'=>$b]);
         $this->get('/espace/afree_catalog')->assertNotFound();
         $this->get('/accueil')->assertDontSee('/espace/afree_catalog',false);
-        $this->get('/espace/afree_org')->assertOk();
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk();
         $this->assertDatabaseMissing('base_module_installations',['organization_id'=>$b]);
     }
     public function test_dashboard_navigation_and_pdf_follow_access_permissions(): void
