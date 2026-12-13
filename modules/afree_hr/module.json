@@ -1,0 +1,12 @@
+{
+  "id": "afree_hr",
+  "name": "Ressources humaines",
+  "version": "0.1.0",
+  "table_prefix": "hr_",
+  "provider": "Afree\\Hr\\HrServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  }
+}
