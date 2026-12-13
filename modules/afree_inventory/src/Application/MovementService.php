@@ -161,7 +161,7 @@ final class MovementService
     {
         $enough = DB::table('inventory_stock_levels')
             ->where('id', $levelId)
-            ->whereRaw('quantity_on_hand - quantity_reserved >= CAST(? AS numeric)', [$quantity])
+           ->whereRaw('physical_qty - reserved_qty >= CAST(? AS numeric)', [$quantity])
             ->exists();
         if (!$enough) {
             throw new InventoryException('inventory.insufficient_stock', 'Stock disponible insuffisant.', 409);
@@ -174,7 +174,7 @@ final class MovementService
     private function lockLevel(string $org, string $productId, string $warehouseId): object
     {
         DB::statement(
-            'INSERT INTO inventory_stock_levels (id, organization_id, product_id, warehouse_id, quantity_on_hand, quantity_reserved, created_at, updated_at)
+           'INSERT INTO inventory_stock_levels (id, organization_id, product_id, warehouse_id, physical_qty, reserved_qty, created_at, updated_at)
              VALUES (?, ?, ?, ?, 0, 0, now(), now())
              ON CONFLICT (organization_id, product_id, warehouse_id) DO NOTHING',
             [(string) Str::uuid(), $org, $productId, $warehouseId]
@@ -192,7 +192,7 @@ final class MovementService
     private function changePhysical(string $levelId, string $delta): void
     {
         DB::update(
-            'UPDATE inventory_stock_levels SET quantity_on_hand = quantity_on_hand + CAST(? AS numeric), updated_at = now() WHERE id = ?',
+            'UPDATE inventory_stock_levels SET physical_qty = physical_qty + CAST(? AS numeric), updated_at = now() WHERE id = ?',
             [$delta, $levelId]
         );
     }
