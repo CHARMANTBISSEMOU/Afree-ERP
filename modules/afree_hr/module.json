@@ -1,7 +1,7 @@
 {
   "id": "afree_hr",
   "name": "Ressources humaines",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "table_prefix": "hr_",
   "provider": "Afree\\Hr\\HrServiceProvider",
   "dependencies": {
@@ -10,6 +10,7 @@
     }
   },
   "permissions": [
+    "afree.modules.afree_hr.read",
     "hr.employee.read",
     "hr.employee.create",
     "hr.employee.update",

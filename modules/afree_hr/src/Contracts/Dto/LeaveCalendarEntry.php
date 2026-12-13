@@ -13,5 +13,6 @@ final readonly class LeaveCalendarEntry
         public string $endsOn,
         public string $status,
         public ?string $leaveTypeCode = null,
+        public ?string $teamId = null,
     ) {}
 }
