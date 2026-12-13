@@ -6,17 +6,16 @@ Une papeterie peut, par exemple, commander des ramettes à un fournisseur, les r
 
 ## Où en est le projet ?
 
-- **Disponible pour essai local** : le [socle et son guide de démarrage](docs/demarrage-socle.md). Il comprend la connexion, les comptes, les rôles, l’interface commune, le catalogue illustré et le parcours d’installation de démonstration.
-- **À intégrer** : la fiche Organisation métier et les vrais modules livrés par les groupes. Les écrans et chiffres de démonstration sont fictifs. L’envoi réel d’e-mails ou de messages Telegram n’est pas raccordé.
+- **Disponible pour essai local** : le [socle et son guide de démarrage](docs/demarrage-socle.md), la fiche métier Organisation et les modules Partenaires, Catalogue, CRM et Ressources humaines présents dans le dépôt.
+- **À intégrer** : les modules Stocks, Ventes, Achats, Facturation et Pilotage. Le catalogue de démonstration et ses chiffres restent fictifs ; les envois réels d’e-mails et de messages Telegram ne sont pas raccordés.
 - **Captures d’écran** : à ajouter après validation de l’interface, avec des données fictives uniquement.
 
 ## Lancer le socle sur votre PC
 
-1. Clonez le dépôt. Utilisez la branche `feat/m01/socle` tant que sa demande de fusion est ouverte, puis `main` après fusion.
-2. Dans **VS Code → Fichier → Ouvrir le dossier**, ouvrez le dossier qui contient `artisan` et `composer.json`. Cliquez sur **Terminal → Nouveau terminal**.
-3. Installez les dépendances, configurez PostgreSQL et le fichier `.env`, et générez la clé Laravel en suivant le [guide local du socle](docs/demarrage-socle.md).
-4. Tapez `php artisan afree:demarrer`. Si le compte PostgreSQL y est autorisé, le socle crée la base locale quand elle manque, applique les migrations et lance le serveur. Gardez le terminal ouvert et ouvrez [la page de connexion locale](http://127.0.0.1:8000/connexion).
-5. Sur **Premier démarrage**, créez votre administrateur avec vos propres identifiants. Le lien **Extensions installées** donne accès aux écrans de désinstallation ; Organisation reste permanente.
+1. Clonez le dépôt et partez de `main` à jour, ou de la branche de socle indiquée par le groupe 1 tant que ses demandes de fusion sont ouvertes.
+2. Dans **VS Code → Fichier → Ouvrir le dossier**, ouvrez le dossier qui contient `artisan` et `composer.json`.
+3. Avec Docker Compose, lancez `make up` depuis WSL ou Git Bash. Pour une installation PHP locale, suivez le [guide de démarrage](docs/demarrage-socle.md) et lancez `php artisan afree:demarrer`.
+4. Ouvrez [la page de connexion locale](http://127.0.0.1:8000/connexion). Sur **Premier démarrage**, créez votre administrateur avec vos propres identifiants. Le lien **Extensions installées** donne accès aux écrans de désinstallation ; Organisation reste permanente.
 
 ## Architecture
 
@@ -46,7 +45,8 @@ Afree-ERP/
 │       ├── docs/                Contrats et instructions de test
 │       └── tests/               Tests du module
 ├── tests/                       Tests du socle et d’intégration
-└── .github/CODEOWNERS            Relecteurs pour la branche protégée
+├── .github/CODEOWNERS            Relecteurs pour la branche protégée
+└── .github/workflows/tests.yml   Tests automatisés SQLite et PostgreSQL
 ```
 
 Les chemins ci-dessus décrivent l’organisation cible. Avant la fusion du socle, utilisez sa branche pour les essais locaux ; ensuite, travaillez à partir de main.
@@ -81,7 +81,7 @@ Le socle est commun à tous. Quand un groupe peut avancer avec des exemples fict
 3. Commitez seulement vos fichiers. Un clone contient tous les modules pour pouvoir les tester ; cela ne veut pas dire que votre commit doit les inclure. Vérifiez `git diff --cached --name-only` avant le commit et **Files changed** dans la pull request.
 4. Dans la pull request, indiquez ce qui change, quels modules sont nécessaires, comment reproduire le test et ce que vous n’avez pas encore pu vérifier. **Aucun push direct sur `main` : un relecteur du groupe 1 désigné dans CODEOWNERS doit approuver avant fusion.**
 
-Ne poussez jamais `.env`, mots de passe, jetons, sauvegardes ou bases de données, même fictives. Partagez seulement le code, les migrations et les scripts qui recréent les exemples.
+Toute la suite socle et modules se lance avec `php artisan test`. Elle utilise SQLite en mémoire par défaut ; GitHub Actions l’exécute aussi sur PostgreSQL. Ne poussez jamais `.env`, mots de passe, jetons, sauvegardes ou bases de données, même fictives. Partagez seulement le code, les migrations et les scripts qui recréent les exemples.
 
 ## Valider l’ensemble avant la présentation
 
