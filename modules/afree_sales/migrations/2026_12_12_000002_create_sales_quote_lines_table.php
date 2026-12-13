@@ -27,8 +27,9 @@ return new class extends Migration
             $table->decimal('line_total', 18, 4);             // TTC de ligne
             $table->timestamps();
 
-            $table->foreign('quote_id')->references('id')->on('sales_quotes')->cascadeOnDelete();
+            $table->foreign(['organization_id', 'quote_id'])->references(['organization_id', 'id'])->on('sales_quotes')->cascadeOnDelete();
             $table->index(['organization_id', 'quote_id']);
+            $table->unique(['organization_id', 'id']);        // cible des clés étrangères composites (commandes)
             $table->unique(['quote_id', 'position']);
         });
     }

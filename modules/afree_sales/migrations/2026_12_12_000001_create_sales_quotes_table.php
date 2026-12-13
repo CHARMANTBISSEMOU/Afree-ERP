@@ -30,6 +30,7 @@ return new class extends Migration
             $table->timestamp('rejected_at')->nullable();
             $table->timestamps();
 
+            $table->unique(['organization_id', 'id']);        // cible des clés étrangères composites (commandes)
             $table->unique(['organization_id', 'number']);
             $table->index(['organization_id', 'status']);
             $table->index(['organization_id', 'customer_id']);
