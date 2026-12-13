@@ -31,18 +31,21 @@ final class PartnerApiTest extends TestCase
         $this->getJson('/api/v1/partners/fournisseurs?status=all')->assertOk()
             ->assertJsonPath('data.0.name', 'Grossiste Papier')->assertJsonPath('meta.total', 1);
         $this->getJson('/api/v1/partners/clients?sort=notes')->assertUnprocessable()
-            ->assertHeader('Content-Type', 'application/problem+json');
+            ->assertHeader('Content-Type', 'application/problem+json')
+            ->assertJsonPath('type', 'about:blank')->assertJsonPath('status', 422);
         $this->getJson('/api/v1/partners/clients?per_page=101')->assertUnprocessable();
     }
 
     public function test_api_enforces_session_permissions_and_returns_problem_details(): void
     {
-        $this->getJson('/api/v1/partners/clients')->assertUnauthorized()
-            ->assertHeader('Content-Type', 'application/problem+json');
+        $this->get('/api/v1/partners/clients')->assertUnauthorized()
+            ->assertHeader('Content-Type', 'application/problem+json')
+            ->assertJsonPath('status', 401);
 
         $organization = $this->organization();
         $this->actAs($this->memberWith($organization, ['partners.customer.read']), $organization);
         $this->getJson('/api/v1/partners/fournisseurs')->assertForbidden()
-            ->assertHeader('Content-Type', 'application/problem+json');
+            ->assertHeader('Content-Type', 'application/problem+json')
+            ->assertJsonPath('status', 403);
     }
 }
