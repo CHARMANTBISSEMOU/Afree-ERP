@@ -17,6 +17,10 @@ Les autres modules n'utilisent que `Afree\Partners\Contracts`. Ils ne lisent jam
 3. Un devis ou une facture recopie le nom et l'adresse à sa création : modifier la fiche ne change pas l'historique.
 4. Les objets renvoyés sont immuables (`final readonly`).
 
+Dans leurs tests, les autres modules peuvent aussi utiliser les faux de `Afree\Partners\Testing` (`InMemoryPartnerStore` et les cinq services `InMemory*`).
+
+`PaymentTermQuery` n'a pour l'instant que son faux : la vraie version attend la table de la tâche B4.
+
 ## Erreurs
 
 | Exception | Code |
