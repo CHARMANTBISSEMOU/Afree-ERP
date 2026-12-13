@@ -17,6 +17,21 @@ Les autres modules n'utilisent que `Afree\Partners\Contracts`. Ils ne lisent jam
 3. Un devis ou une facture recopie le nom et l'adresse à sa création : modifier la fiche ne change pas l'historique.
 4. Les objets renvoyés sont immuables (`final readonly`).
 
+Dans leurs tests, les autres modules peuvent aussi utiliser les faux de `Afree\Partners\Testing` (`InMemoryPartnerStore` et les cinq services `InMemory*`).
+
+`PaymentTermQuery` n'a pour l'instant que son faux : la vraie version attend la table de la tâche B4.
+
+## Création d'un client : identifiant de la demande
+
+`NewCustomerData.requestId` est obligatoire (1 à 100 caractères).
+
+- L'appelant le choisit, stable pour une même demande, et le renvoie à chaque nouvel essai. Exemple CRM : `crm:prospect:42:conversion`. Ne pas en générer un nouveau à chaque appel.
+- Il est propre à l'organisation. Le préfixer par le nom du module appelant évite les collisions.
+- Rejouer la demande renvoie la même fiche (mêmes `id` et `reference`), sans rien créer ni modifier. Les autres données du rejeu sont ignorées.
+- Une demande refusée (erreur) n'est pas mémorisée.
+- Nous ne dédoublonnons jamais sur le nom : deux demandes différentes sans NIU créent deux fiches.
+- `correlationId` sert au suivi des traces, pas à reconnaître un rejeu.
+
 ## Erreurs
 
 | Exception | Code |
@@ -47,6 +62,7 @@ Les classes sont dans `Afree\Partners\Contracts\Events`. Elles sont envoyées ap
 
 ## À valider avec les groupes 5 à 8
 
+- `NewCustomerData.requestId` : chaque appelant (CRM d'abord) confirme comment il le construit.
 - `NewCustomerData.actorUserId` : le module appelant fournit l'utilisateur à l'origine de la création.
 - Une fiche qui perd son rôle client n'est plus renvoyée par `CustomerQuery`, même pour un ancien document (idem côté fournisseur). Faut-il la garder lisible ?
 - `NewCustomerData` refuse des données invalides avec `InvalidArgumentException`.
