@@ -36,9 +36,9 @@ ces décisions s'appliquent.
 
 ## Partage du travail dans le groupe 2
 
-- **Événements et `DuplicatePartner` :** ils sont dans `src/Domain/Partner/` (dossier de M2-A), pas dans
-  `src/Contracts/`, qui appartient à M2-E. M2-E décide s'il les promeut en contrats publics. Il suffit
-  alors de déplacer les classes et de changer leur `namespace`.
+- **Événements :** promus en contrats publics par M2-E (tâche E2), dans `src/Contracts/Events/`.
+- **`DuplicatePartner` :** l'exception interne reste dans `src/Domain/Partner/`. Le contrat public a la sienne,
+  dans `src/Contracts/Exceptions/`.
 - **`module.json` et contrat public :** créés par M2-E (tâche E1), dans `module.json`, `src/Contracts/` et `docs/contracts.md`.
 - **Onglets de la fiche :** une vue Blade suffit pour qu'un onglet apparaisse, sans modifier le travail
   de M2-A. M2-B crée `resources/views/fiche/tabs/contacts.blade.php` et
