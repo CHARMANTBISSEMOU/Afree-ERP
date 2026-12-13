@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Afree\Partners\Domain\Partner\Events;
+namespace Afree\Partners\Contracts\Events;
 
 /** Événement portant sur le rôle fournisseur d'une fiche partenaire.
  *

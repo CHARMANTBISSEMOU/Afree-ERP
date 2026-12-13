@@ -2,14 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Afree\Partners\Domain\Partner\Events;
+namespace Afree\Partners\Contracts\Events;
 
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Support\Str;
 
 /**
- * Base des événements du module. Rangés dans notre dossier Domain : M2-E, propriétaire de src/Contracts,
- * décidera de les promouvoir en contrats publics (voir docs/decisions-autonomes.md).
+ * Base des événements publics du module : les autres modules peuvent les écouter (voir docs/contracts.md).
  * ShouldDispatchAfterCommit : rien n'est émis si la transaction est annulée.
  *
  * Concepts POO / PHP utilisés :
