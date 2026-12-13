@@ -30,7 +30,7 @@ final class LeadConversionController
         $record = $this->find($organizationId, $lead);
 
         if ($record->converted_partner_id !== null) {
-            return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm.conversion.already_converted'));
+            return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm::crm.conversion.already_converted'));
         }
 
         return view('crm::leads.convert', [
@@ -49,7 +49,7 @@ final class LeadConversionController
         if ($result->isLinked()) {
             $key = $result->outcome === ConversionOutcome::AlreadyConverted ? 'already_converted' : 'converted';
 
-            return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm.conversion.'.$key));
+            return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm::crm.conversion.'.$key));
         }
 
         return redirect()->route('crm.leads.conversion', $lead)
@@ -80,7 +80,7 @@ final class LeadConversionController
             'customerReference' => $result->customerReference,
             'reused' => $result->isLinked() ? $result->reused : null,
             'customerUrl' => $result->customerId === null ? null : CustomerLink::to($result->customerId),
-            'message' => __('crm.conversion.'.$result->outcome->value),
+            'message' => __('crm::crm.conversion.'.$result->outcome->value),
         ], static fn ($value): bool => $value !== null);
     }
 

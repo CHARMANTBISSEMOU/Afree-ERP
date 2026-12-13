@@ -51,7 +51,7 @@ final class LeadController
 
         return view('crm::leads.form', [
             'lead' => null,
-            'title' => __('crm.leads.create_title'),
+            'title' => __('crm::crm.leads.create_title'),
             'action' => route('crm.leads.store'),
             'members' => $this->members($organizationId),
         ]);
@@ -82,7 +82,7 @@ final class LeadController
             'updated_at' => $now,
         ]);
 
-        return redirect()->route('crm.leads.show', $id)->with('module_status', __('crm.leads.created'));
+        return redirect()->route('crm.leads.show', $id)->with('module_status', __('crm::crm.leads.created'));
     }
 
     public function show(Request $request, CrmGate $gate, string $lead): View
@@ -110,7 +110,7 @@ final class LeadController
 
         return view('crm::leads.form', [
             'lead' => $this->find($organizationId, $lead),
-            'title' => __('crm.leads.edit_title'),
+            'title' => __('crm::crm.leads.edit_title'),
             'action' => route('crm.leads.update', $lead),
             'members' => $this->members($organizationId),
         ]);
@@ -140,7 +140,7 @@ final class LeadController
             'updated_at' => now(),
         ]);
 
-        return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm.leads.updated_message'));
+        return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm::crm.leads.updated_message'));
     }
 
     private function find(string $organizationId, string $id): object
