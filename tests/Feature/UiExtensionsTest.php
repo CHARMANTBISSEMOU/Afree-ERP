@@ -333,6 +333,86 @@ final class UiExtensionsTest extends TestCase
         $this->assertSame(0, substr_count($noneNav, '/espace/afree_partners/fournisseurs'));
     }
 
+    public function test_registry_rejects_unknown_route_for_active_menu(): void
+    {
+        $orgId = $this->workspace('menu-route-inconnue');
+        $admin = $this->account($orgId, 'admin');
+
+        $registry = $this->app->make(UiExtensionRegistry::class);
+        $registry->reset();
+        $registry->registerManifest([
+            'id' => 'afree_broken_menu',
+            'menus' => [
+                [
+                    'id' => 'broken.menu.main',
+                    'label' => 'Menu cassé',
+                    'route' => 'menu.route.qui.nexiste.pas',
+                ],
+            ],
+        ]);
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('menu.route.qui.nexiste.pas');
+
+        $registry->menusFor($admin->id, $orgId, ['afree_broken_menu']);
+    }
+
+    public function test_nested_menus_render_recursively_across_three_levels(): void
+    {
+        $orgId = $this->workspace('menu-imbrique');
+        $admin = $this->account($orgId, 'admin', ['afree.home.read', 'org.profil.lire']);
+
+        Route::middleware(['web', 'auth', RequireActiveOrganization::class])
+            ->get('/demo-nested/leaf', fn () => response('Feuille', 200))
+            ->name('demo_nested.leaf');
+        Route::getRoutes()->refreshNameLookups();
+
+        $registry = $this->app->make(UiExtensionRegistry::class);
+        $registry->ensureDiscovered();
+        $registry->registerManifest([
+            'id' => 'afree_nested',
+            'menus' => [
+                [
+                    'id' => 'nested.root',
+                    'label' => 'Niveau 1',
+                    'order' => 10,
+                    'children' => [
+                        [
+                            'id' => 'nested.mid',
+                            'label' => 'Niveau 2',
+                            'order' => 10,
+                            'children' => [
+                                [
+                                    'id' => 'nested.leaf',
+                                    'label' => 'Niveau 3',
+                                    'route' => 'demo_nested.leaf',
+                                    'order' => 10,
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        DB::table('base_module_installations')->insert([
+            'organization_id' => $orgId,
+            'module_id' => 'afree_nested',
+            'state' => 'active',
+        ]);
+
+        $html = $this->actingAs($admin)->withSession(['organization_id' => $orgId])
+            ->get('/organisation/profil')
+            ->assertOk()
+            ->getContent();
+        $nav = $this->extractSidebarNav($html);
+
+        $this->assertStringContainsString('data-ui-menu="nested.root"', $nav);
+        $this->assertStringContainsString('data-ui-menu="nested.mid"', $nav);
+        $this->assertStringContainsString('data-ui-menu="nested.leaf"', $nav);
+        $this->assertStringContainsString('Niveau 3', $nav);
+    }
+
     private function extractSidebarNav(string $html): string
     {
         $this->assertMatchesRegularExpression('/<nav aria-label="Navigation principale"[^>]*>.*?<\/nav>/s', $html);

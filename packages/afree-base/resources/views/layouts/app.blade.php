@@ -121,18 +121,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @if($uiMenus !== [])
 <div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
 @foreach($uiMenus as $menu)
-@if($menu->route !== null)
-<a class="nav-link" href="{{ $menu->url() }}" data-ui-menu="{{ $menu->id }}" @if(request()->routeIs($menu->route))aria-current="page"@endif>
-<span class="nav-dot" aria-hidden="true">•</span>
-{{ $menu->label }}</a>
-@endif
-@foreach($menu->children as $child)
-@if($child->route !== null)
-<a class="nav-link" href="{{ $child->url() }}" data-ui-menu="{{ $child->id }}" @if(request()->routeIs($child->route))aria-current="page"@endif>
-<span class="nav-dot" aria-hidden="true">·</span>
-{{ $child->label }}</a>
-@endif
-@endforeach
+@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
 @endforeach
 </div>
 @endif

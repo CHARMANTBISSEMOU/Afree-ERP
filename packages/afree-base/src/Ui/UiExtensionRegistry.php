@@ -24,6 +24,9 @@ final class UiExtensionRegistry
     /** @var array<string, UiMenuItem> */
     private array $menus = [];
 
+    /** @var array<string, true> */
+    private array $seenMenuIds = [];
+
     private bool $booted = false;
 
     public function __construct(
@@ -109,8 +112,15 @@ final class UiExtensionRegistry
 
     public function registerMenu(UiMenuItem $menu): void
     {
-        if (isset($this->menus[$menu->id])) {
-            throw new DomainException("Identifiant de menu en conflit : {$menu->id}.");
+        $ids = [];
+        $this->collectMenuIds($menu, $ids);
+        foreach ($ids as $id) {
+            if (isset($this->seenMenuIds[$id])) {
+                throw new DomainException("Identifiant de menu en conflit : {$id}.");
+            }
+        }
+        foreach ($ids as $id) {
+            $this->seenMenuIds[$id] = true;
         }
 
         $this->menus[$menu->id] = $menu;
@@ -184,6 +194,7 @@ final class UiExtensionRegistry
             if (! isset($active[$menu->moduleId])) {
                 continue;
             }
+            $this->assertMenuRoutesExist($menu);
             $filtered = $this->filterMenu($menu, $userId, $organizationId);
             if ($filtered !== null) {
                 $visible[] = $filtered;
@@ -216,7 +227,20 @@ final class UiExtensionRegistry
     {
         $this->extensions = [];
         $this->menus = [];
+        $this->seenMenuIds = [];
         $this->booted = false;
+    }
+
+    /** @param list<string> $ids */
+    private function collectMenuIds(UiMenuItem $item, array &$ids): void
+    {
+        if (in_array($item->id, $ids, true)) {
+            throw new DomainException("Identifiant de menu en conflit : {$item->id}.");
+        }
+        $ids[] = $item->id;
+        foreach ($item->children as $child) {
+            $this->collectMenuIds($child, $ids);
+        }
     }
 
     private function allowed(int $userId, string $organizationId, ?string $permission): bool
@@ -230,11 +254,12 @@ final class UiExtensionRegistry
     }
 
     /** @param array<string, mixed> $row */
-    private function parseMenuItem(string $moduleId, array $row, int $index): UiMenuItem
+    private function parseMenuItem(string $moduleId, array $row, int $index, ?string $parentId = null): UiMenuItem
     {
+        $prefix = $parentId ?? $moduleId.'.menu';
         $id = is_string($row['id'] ?? null) && trim($row['id']) !== ''
             ? trim($row['id'])
-            : $moduleId.'.menu.'.$index;
+            : $prefix.'.'.$index;
         $label = is_string($row['label'] ?? null) ? trim($row['label']) : '';
         $route = is_string($row['route'] ?? null) && trim($row['route']) !== '' ? trim($row['route']) : null;
         $permission = is_string($row['permission'] ?? null) && $row['permission'] !== '' ? $row['permission'] : null;
@@ -243,7 +268,7 @@ final class UiExtensionRegistry
         $children = [];
         foreach ((array) ($row['children'] ?? []) as $childIndex => $child) {
             if (is_array($child)) {
-                $children[] = $this->parseMenuItem($moduleId, $child, $childIndex);
+                $children[] = $this->parseMenuItem($moduleId, $child, $childIndex, $id);
             }
         }
 
@@ -277,7 +302,13 @@ final class UiExtensionRegistry
         }
         usort($children, static fn (UiMenuItem $a, UiMenuItem $b): int => [$a->order, $a->id] <=> [$b->order, $b->id]);
 
-        $routeValid = $item->route !== null && Route::has($item->route);
+        $routeValid = false;
+        if ($item->route !== null) {
+            if (! Route::has($item->route)) {
+                throw new DomainException("Route inconnue pour le menu {$item->id} : {$item->route}.");
+            }
+            $routeValid = true;
+        }
         if (! $routeValid && $children === []) {
             return null;
         }
