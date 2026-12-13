@@ -84,3 +84,13 @@ La suite couvre création, modification, liste, validation séparée, normalisat
 - `docs/openapi.yaml` : description de l’API `/api/v1/crm`.
 - `resources/views/` et `resources/lang/` : affichage et traductions.
 - `tests/` : tests unitaires, fonctionnels, d’intégration et de contrat.
+
+## Opportunités et activités
+
+Écrans sous `/espace/afree_crm/opportunites` (aussi accessibles depuis la fiche d’un prospect).
+
+- Étapes : nouvelle, qualifiée, proposition, négociation. Résultat : en cours, gagnée, perdue.
+- Activités : appel, note, rendez-vous, relance manuelle, en historique daté (ajout seulement).
+- Droits : `crm.opportunity.read`, `.create`, `.update` et `crm.activity.manage`.
+- Marquer une opportunité gagnée ne crée pas de client. Aucun devis ni e-mail n’est émis.
+- Tables : `crm_opportunities`, `crm_activities` (migrations réversibles).

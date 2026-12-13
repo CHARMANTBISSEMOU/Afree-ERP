@@ -98,6 +98,7 @@ final class LeadController
             'lead' => $record,
             'ownerName' => $ownerName,
             'canUpdate' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.update'),
+            'canReadOpportunities' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.opportunity.read'),
             'canConvert' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.convert'),
             'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::to((string) $record->converted_partner_id),
         ]);

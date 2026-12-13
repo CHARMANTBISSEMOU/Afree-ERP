@@ -1,5 +1,10 @@
 # Journal des changements
 
+## Non publié
+
+- Opportunités : prospect, étape, prochaine action, responsable, résultat.
+- Historique daté des appels, notes, rendez-vous et relances manuelles.
+
 ## 1.1.0
 
 - Conversion d’un prospect qualifié en client par le contrat `CustomerCommand` du module Partenaires.
