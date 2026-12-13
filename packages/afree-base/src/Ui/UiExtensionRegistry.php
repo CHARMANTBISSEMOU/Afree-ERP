@@ -195,6 +195,23 @@ final class UiExtensionRegistry
         return $visible;
     }
 
+    /**
+     * Indique si un module déclare ses propres menus avec au moins une route active enregistrée.
+     * Permet à l'interface hôte de ne pas dupliquer ses anciens liens d'aperçu pour ce module.
+     */
+    public function hasDeclaredMenus(string $moduleId): bool
+    {
+        $this->ensureDiscovered();
+
+        foreach ($this->menus as $menu) {
+            if ($menu->moduleId === $moduleId && $this->menuHasExistingRoute($menu)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function reset(): void
     {
         $this->extensions = [];
@@ -284,5 +301,19 @@ final class UiExtensionRegistry
         foreach ($item->children as $child) {
             $this->assertMenuRoutesExist($child);
         }
+    }
+
+    private function menuHasExistingRoute(UiMenuItem $item): bool
+    {
+        if ($item->route !== null && Route::has($item->route)) {
+            return true;
+        }
+        foreach ($item->children as $child) {
+            if ($this->menuHasExistingRoute($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

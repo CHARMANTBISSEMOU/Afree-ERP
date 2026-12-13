@@ -273,4 +273,71 @@ final class UiExtensionsTest extends TestCase
         $this->assertCount(2, $tabs);
         $this->assertSame(['mod.first', 'mod.second'], array_map(static fn (UiExtension $e): string => $e->id, $tabs));
     }
+
+    public function test_real_partners_module_renders_clients_and_suppliers_only_once_with_same_permissions(): void
+    {
+        $orgId = $this->workspace('papeterie-partners-nav');
+        $admin = $this->account($orgId, 'admin', [
+            'afree.home.read',
+            'org.profil.lire',
+            'afree.modules.afree_partners.read',
+            'partners.customer.read',
+            'partners.supplier.read',
+        ]);
+        $customersOnly = $this->account($orgId, 'commercial-clients', [
+            'afree.home.read',
+            'org.profil.lire',
+            'afree.modules.afree_partners.read',
+            'partners.customer.read',
+        ]);
+        $noPartnerPerms = $this->account($orgId, 'lecteur-base', [
+            'afree.home.read',
+            'org.profil.lire',
+            'afree.modules.afree_partners.read',
+        ]);
+
+        DB::table('base_module_installations')->insert([
+            'organization_id' => $orgId,
+            'module_id' => 'afree_partners',
+            'state' => 'active',
+        ]);
+
+        // 1. Admin : Clients et Fournisseurs apparaissent chacun exactement UNE seule fois dans la barre latérale.
+        $adminHtml = $this->actingAs($admin)->withSession(['organization_id' => $orgId])
+            ->get('/organisation/profil')
+            ->assertOk()
+            ->getContent();
+        $adminNav = $this->extractSidebarNav($adminHtml);
+
+        $this->assertSame(1, substr_count($adminNav, '/espace/afree_partners/clients'));
+        $this->assertSame(1, substr_count($adminNav, '/espace/afree_partners/fournisseurs'));
+
+        // 2. Compte autorisé uniquement sur Clients : 1 fois Clients, 0 fois Fournisseurs.
+        $clientsHtml = $this->actingAs($customersOnly)->withSession(['organization_id' => $orgId])
+            ->get('/organisation/profil')
+            ->assertOk()
+            ->getContent();
+        $clientsNav = $this->extractSidebarNav($clientsHtml);
+
+        $this->assertSame(1, substr_count($clientsNav, '/espace/afree_partners/clients'));
+        $this->assertSame(0, substr_count($clientsNav, '/espace/afree_partners/fournisseurs'));
+
+        // 3. Compte sans permission métier Partenaires : ni Clients ni Fournisseurs dans la barre latérale.
+        $noneHtml = $this->actingAs($noPartnerPerms)->withSession(['organization_id' => $orgId])
+            ->get('/organisation/profil')
+            ->assertOk()
+            ->getContent();
+        $noneNav = $this->extractSidebarNav($noneHtml);
+
+        $this->assertSame(0, substr_count($noneNav, '/espace/afree_partners/clients'));
+        $this->assertSame(0, substr_count($noneNav, '/espace/afree_partners/fournisseurs'));
+    }
+
+    private function extractSidebarNav(string $html): string
+    {
+        $this->assertMatchesRegularExpression('/<nav aria-label="Navigation principale"[^>]*>.*?<\/nav>/s', $html);
+        preg_match('/<nav aria-label="Navigation principale"[^>]*>.*?<\/nav>/s', $html, $matches);
+
+        return $matches[0];
+    }
 }

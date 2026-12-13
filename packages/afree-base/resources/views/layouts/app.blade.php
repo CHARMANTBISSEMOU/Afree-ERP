@@ -105,7 +105,8 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @include('afree::modules.photo-icon',['name' => isset($allowed['afree_reports']) ? 'tableau-de-bord' : 'accueil'])
 {{ isset($allowed['afree_reports'])?'Tableau de bord':'Accueil' }}</a>
 </div>
-@php($canUseWorkspaceTab = fn ($module, $tab) => $module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read'))
+@php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
+@php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
 @foreach($nav->visibleGroups($allowed, $canUseWorkspaceTab) as $group=>$links)
 <div class="nav-group"><div class="nav-label">{{ $group }}</div>
 @foreach($links as $link)
@@ -116,7 +117,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @endforeach
 </div>
 @endforeach
-@php($uiMenus = app(\Afree\Base\Ui\UiExtensionRegistry::class)->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))
+@php($uiMenus = $uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))
 @if($uiMenus !== [])
 <div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
 @foreach($uiMenus as $menu)
