@@ -6,8 +6,17 @@
 </style>
 <div class="breadcrumb"><a href="{{ route('crm.leads.index') }}">{{ __('crm.leads.index_title') }}</a> / {{ $lead->name }}</div>
 <header class="crm-show-head"><div><div class="eyebrow">{{ __('crm.common.eyebrow') }}</div><h1>{{ $lead->name }}</h1><p><span class="pill">{{ __('crm.leads.statuses.'.$lead->status) }}</span></p></div>
+    <div class="crm-contact-actions" style="margin-top:0">
     @if($canUpdate)<a class="btn" href="{{ route('crm.leads.edit', $lead->id) }}">{{ __('crm.leads.edit_action') }}</a>@endif
+    @if($canConvert && $lead->converted_partner_id === null && $lead->status === 'qualified')<a class="btn" href="{{ route('crm.leads.conversion', $lead->id) }}">{{ __('crm.conversion.action') }}</a>@endif
+    </div>
 </header>
+@if($customerUrl)
+<section class="crm-show-card" data-crm-customer><h2>{{ __('crm.conversion.customer_section') }}</h2>
+    <p>{{ __('crm.conversion.converted_on', ['date' => $lead->converted_at ? \Illuminate\Support\Carbon::parse($lead->converted_at)->format('d/m/Y H:i') : '—']) }}</p>
+    <a class="btn secondary" href="{{ $customerUrl }}">{{ __('crm.conversion.open_customer') }}</a>
+</section>
+@endif
 <section class="crm-show-card"><h2>{{ __('crm.leads.identity_section') }}</h2><dl class="crm-facts">
     <dt>{{ __('crm.leads.contact') }}</dt><dd>{{ $lead->contact_name ?: '—' }}</dd>
     <dt>{{ __('crm.leads.source') }}</dt><dd>{{ $lead->source ?: '—' }}</dd>

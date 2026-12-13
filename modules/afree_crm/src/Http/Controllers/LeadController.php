@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Crm\Http\Controllers;
 
+use Afree\Crm\Application\Conversion\CustomerLink;
 use Afree\Crm\Http\Requests\StoreLeadRequest;
 use Afree\Crm\Http\Requests\UpdateLeadRequest;
 use Afree\Crm\Security\CrmGate;
@@ -97,6 +98,8 @@ final class LeadController
             'lead' => $record,
             'ownerName' => $ownerName,
             'canUpdate' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.update'),
+            'canConvert' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.convert'),
+            'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::to((string) $record->converted_partner_id),
         ]);
     }
 
@@ -116,8 +119,12 @@ final class LeadController
     public function update(UpdateLeadRequest $request, string $lead): Response
     {
         $organizationId = $this->organizationId($request);
-        $this->find($organizationId, $lead);
+        $current = $this->find($organizationId, $lead);
         $data = $request->validated();
+        // Un prospect converti reste « converti » : son lien client et son historique ne se défont pas par le formulaire.
+        if ($current->converted_partner_id !== null) {
+            $data['status'] = 'converted';
+        }
 
         DB::table('crm_leads')->where('organization_id', $organizationId)->where('id', $lead)->update([
             'name' => $data['name'],
