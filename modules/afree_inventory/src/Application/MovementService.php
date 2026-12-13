@@ -6,6 +6,7 @@ namespace Afree\Inventory\Application;
 use Afree\Inventory\Domain\InventoryDomainException;
 use Afree\Inventory\Domain\InventoryException;
 use Afree\Inventory\Domain\Quantity;
+use Afree\Inventory\Contracts\Events\StockMovementRecorded;
 use Afree\Inventory\Infrastructure\Models\StockMovement;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -203,7 +204,7 @@ final class MovementService
 
     private function record(string $org, string $productId, string $warehouseId, string $type, string $quantity, string $reason, ?string $sourceRef, string $key, string $hash, ?string $group, ?int $userId): StockMovement
     {
-        return StockMovement::create([
+        $movement = StockMovement::create([
             'organization_id' => $org,
             'product_id' => $productId,
             'warehouse_id' => $warehouseId,
@@ -217,5 +218,9 @@ final class MovementService
             'status' => 'validated',
             'created_by' => $userId,
         ]);
+
+        event(new StockMovementRecorded($org, $movement->id, $productId, $warehouseId, $type, $quantity, $sourceRef));
+
+        return $movement;
     }
 }
