@@ -30,6 +30,7 @@ final class ManifestRegistry
                     }
                 }
             }
+            (new ManifestValidator())->assertValid($m);
             $prefixes[$prefix]=true;
             $manifests[$id]=$m;
         }
