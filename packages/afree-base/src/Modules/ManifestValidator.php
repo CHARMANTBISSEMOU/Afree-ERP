@@ -27,8 +27,8 @@ final class ManifestValidator
         $this->checkNamespace($manifest, $short, $e);
         $this->checkPermissions($manifest, $short, $e);
         $this->checkServices($manifest, $e);
-        $this->checkEvents($manifest, $e);
-        $this->checkUiExtensions($manifest, $e);
+        $this->checkEvents($manifest, $short, $e);
+        $this->checkEntries($manifest, $short, $e);
         $this->checkSchedules($manifest, $e);
 
         return array_map(static fn (string $m): string => $id.' : '.$m, $e);
@@ -104,14 +104,33 @@ final class ManifestValidator
         }
     }
 
-    /** @param list<string> $e */
+    /**
+     * Deux formes acceptées :
+     *  - liste de contrats fournis (forme courte, ex. Partenaires) : ["Afree\Partners\Contracts\Services\CustomerQuery", ...]
+     *  - objet {provides: [{contract, implementation}], uses: [{contract, optional, fallback}]} (cahier §4.4).
+     *
+     * @param  list<string>  $e
+     */
     private function checkServices(array $m, array &$e): void
     {
         $s = $m['services'] ?? [];
         if (! is_array($s)) {
-            $e[] = 'services doit être un objet';
+            $e[] = 'services doit être une liste de contrats ou un objet {provides, uses}';
 
             return;
+        }
+        if (array_is_list($s)) {
+            foreach ($s as $contract) {
+                if (! $this->isContract($contract, 'Services')) {
+                    $e[] = 'service hors de Contracts\\Services : '.(is_string($contract) ? $contract : gettype($contract));
+                }
+            }
+            $this->checkDuplicates($s, 'service en double', $e);
+
+            return;
+        }
+        foreach (array_diff(array_keys($s), ['provides', 'uses']) as $unknown) {
+            $e[] = 'services : clé inconnue « '.$unknown.' » (provides ou uses attendus)';
         }
         foreach ((array) ($s['provides'] ?? []) as $row) {
             $contract = is_array($row) ? ($row['contract'] ?? null) : null;
@@ -133,14 +152,33 @@ final class ManifestValidator
         }
     }
 
-    /** @param list<string> $e */
-    private function checkEvents(array $m, array &$e): void
+    /**
+     * Deux formes acceptées :
+     *  - liste de noms d'événements publiés (forme courte, ex. Partenaires) : ["partners.customer.created", ...]
+     *  - objet {publishes: [{event, version}], consumes: [{event, version, listener}]} (cahier §4.4).
+     *
+     * @param  list<string>  $e
+     */
+    private function checkEvents(array $m, string $short, array &$e): void
     {
         $ev = $m['events'] ?? [];
         if (! is_array($ev)) {
-            $e[] = 'events doit être un objet';
+            $e[] = 'events doit être une liste de noms d\'événements ou un objet {publishes, consumes}';
 
             return;
+        }
+        if (array_is_list($ev)) {
+            foreach ($ev as $name) {
+                if (! is_string($name) || ! preg_match('/^'.preg_quote($short, '/').'(\.[a-z][a-z0-9_]*){2}$/D', $name)) {
+                    $e[] = 'nom d\'événement invalide ou hors du préfixe « '.$short.'. » (forme module.ressource.action) : '.(is_string($name) ? $name : gettype($name));
+                }
+            }
+            $this->checkDuplicates($ev, 'événement en double', $e);
+
+            return;
+        }
+        foreach (array_diff(array_keys($ev), ['publishes', 'consumes']) as $unknown) {
+            $e[] = 'events : clé inconnue « '.$unknown.' » (publishes ou consumes attendus)';
         }
         foreach (['publishes', 'consumes'] as $kind) {
             foreach ((array) ($ev[$kind] ?? []) as $row) {
@@ -158,9 +196,23 @@ final class ManifestValidator
         }
     }
 
-    /** @param list<string> $e */
-    private function checkUiExtensions(array $m, array &$e): void
+    /**
+     * Entrées d'interface (ui_extensions) et menus : champs obligatoires, identifiants uniques,
+     * et toute permission du préfixe du module doit être déclarée dans « permissions ».
+     *
+     * @param  list<string>  $e
+     */
+    private function checkEntries(array $m, string $short, array &$e): void
     {
+        $declared = [];
+        foreach ((array) ($m['permissions'] ?? []) as $p) {
+            $code = is_array($p) ? ($p['code'] ?? null) : $p;
+            if (is_string($code)) {
+                $declared[$code] = true;
+            }
+        }
+        $own = $short.'.';
+
         $seen = [];
         foreach ((array) ($m['ui_extensions'] ?? []) as $x) {
             $xid = is_array($x) ? ($x['id'] ?? null) : null;
@@ -173,6 +225,93 @@ final class ManifestValidator
                 $e[] = 'ui_extensions : identifiant en double : '.$xid;
             }
             $seen[$xid] = true;
+            foreach (['target', 'label', 'route', 'permission'] as $field) {
+                if (! is_string($x[$field] ?? null) || $x[$field] === '') {
+                    $e[] = 'ui_extensions « '.$xid.' » : champ '.$field.' manquant';
+                }
+            }
+            if (! is_int($x['order'] ?? null)) {
+                $e[] = 'ui_extensions « '.$xid.' » : order entier requis';
+            }
+            $this->checkOwnPermission($x['permission'] ?? null, $own, $declared, 'ui_extensions « '.$xid.' »', $e);
+        }
+
+        $menus = $m['menus'] ?? [];
+        if (! is_array($menus) || ! array_is_list($menus)) {
+            $e[] = 'menus doit être une liste';
+
+            return;
+        }
+        $this->checkMenuItems($menus, $own, $declared, [], $e);
+    }
+
+    /**
+     * @param  array<string, true>  $declared
+     * @param  array<string, true>  $seen
+     * @param  list<string>  $e
+     */
+    private function checkMenuItems(array $items, string $own, array $declared, array $seen, array &$e): void
+    {
+        foreach ($items as $item) {
+            if (! is_array($item) || ! is_string($item['label'] ?? null) || $item['label'] === '') {
+                $e[] = 'menus : libellé manquant';
+
+                continue;
+            }
+            $label = $item['label'];
+            $mid = $item['id'] ?? null;
+            if ($mid !== null) {
+                if (! is_string($mid) || $mid === '') {
+                    $e[] = 'menus « '.$label.' » : id invalide';
+                } elseif (isset($seen[$mid])) {
+                    $e[] = 'menus : identifiant en double : '.$mid;
+                } else {
+                    $seen[$mid] = true;
+                }
+            }
+            $children = $item['children'] ?? null;
+            if ($children === null && ! is_string($item['route'] ?? null)) {
+                $e[] = 'menus « '.$label.' » : route manquante';
+            }
+            if (isset($item['order']) && ! is_int($item['order'])) {
+                $e[] = 'menus « '.$label.' » : order doit être un entier';
+            }
+            $this->checkOwnPermission($item['permission'] ?? null, $own, $declared, 'menus « '.$label.' »', $e);
+            if ($children !== null) {
+                if (! is_array($children) || ! array_is_list($children)) {
+                    $e[] = 'menus « '.$label.' » : children doit être une liste';
+                } else {
+                    $this->checkMenuItems($children, $own, $declared, $seen, $e);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, true>  $declared
+     * @param  list<string>  $e
+     */
+    private function checkOwnPermission(mixed $permission, string $own, array $declared, string $where, array &$e): void
+    {
+        if ($permission !== null && ! is_string($permission)) {
+            $e[] = $where.' : permission doit être une chaîne';
+
+            return;
+        }
+        if (is_string($permission) && str_starts_with($permission, $own) && ! isset($declared[$permission])) {
+            $e[] = $where.' : permission non déclarée dans permissions : '.$permission;
+        }
+    }
+
+    /**
+     * @param  list<mixed>  $values
+     * @param  list<string>  $e
+     */
+    private function checkDuplicates(array $values, string $message, array &$e): void
+    {
+        $strings = array_filter($values, 'is_string');
+        foreach (array_keys(array_filter(array_count_values($strings), static fn (int $n): bool => $n > 1)) as $dup) {
+            $e[] = $message.' : '.$dup;
         }
     }
 

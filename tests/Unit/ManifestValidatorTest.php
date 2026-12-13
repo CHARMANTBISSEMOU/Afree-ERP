@@ -19,6 +19,12 @@ final class ManifestValidatorTest extends TestCase
         ], $extra);
     }
 
+    /** @return array<string, mixed> */
+    private function ext(string $id): array
+    {
+        return ['target' => 'sidebar.sales', 'id' => $id, 'label' => 'L', 'route' => 'sales.x', 'permission' => 'sales.order.read', 'order' => 10];
+    }
+
     public function test_a_complete_manifest_is_valid(): void
     {
         $m = $this->base([
@@ -28,7 +34,7 @@ final class ManifestValidatorTest extends TestCase
                 'uses' => [['contract' => 'Afree\\Inventory\\Contracts\\Services\\StockReservationGateway', 'optional' => true, 'fallback' => 'Afree\\Sales\\Null']]],
             'events' => ['publishes' => [['event' => 'Afree\\Sales\\Contracts\\Events\\OrderCreated', 'version' => 1]],
                 'consumes' => [['event' => 'Afree\\Partners\\Contracts\\Events\\CustomerArchived', 'version' => 1, 'listener' => 'Afree\\Sales\\Listeners\\L']]],
-            'ui_extensions' => [['id' => 'sales.a'], ['id' => 'sales.b']],
+            'ui_extensions' => [$this->ext('sales.a'), $this->ext('sales.b')],
             'schedules' => [['command' => 'sales:expire', 'cron' => '0 2 * * *']],
         ]);
         self::assertSame([], (new ManifestValidator)->errors($m));
@@ -69,7 +75,8 @@ final class ManifestValidatorTest extends TestCase
     public function test_duplicate_extension_ids_and_bad_cron_are_rejected(): void
     {
         $errors = (new ManifestValidator)->errors($this->base([
-            'ui_extensions' => [['id' => 'sales.a'], ['id' => 'sales.a']],
+            'permissions' => ['sales.order.read'],
+            'ui_extensions' => [$this->ext('sales.a'), $this->ext('sales.a')],
             'schedules' => [['command' => 'x', 'cron' => '* * *']],
         ]));
         self::assertCount(2, $errors);

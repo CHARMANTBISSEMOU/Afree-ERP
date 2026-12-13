@@ -140,102 +140,128 @@
       }
     },
     "services": {
-      "type": "object",
-      "properties": {
-        "provides": {
+      "description": "Forme courte : liste des contrats fournis. Forme objet : {provides, uses}.",
+      "oneOf": [
+        {
           "type": "array",
           "items": {
-            "type": "object",
-            "required": [
-              "contract",
-              "implementation"
-            ],
-            "properties": {
-              "contract": {
-                "type": "string"
-              },
-              "implementation": {
-                "type": "string"
-              }
-            }
+            "type": "string",
+            "pattern": "^Afree\\\\[A-Z][A-Za-z0-9]*\\\\Contracts\\\\Services\\\\[A-Za-z_][A-Za-z0-9_\\\\]*$"
           }
         },
-        "uses": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "contract"
-            ],
-            "properties": {
-              "contract": {
-                "type": "string"
-              },
-              "optional": {
-                "type": "boolean"
-              },
-              "fallback": {
-                "type": "string"
+        {
+          "type": "object",
+          "properties": {
+            "provides": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "contract",
+                  "implementation"
+                ],
+                "properties": {
+                  "contract": {
+                    "type": "string"
+                  },
+                  "implementation": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "uses": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "contract"
+                ],
+                "properties": {
+                  "contract": {
+                    "type": "string"
+                  },
+                  "optional": {
+                    "type": "boolean"
+                  },
+                  "fallback": {
+                    "type": "string"
+                  }
+                }
               }
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      ]
     },
     "events": {
-      "type": "object",
-      "properties": {
-        "publishes": {
+      "description": "Forme courte : liste de noms module.ressource.action publiés. Forme objet : {publishes, consumes} avec classes sous Contracts\\Events.",
+      "oneOf": [
+        {
           "type": "array",
           "items": {
-            "type": "object",
-            "required": [
-              "event",
-              "version"
-            ],
-            "properties": {
-              "event": {
-                "type": "string"
-              },
-              "version": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "listener": {
-                "type": "string"
-              },
-              "async": {
-                "type": "boolean"
-              }
-            }
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2}$"
           }
         },
-        "consumes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "event",
-              "version"
-            ],
-            "properties": {
-              "event": {
-                "type": "string"
-              },
-              "version": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "listener": {
-                "type": "string"
-              },
-              "async": {
-                "type": "boolean"
+        {
+          "type": "object",
+          "properties": {
+            "publishes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "version"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "listener": {
+                    "type": "string"
+                  },
+                  "async": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "consumes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "event",
+                  "version"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "listener": {
+                    "type": "string"
+                  },
+                  "async": {
+                    "type": "boolean"
+                  }
+                }
               }
             }
-          }
+          },
+          "additionalProperties": false
         }
-      }
+      ]
     },
     "schedules": {
       "type": "array",
@@ -274,6 +300,46 @@
     },
     "openapi": {
       "type": "string"
+    },
+    "menus": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/menuItem"
+      }
+    }
+  },
+  "$defs": {
+    "menuItem": {
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "permission": {
+          "type": "string"
+        },
+        "order": {
+          "type": "integer"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/menuItem"
+          }
+        }
+      }
     }
   }
 }
