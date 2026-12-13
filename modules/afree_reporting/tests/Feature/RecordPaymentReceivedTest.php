@@ -7,6 +7,7 @@ namespace Afree\Reporting\Tests\Feature;
 use Afree\Reporting\Testing\FakePaymentReceived;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -40,11 +41,50 @@ final class RecordPaymentReceivedTest extends TestCase
         $this->assertDatabaseCount('reporting_ingestion_traces', 0);
     }
 
-    private function payment(int $amount): FakePaymentReceived
+    public function test_ticket_29_a_replayed_payment_is_counted_once(): void
+    {
+        $organization = (string) Str::uuid();
+        $invoice = (string) Str::uuid();
+        $event = $this->payment(15000, $organization, $invoice);
+
+        event($event);
+        event($event);
+
+        $this->assertSame(15000, $this->total($organization, $invoice));
+    }
+
+    public function test_ticket_29_a_second_real_payment_is_added(): void
+    {
+        $organization = (string) Str::uuid();
+        $invoice = (string) Str::uuid();
+        $first = $this->payment(15000, $organization, $invoice);
+
+        event($first);
+        event($first);
+        event($this->payment(5000, $organization, $invoice));
+
+        $this->assertSame(20000, $this->total($organization, $invoice));
+        $this->assertDatabaseCount('reporting_fact_payments', 2);
+    }
+
+    private function total(string $organization, string $invoice): int
+    {
+        return (int) DB::table('reporting_fact_payments')
+            ->where('organization_id', $organization)
+            ->where('invoice_id', $invoice)
+            ->sum('amount');
+    }
+
+    private function payment(int $amount, ?string $organization = null, ?string $invoice = null): FakePaymentReceived
     {
         return new FakePaymentReceived(
-            (string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid(),
-            $amount, 'XAF', '2026-12-13 10:00:00',
+            (string) Str::uuid(),
+            $organization ?? (string) Str::uuid(),
+            (string) Str::uuid(),
+            $invoice ?? (string) Str::uuid(),
+            $amount,
+            'XAF',
+            '2026-12-13 10:00:00',
         );
     }
 }

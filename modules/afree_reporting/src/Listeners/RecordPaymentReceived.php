@@ -23,10 +23,11 @@ final class RecordPaymentReceived
                 return; // événement déjà traité
             }
 
-            DB::table('reporting_fact_payments')->insert([
+            DB::table('reporting_fact_payments')->insertOrIgnore([
                 'organization_id' => $event->organizationId,
                 'event_id' => $event->eventId,
                 'payment_id' => $event->paymentId,
+                'invoice_id' => $event->invoiceId,
                 'amount' => $event->amount,
                 'currency' => $event->currency,
                 'occurred_at' => $event->occurredAt,

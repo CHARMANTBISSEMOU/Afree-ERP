@@ -11,6 +11,7 @@ final readonly class FakePaymentReceived
         public string $eventId,
         public string $organizationId,
         public string $paymentId,
+        public string $invoiceId,
         public int $amount,          // en unités mineures, jamais de float pour l'argent
         public string $currency,
         public string $occurredAt,   // UTC
