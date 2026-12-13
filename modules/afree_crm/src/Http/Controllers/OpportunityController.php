@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Crm\Http\Controllers;
 
+use Afree\Crm\Application\Opportunities\OpportunityOutcomeEvents;
 use Afree\Crm\Http\Requests\ActivityRequest;
 use Afree\Crm\Http\Requests\OpportunityRequest;
 use Afree\Crm\Security\CrmGate;
@@ -70,6 +71,7 @@ final class OpportunityController
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        OpportunityOutcomeEvents::afterChange($this->organizationId($request), $id, null, $result, (int) $request->user()->id);
 
         return redirect()->route('crm.opportunities.show', $id)->with('module_status', __('crm::crm.opportunities.created'));
     }
@@ -88,6 +90,7 @@ final class OpportunityController
             'updated_by' => $request->user()->id,
             'updated_at' => now(),
         ]);
+        OpportunityOutcomeEvents::afterChange($organizationId, $opportunity, $current->result, $result, (int) $request->user()->id);
 
         return redirect()->route('crm.opportunities.show', $opportunity)->with('module_status', __('crm::crm.opportunities.updated'));
     }

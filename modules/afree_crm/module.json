@@ -20,5 +20,16 @@
     "crm.opportunity.update",
     "crm.activity.manage",
     "crm.target.manage"
-  ]
+  ],
+  "services": [
+    "Afree\\Crm\\Contracts\\Services\\OpportunityQuery",
+    "Afree\\Crm\\Contracts\\Services\\OpportunityOutcomeRecorder"
+  ],
+  "events": [
+    "crm.lead.created",
+    "crm.lead.converted",
+    "crm.opportunity.won",
+    "crm.opportunity.lost"
+  ],
+  "openapi": "docs/openapi.yaml"
 }

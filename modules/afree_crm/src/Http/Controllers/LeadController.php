@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Crm\Http\Controllers;
 
 use Afree\Crm\Application\Conversion\CustomerLink;
+use Afree\Crm\Contracts\Events\LeadCreated;
 use Afree\Crm\Http\Requests\StoreLeadRequest;
 use Afree\Crm\Http\Requests\UpdateLeadRequest;
 use Afree\Crm\Security\CrmGate;
@@ -81,6 +82,9 @@ final class LeadController
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        $owner = array_key_exists('owner_user_id', $data) ? $data['owner_user_id'] : $request->user()->id;
+        event(new LeadCreated($organizationId, $id, $data['status'], $owner === null ? null : (int) $owner, (int) $request->user()->id, (string) Str::uuid7()));
 
         return redirect()->route('crm.leads.show', $id)->with('module_status', __('crm::crm.leads.created'));
     }
