@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Afree\Hr\Domain\Attendance;
@@ -18,6 +19,7 @@ final class AttendanceRecord
         if ($open !== null && $open->isOpen()) {
             throw AttendanceException::alreadyCheckedIn();
         }
+
         return new self($employeeId, $at);
     }
 
