@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Billing\Http\Controllers\Api\PaymentApiController;
+use Afree\Billing\Http\Controllers\Api\ReceivablesApiController;
+use Afree\Billing\Http\Middleware\BillingApiProblemResponses;
+use Afree\Billing\Security\EnsureBillingActive;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware([
+    BillingApiProblemResponses::class,
+    'web',
+    'auth',
+    RequireActiveOrganization::class,
+    EnsureBillingActive::class,
+])->prefix('billing')->name('billing.api.')->group(function (): void {
+    Route::get('payments', [PaymentApiController::class, 'index'])->name('payments.index');
+    Route::post('payments', [PaymentApiController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('payments.store');
+    Route::get('payments/{payment}', [PaymentApiController::class, 'show'])
+        ->whereUuid('payment')
+        ->name('payments.show');
+    Route::post('payments/{payment}/allocations', [PaymentApiController::class, 'allocate'])
+        ->whereUuid('payment')
+        ->middleware('throttle:30,1')
+        ->name('payments.allocate');
+
+    Route::get('receivables', [ReceivablesApiController::class, 'index'])->name('receivables.index');
+    Route::post('receivables/detect-overdue', [ReceivablesApiController::class, 'detectOverdue'])
+        ->middleware('throttle:10,1')
+        ->name('receivables.detect');
+});
