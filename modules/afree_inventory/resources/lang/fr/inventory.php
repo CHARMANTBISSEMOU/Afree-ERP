@@ -6,6 +6,7 @@ return [
     'module_name' => 'Stocks',
     'nav' => [
         'stock' => 'Niveaux de stock',
+        'reservations' => 'Réservations',
         'warehouses' => 'Entrepôts',
     ],
     'stock' => [
@@ -24,5 +25,18 @@ return [
         'default_updated' => 'Entrepôt par défaut mis à jour.',
         'status_active' => 'Actif',
         'status_inactive' => 'Inactif',
+    ],
+    'reservations' => [
+        'title' => 'Réservations',
+        'subtitle' => 'Réserver rend une quantité indisponible sans la sortir physiquement. Une expédition confirmée crée une sortie de stock.',
+        'create' => 'Créer une réservation',
+        'history' => 'Historique des réservations',
+        'reserve' => 'Réserver',
+        'release' => 'Libérer',
+        'commit' => 'Confirmer l’expédition',
+        'reserved' => 'Réservée',
+        'released' => 'Libérée',
+        'committed' => 'Expédiée',
+        'empty' => 'Aucune réservation à afficher.',
     ],
 ];

@@ -93,6 +93,109 @@ paths:
         '403': { description: Permission manquante }
         '404': { description: Module inactif }
         '422': { description: Produit invalide, archivé, non stockable ou quantité invalide }
+  /reservations:
+    get:
+      operationId: listStockReservations
+      summary: Lister les réservations de l’entreprise active
+      description: Requiert `inventory.reservation.manage`. Les résultats restent isolés par entreprise.
+      parameters:
+        - name: product_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: warehouse_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [reserved, released, committed] }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Page de réservations avec source, quantité, entrepôt et statut.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationPage' }
+        '401': { description: Non authentifié }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+    post:
+      operationId: reserveStock
+      summary: Réserver une quantité disponible
+      description: |
+        Requiert `inventory.reservation.manage`. La clé rend l'opération idempotente; une clé
+        réutilisée avec un contenu différent renvoie `inventory.idempotency_conflict`. La
+        validation vérifie que l'article de Catalogue est actif et stockable, puis verrouille
+        le niveau avant d'augmenter la quantité réservée. Le stock physique ne change pas.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReservationInput' }
+      responses:
+        '201':
+          description: Réservation créée ou résultat idempotent existant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationResponse' }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+        '409': { description: Disponible insuffisant ou clé réutilisée avec un contenu différent }
+        '422': { description: Article non stockable, quantité invalide, entrepôt inactif ou clé manquante }
+  /reservations/{reservation}/release:
+    post:
+      operationId: releaseStockReservation
+      summary: Libérer une réservation
+      description: Requiert `inventory.reservation.manage`. Diminue le réservé sans changer le physique. Une répétition identique ne modifie pas les compteurs.
+      parameters:
+        - name: reservation
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Réservation libérée ou résultat idempotent existant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationResponse' }
+        '403': { description: Permission manquante }
+        '404': { description: Réservation introuvable pour l’entreprise active }
+        '409': { description: Réservation déjà expédiée ou clé réutilisée avec un contenu différent }
+        '422': { description: Clé d’idempotence manquante }
+  /reservations/{reservation}/commit:
+    post:
+      operationId: commitStockReservation
+      summary: Confirmer l’expédition d’une réservation
+      description: |
+        Requiert `inventory.reservation.manage`. Dans une seule transaction, diminue le physique
+        et le réservé, marque la réservation comme expédiée et enregistre un mouvement `issue`.
+        Un rejeu ne crée ni deuxième sortie ni deuxième mouvement.
+      parameters:
+        - name: reservation
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Expédition confirmée ou résultat idempotent existant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReservationResponse' }
+        '403': { description: Permission manquante }
+        '404': { description: Réservation introuvable pour l’entreprise active }
+        '409': { description: Réservation libérée, compteurs incohérents ou clé réutilisée avec un contenu différent }
+        '422': { description: Clé d’idempotence manquante }
   /warehouses:
     get:
       operationId: listWarehouses
@@ -214,6 +317,13 @@ paths:
         '404': { description: Entrepôt introuvable }
         '422': { description: Entrepôt inactif }
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Clé opaque de 1 à 120 caractères, unique par entreprise et par appel.
+      schema: { type: string, minLength: 1, maxLength: 120 }
   securitySchemes:
     session:
       type: apiKey
@@ -291,3 +401,42 @@ components:
         expected_quantity: { type: [string, 'null'] }
         alert_threshold: { type: [string, 'null'] }
         low_stock: { type: boolean }
+    ReservationInput:
+      type: object
+      required: [product_id, warehouse_id, quantity, source_reference]
+      properties:
+        product_id: { type: string, format: uuid }
+        warehouse_id: { type: string, format: uuid }
+        quantity: { type: string, pattern: '^\d+(\.\d{1,3})?$', example: '4' }
+        source_reference: { type: string, minLength: 1, maxLength: 120, description: Référence opaque du document source. }
+    Reservation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        warehouse_id: { type: string, format: uuid }
+        quantity: { type: string, example: '4.000' }
+        source_reference: { type: string }
+        status: { type: string, enum: [reserved, released, committed] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ReservationResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/Reservation' }
+    ReservationPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/Reservation' }
+              - type: object
+                properties:
+                  warehouse_code: { type: string }
+                  warehouse_name: { type: string }
+        current_page: { type: integer }
+        last_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }

@@ -6,6 +6,7 @@ return [
     'module_name' => 'Inventory',
     'nav' => [
         'stock' => 'Stock levels',
+        'reservations' => 'Reservations',
         'warehouses' => 'Warehouses',
     ],
     'stock' => [
@@ -24,5 +25,18 @@ return [
         'default_updated' => 'Default warehouse updated.',
         'status_active' => 'Active',
         'status_inactive' => 'Inactive',
+    ],
+    'reservations' => [
+        'title' => 'Reservations',
+        'subtitle' => 'Reserving makes a quantity unavailable without physically issuing it. A confirmed shipment records a stock issue.',
+        'create' => 'Create a reservation',
+        'history' => 'Reservation history',
+        'reserve' => 'Reserve',
+        'release' => 'Release',
+        'commit' => 'Confirm shipment',
+        'reserved' => 'Reserved',
+        'released' => 'Released',
+        'committed' => 'Shipped',
+        'empty' => 'No reservations to display.',
     ],
 ];
