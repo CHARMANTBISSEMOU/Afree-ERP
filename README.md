@@ -83,6 +83,8 @@ Le socle est commun à tous. Quand un groupe peut avancer avec des exemples fict
 
 Toute la suite socle et modules se lance avec `php artisan test`. Elle utilise SQLite en mémoire par défaut ; GitHub Actions l’exécute aussi sur PostgreSQL. Ne poussez jamais `.env`, mots de passe, jetons, sauvegardes ou bases de données, même fictives. Partagez seulement le code, les migrations et les scripts qui recréent les exemples.
 
+Pour consigner une validation reproductible du socle et d'Organisation, suivez le [protocole de recette finale du groupe 1](docs/recette-groupe-1.md). Il distingue les contrôles exécutables avec les modules présents des parcours ERP encore bloqués par les modules métier absents.
+
 ## Valider l’ensemble avant la présentation
 
 Sur un clone propre et une base PostgreSQL dédiée, rejouez le parcours : **commander → réceptionner → réserver → vendre → livrer → facturer → enregistrer un paiement → vérifier le tableau de bord**. Contrôlez aussi qu’un utilisateur sans autorisation ne peut pas accéder directement à une page ou à une opération réservée. Un test qui n’a fonctionné qu’avec une simulation ne suffit pas à valider le raccordement.
