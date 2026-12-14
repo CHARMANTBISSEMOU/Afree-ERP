@@ -14,9 +14,13 @@ use Afree\Purchase\Infrastructure\Models\PurchaseOrderApproval;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderLine;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderStatusHistory;
 use Afree\Purchase\Security\PurchaseGate;
+use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Partners\Contracts\Services\PartnerSearch;
+use Afree\Inventory\Contracts\Services\StockQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\View\View;
 
 /**
@@ -36,22 +40,67 @@ final class PurchaseOrderController
         return $this->gate;
     }
 
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request, PartnerSearch $partners): View|JsonResponse
     {
         $this->requirePermission($request, 'purchase.order.read');
+        $request->validate([
+            'status' => ['nullable', 'in:all,draft,submitted,pending_approval,open,partially_received,received,cancelled'],
+            'supplier_id' => ['nullable', 'uuid'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
 
         $status = $request->query('status');
         $page = $this->orders->list(
             $this->org($request),
             is_string($status) ? $status : null,
-            (int) config('purchase.per_page', 25)
+            (int) config('purchase.per_page', 25),
+            is_string($request->query('supplier_id')) ? $request->query('supplier_id') : null,
+            is_string($request->query('from')) ? $request->query('from') : null,
+            is_string($request->query('to')) ? $request->query('to') : null
         );
 
         if ($this->isApi($request)) {
             return response()->json($page->through(fn (PurchaseOrder $order): array => $this->serializeOrder($order)));
         }
 
-        return view('purchase::orders.index', ['orders' => $page]);
+        $org = $this->org($request);
+        return view('purchase::orders.index', [
+            'orders' => $page,
+            'suppliers' => $partners->search($org, '', 'supplier', 100),
+            'canCreate' => $this->gate->allows((int) $request->user()->id, $org, 'purchase.order.create'),
+            'canManageApprovals' => $this->gate->allows((int) $request->user()->id, $org, 'purchase.approval.manage'),
+        ]);
+    }
+
+    public function create(Request $request, PartnerSearch $partners, ProductQuery $products): View
+    {
+        $this->requirePermission($request, 'purchase.order.create');
+        $org = $this->org($request);
+        return view('purchase::orders.create', [
+            'suppliers' => $partners->search($org, '', 'supplier', 100),
+            'products' => array_values(array_filter($products->searchActive($org, '', 100), static fn ($product): bool => $product->isStockable())),
+        ]);
+    }
+
+    public function approvals(Request $request): View|JsonResponse
+    {
+        $this->requirePermission($request, 'purchase.order.approve');
+        $orders = $this->orders->list($this->org($request), 'pending_approval', (int) config('purchase.per_page', 25));
+        if ($this->isApi($request)) {
+            return response()->json($orders->through(fn (PurchaseOrder $order): array => $this->serializeOrder($order)));
+        }
+        return view('purchase::orders.approvals', ['orders' => $orders]);
+    }
+
+    public function receipts(Request $request): View|JsonResponse
+    {
+        $this->requirePermission($request, 'purchase.receipt.create');
+        $orders = $this->orders->listReceivable($this->org($request), (int) config('purchase.per_page', 25));
+        if ($this->isApi($request)) {
+            return response()->json($orders->through(fn (PurchaseOrder $order): array => $this->serializeOrder($order)));
+        }
+        return view('purchase::orders.receipts', ['orders' => $orders]);
     }
 
     public function store(StorePurchaseOrderRequest $request): JsonResponse|RedirectResponse
@@ -66,6 +115,7 @@ final class PurchaseOrderController
                 (string) ($data['currency'] ?? config('purchase.currency', 'XAF')),
                 $data['lines'],
                 (int) $request->user()->id,
+                $data['expected_delivery_date'] ?? null,
             );
         } catch (PurchaseDomainException $e) {
             return $this->domainError($request, $e);
@@ -78,7 +128,7 @@ final class PurchaseOrderController
         return redirect()->route('purchase.orders.index');
     }
 
-    public function show(Request $request, string $order): JsonResponse|RedirectResponse
+    public function show(Request $request, string $order, Container $container): JsonResponse|RedirectResponse|View
     {
         $this->requirePermission($request, 'purchase.order.read');
 
@@ -88,7 +138,20 @@ final class PurchaseOrderController
             return $this->domainError($request, $e);
         }
 
-        return response()->json(['data' => $this->serializeOrder($record, includeRelations: true)]);
+        if ($this->isApi($request)) {
+            return response()->json(['data' => $this->serializeOrder($record, includeRelations: true)]);
+        }
+        $warehouses = $container->bound(StockQuery::class)
+            ? $container->make(StockQuery::class)->listWarehouses($this->org($request))
+            : [];
+        return view('purchase::orders.show', [
+            'order' => $record,
+            'warehouses' => $warehouses,
+            'canSubmit' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.submit'),
+            'canApprove' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.approve'),
+            'canCancel' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.cancel'),
+            'canReceive' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.receipt.create'),
+        ]);
     }
 
     public function submit(OrderActionRequest $request, string $order): JsonResponse|RedirectResponse
@@ -164,6 +227,9 @@ final class PurchaseOrderController
             'supplier_name_snapshot' => $order->supplier_name_snapshot,
             'status' => $order->status->value,
             'currency' => $order->currency,
+            'expected_delivery_date' => $order->expected_delivery_date?->toDateString(),
+            'payment_term_id' => $order->payment_term_id,
+            'payment_term_days' => $order->payment_term_days,
             'total_excl_tax' => MoneyCalculator::format((string) $order->total_excl_tax, 2),
             'total_tax' => MoneyCalculator::format((string) $order->total_tax, 2),
             'total_incl_tax' => MoneyCalculator::format((string) $order->total_incl_tax, 2),

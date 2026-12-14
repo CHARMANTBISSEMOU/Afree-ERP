@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Afree\Purchase\Tests\Contract;
 
 use Afree\Purchase\Application\Ports\StockReceiver;
+use Afree\Purchase\Contracts\Events\GoodsReceived;
+use Afree\Purchase\Contracts\Events\PurchaseOrderApproved;
+use Afree\Purchase\Contracts\Events\PurchaseOrderCancelled;
+use Afree\Purchase\Contracts\Events\PurchaseOrderCreated;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Afree\Purchase\PurchaseServiceProvider;
 use Afree\Purchase\Security\PurchaseGate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +55,9 @@ final class ManifestAndBoundaryTest extends TestCase
         }
 
         $this->assertTrue($this->app->bound(StockReceiver::class));
+        foreach ([PurchaseOrderCreated::class, PurchaseOrderApproved::class, GoodsReceived::class, PurchaseOrderCancelled::class] as $event) {
+            $this->assertTrue(is_subclass_of($event, ShouldDispatchAfterCommit::class), $event.' doit être publié après commit');
+        }
         $this->assertFileExists($root.'/'.$manifest['openapi']);
     }
 

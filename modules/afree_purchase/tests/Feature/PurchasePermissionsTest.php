@@ -56,6 +56,37 @@ final class PurchasePermissionsTest extends TestCase
         $this->getJson(self::API.'orders')->assertForbidden();
     }
 
+    public function test_purchase_web_work_queues_require_their_declared_permissions(): void
+    {
+        $org = $this->createOrganization();
+        $supplier = $this->createSupplier($org);
+        $product = $this->createProduct($org, 'WEB-PURCHASE', '2500');
+
+        $this->actingAsWithPermissions($org, ['purchase.order.read']);
+        $this->get(self::WEB.'commandes')->assertOk();
+        $this->get(self::WEB.'commandes/creer')->assertForbidden();
+        $this->get(self::WEB.'approbations')->assertForbidden();
+        $this->get(self::WEB.'receptions')->assertForbidden();
+
+        $this->actingAsWithPermissions($org, ['purchase.order.create']);
+        $this->get(self::WEB.'commandes/creer')->assertOk();
+        $deliveryDate = now()->addDays(7)->toDateString();
+        $this->postJson(self::API.'orders', [
+            'supplier_id' => $supplier,
+            'expected_delivery_date' => $deliveryDate,
+            'lines' => [
+                ['product_id' => $product, 'ordered_qty' => '2', 'negotiated_unit_price' => '2500'],
+                ['product_id' => '', 'ordered_qty' => '', 'negotiated_unit_price' => '', 'tax_rate' => '0'],
+            ],
+        ])->assertCreated()->assertJsonCount(1, 'data.lines')->assertJsonPath('data.expected_delivery_date', $deliveryDate);
+
+        $this->actingAsWithPermissions($org, ['purchase.order.approve']);
+        $this->get(self::WEB.'approbations')->assertOk();
+
+        $this->actingAsWithPermissions($org, ['purchase.receipt.create']);
+        $this->get(self::WEB.'receptions')->assertOk();
+    }
+
     public function test_all_seven_permissions_are_strictly_enforced_without_hardcoded_role_bypass(): void
     {
         $org = $this->createOrganization();

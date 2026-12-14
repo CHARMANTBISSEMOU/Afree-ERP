@@ -74,5 +74,17 @@ final class PurchaseInventoryReceiptTest extends TestCase
         ]);
         $this->getJson('/api/v1/inventory/movements?warehouse_id='.$warehouse)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $movement);
+
+        $this->actingAsWithPermissions($org, ['purchase.order.read', 'purchase.receipt.create']);
+        $this->postJson($url.'/receipts', [
+            'warehouse_id' => $warehouse,
+            'idempotency_key' => 'final-stock-receipt',
+            'lines' => [['purchase_order_line_id' => $order->json('data.lines.0.id'), 'quantity' => '6']],
+        ])->assertCreated()->assertJsonPath('replayed', false);
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.status', 'received')
+            ->assertJsonPath('data.lines.0.received_qty', '10.000')
+            ->assertJsonPath('data.lines.0.remaining_qty', '0.000');
+        $this->assertSame('10.000', $stock->getWarehouseLevel($org, $product, $warehouse)?->physicalQuantity);
     }
 }
