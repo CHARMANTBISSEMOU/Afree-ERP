@@ -15,7 +15,9 @@ final class FirstStartTest extends TestCase
     {
         $this->get('/connexion')->assertRedirect('/premier-demarrage');
         $this->get('/premier-demarrage')->assertOk()->assertSee('Créer mon compte administrateur')
-            ->assertSee('data-bird-scene', false)
+            ->assertSee('css/fond-papeterie-apercu.css', false)
+            ->assertDontSee('data-bird-scene', false)
+            ->assertDontSee('afree-birds.js', false)
             ->assertDontSee('data-bird-toggle', false);
         $data = ['workspace'=>'Papeterie-CeNTRe-2', 'name'=>'Admin de vérification', 'email'=>'premier@example.test',
             'password'=>'mot-de-passe-fictif-97', 'password_confirmation'=>'mot-de-passe-fictif-97'];
@@ -27,12 +29,19 @@ final class FirstStartTest extends TestCase
         $this->assertDatabaseHas('base_organizations', ['key' => 'papeterie-centre-2']);
         $user = User::whereEmail('premier@example.test')->firstOrFail();
         $this->assertTrue(Hash::check($data['password'], $user->password));
-        $this->get('/accueil')->assertOk();
+        $this->get('/accueil')->assertOk()
+            ->assertSee('css/fond-papeterie-apercu.css', false)
+            ->assertDontSee('data-bird-scene', false)
+            ->assertDontSee('data-bird-toggle', false)
+            ->assertDontSee('afree-birds.js', false);
         $this->get('/parametres/administration/roles')->assertOk();
         $this->get('/modules')->assertOk();
         $this->post('/deconnexion')->assertRedirect('/connexion');
-        $this->get('/connexion')->assertOk()->assertSee('Se connecter');
-        $this->get('/connexion')->assertOk()->assertSee('data-bird-toggle', false);
+        $this->get('/connexion')->assertOk()->assertSee('Se connecter')
+            ->assertSee('css/fond-papeterie-apercu.css', false)
+            ->assertDontSee('data-bird-scene', false)
+            ->assertDontSee('data-bird-toggle', false)
+            ->assertDontSee('afree-birds.js', false);
         $this->get('/premier-demarrage')->assertNotFound();
         $this->post('/premier-demarrage', [...$data, 'email'=>'deuxieme@example.test'])->assertNotFound();
         $this->assertDatabaseCount('base_users', 1);

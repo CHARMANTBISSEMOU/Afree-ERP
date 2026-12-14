@@ -84,8 +84,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
     .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
 }
 @media print{.shell>.rail{position:static;height:auto;overflow:visible}}
-</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=8"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
-@include('afree::layouts.wallpaper-birds')
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=9"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -166,7 +165,6 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <small>E-mail : {{ auth()->user()->email ?: 'Non renseigné' }}</small>
 <small>Téléphone : {{ auth()->user()->contact_phone ?: 'Non renseigné' }}</small>
 <a class="quiet-link" href="{{ route('afree.profile.settings') }}">Paramètres</a>
-<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>
 </div>
 <form method="post" action="{{ route('afree.logout') }}">@csrf<button class="logout" type="submit">Se déconnecter</button></form>
 </div>
@@ -185,11 +183,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </main>
 </div></div>
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a>@unless(request()->routeIs('afree.first-start'))<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>@endunless</header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endif
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a>@unless(request()->routeIs('afree.first-start'))<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>@endunless</header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endauth
 </body></html>
