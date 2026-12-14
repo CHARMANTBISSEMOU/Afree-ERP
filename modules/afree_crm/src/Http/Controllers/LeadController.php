@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Crm\Http\Controllers;
 
+use Afree\Crm\Application\Conversion\CustomerLink;
 use Afree\Crm\Http\Requests\StoreLeadRequest;
 use Afree\Crm\Http\Requests\UpdateLeadRequest;
 use Afree\Crm\Security\CrmGate;
@@ -50,7 +51,7 @@ final class LeadController
 
         return view('crm::leads.form', [
             'lead' => null,
-            'title' => __('crm.leads.create_title'),
+            'title' => __('crm::crm.leads.create_title'),
             'action' => route('crm.leads.store'),
             'members' => $this->members($organizationId),
         ]);
@@ -81,7 +82,7 @@ final class LeadController
             'updated_at' => $now,
         ]);
 
-        return redirect()->route('crm.leads.show', $id)->with('module_status', __('crm.leads.created'));
+        return redirect()->route('crm.leads.show', $id)->with('module_status', __('crm::crm.leads.created'));
     }
 
     public function show(Request $request, CrmGate $gate, string $lead): View
@@ -97,6 +98,8 @@ final class LeadController
             'lead' => $record,
             'ownerName' => $ownerName,
             'canUpdate' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.update'),
+            'canConvert' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.convert'),
+            'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::to((string) $record->converted_partner_id),
         ]);
     }
 
@@ -107,7 +110,7 @@ final class LeadController
 
         return view('crm::leads.form', [
             'lead' => $this->find($organizationId, $lead),
-            'title' => __('crm.leads.edit_title'),
+            'title' => __('crm::crm.leads.edit_title'),
             'action' => route('crm.leads.update', $lead),
             'members' => $this->members($organizationId),
         ]);
@@ -116,8 +119,12 @@ final class LeadController
     public function update(UpdateLeadRequest $request, string $lead): Response
     {
         $organizationId = $this->organizationId($request);
-        $this->find($organizationId, $lead);
+        $current = $this->find($organizationId, $lead);
         $data = $request->validated();
+        // Un prospect converti reste « converti » : son lien client et son historique ne se défont pas par le formulaire.
+        if ($current->converted_partner_id !== null) {
+            $data['status'] = 'converted';
+        }
 
         DB::table('crm_leads')->where('organization_id', $organizationId)->where('id', $lead)->update([
             'name' => $data['name'],
@@ -133,7 +140,7 @@ final class LeadController
             'updated_at' => now(),
         ]);
 
-        return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm.leads.updated_message'));
+        return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm::crm.leads.updated_message'));
     }
 
     private function find(string $organizationId, string $id): object

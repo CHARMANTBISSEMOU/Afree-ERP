@@ -26,6 +26,7 @@ final class CrmServiceProvider extends ServiceProvider
 
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group($root.'/routes/web.php');
+            Route::middleware('web')->group($root.'/routes/api.php');
         }
 
         if ($this->app->runningInConsole()) {

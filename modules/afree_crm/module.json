@@ -1,7 +1,7 @@
 {
   "id": "afree_crm",
   "name": "CRM",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "table_prefix": "crm_",
   "provider": "Afree\\Crm\\CrmServiceProvider",
   "dependencies": {

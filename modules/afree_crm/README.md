@@ -1,6 +1,6 @@
 # Afree-ERP — CRM
 
-Première livraison du module CRM : fiche prospect, coordonnées et actions de contact manuelles. Le CRM gère les personnes et organisations intéressées avant leur conversion en client. Il ne crée pas de client, ne prépare pas de devis et n’envoie pas d’e-mail dans cette tâche.
+Module CRM : fiche prospect, coordonnées, actions de contact manuelles et conversion d’un prospect accepté en client. Le CRM gère les personnes et organisations intéressées avant leur conversion. La fiche client elle-même appartient au module Partenaires (Groupe 2) : le CRM ne garde que son identifiant.
 
 ## Fonctionnalités livrées
 
@@ -12,7 +12,34 @@ Première livraison du module CRM : fiche prospect, coordonnées et actions de c
 - Limiter chaque lecture et écriture à l’organisation active et aux permissions CRM.
 - Créer et annuler la migration `crm_leads` sans toucher aux tables des autres modules.
 
-Les opportunités, les activités, la conversion en client et les e-mails programmés sont des tâches séparées. `converted_partner_id` est uniquement une référence nullable prévue dans la table ; cette livraison ne l’utilise pas.
+Les opportunités, les activités et les e-mails programmés sont des tâches séparées.
+
+## Conversion en client (`feat/m07/conversion-clients`)
+
+Un prospect à l’état **Qualifié** (prospect accepté) peut être converti par un utilisateur qui a le droit `crm.lead.convert`. Le bouton « Convertir en client » apparaît sur sa fiche.
+
+1. L’écran de conversion cherche d’abord, avec `PartnerSearch`, les clients actifs qui ressemblent au prospect (nom de l’organisation, personne de contact).
+2. L’utilisateur choisit : **rattacher** une fiche proposée, ou **créer** un nouveau client (type et NIU facultatif). Aucune fusion automatique sur le nom.
+3. La création passe uniquement par le contrat public `CustomerCommand::create()` de Partenaires. Le CRM transmet le nom, l’e-mail et le téléphone du prospect, l’utilisateur (`actorUserId`) et un `requestId` stable : `crm:prospect:<id du prospect>:conversion`.
+4. Dans la même transaction, le prospect reçoit `converted_partner_id`, `converted_at`, `converted_by` et l’état `converted`. La ligne est verrouillée pendant la conversion.
+5. L’événement `LeadConverted` (`crm.lead.converted`, version 1) part seulement après la validation de la transaction.
+6. La fiche prospect affiche ensuite « Client associé » et le lien vers la fiche client de Partenaires (`partners.show`).
+
+| Situation | Comportement |
+|---|---|
+| Prospect déjà converti | Le client déjà associé est renvoyé, Partenaires n’est pas rappelé. |
+| Double clic, réessai, réponse perdue | Même `requestId` : Partenaires renvoie la même fiche, jamais un deuxième client. |
+| NIU déjà utilisé par un client (`DuplicatePartner`) | Rien n’est rattaché. La fiche existante est montrée et l’utilisateur confirme le rattachement. |
+| Client archivé (`PartnerArchived`) | Rien n’est rattaché. Le lien vers la fiche archivée est affiché ; la réactivation se fait dans Partenaires. |
+| Client choisi introuvable ou d’une autre organisation | Refus (`customer_not_found`). |
+| Données refusées par Partenaires | Refus (`invalid_data`), le prospect est à corriger. |
+| Prospect non qualifié | Refus (`not_convertible`). |
+
+L’historique CRM est conservé : la fiche prospect, son besoin, son contact et son origine ne sont ni effacés ni copiés. Un prospect converti reste « converti » même si sa fiche est modifiée ensuite.
+
+API : `POST /api/v1/crm/leads/{id}/convert`, décrite dans `docs/openapi.yaml`. Réponses 201 (converti), 200 (déjà converti), 409 (archivé, NIU en double, non qualifié), 422 (client introuvable, données refusées), 403 (droit manquant), 404 (prospect d’une autre organisation). La réponse ne contient aucune coordonnée.
+
+Points convenus ou à confirmer avec le Groupe 2 : format du `requestId`, `actorUserId` fourni par le CRM, recherche des candidats avant création, réactivation des clients archivés dans Partenaires uniquement.
 
 ## Installation locale
 
@@ -36,12 +63,24 @@ $env:APP_ENV = 'testing'
 php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_crm/tests
 ```
 
-La suite couvre création, modification, liste, validation séparée, normalisation des numéros, liens de contact, contrôle d’accès par organisation et réversibilité de la migration.
+Pour la preuve avec le vrai module Partenaires (un seul client, rejeu sans doublon), activez aussi le pilote :
+
+```powershell
+$env:AFREE_ENABLE_PARTNERS_PILOT = 'true'
+php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_crm/tests
+```
+
+Sans ce pilote, `LeadConversionWithPartnersTest` est ignoré et les autres tests utilisent les faux services fournis par Partenaires (`Afree\Partners\Testing`).
+
+La suite couvre création, modification, liste, validation séparée, normalisation des numéros, liens de contact, contrôle d’accès par organisation, réversibilité des migrations, et pour la conversion : nouveau client, réutilisation d’un client existant, rejeu sans doublon, NIU en double, client archivé, candidats proposés sans fusion, droit `crm.lead.convert`, autre organisation, API et contrat de l’événement `LeadConverted`.
 
 ## Structure
 
 - `module.json` et `composer.json` : identité, dépendances et chargement du module.
 - `migrations/` : tables appartenant au CRM.
-- `src/Http/` et `routes/` : contrôleurs, validation et pages web.
+- `src/Application/Conversion/` : conversion d’un prospect en client (`ConvertLead`, `CustomerCandidates`).
+- `src/Contracts/Events/` : événements publics du CRM (`LeadConverted`).
+- `src/Http/` et `routes/` : contrôleurs, validation, pages web (`web.php`) et API (`api.php`).
+- `docs/openapi.yaml` : description de l’API `/api/v1/crm`.
 - `resources/views/` et `resources/lang/` : affichage et traductions.
-- `tests/` : scénarios fonctionnels et test de migration.
+- `tests/` : tests unitaires, fonctionnels, d’intégration et de contrat.
