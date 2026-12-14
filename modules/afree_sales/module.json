@@ -1,0 +1,52 @@
+{
+  "id": "afree_sales",
+  "name": "Ventes",
+  "version": "1.0.0",
+  "table_prefix": "sales_",
+  "provider": "Afree\\Sales\\SalesServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_catalog": "^1.0"
+    }
+  },
+  "permissions": [
+    "sales.quote.read",
+    "sales.quote.create",
+    "sales.quote.update",
+    "sales.quote.send",
+    "sales.order.read",
+    "sales.order.create",
+    "sales.order.validate",
+    "sales.order.cancel",
+    "sales.delivery.create",
+    "sales.settings.update"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.sales",
+      "id": "sales.quotes",
+      "label": "Devis",
+      "route": "sales.quotes.index",
+      "permission": "sales.quote.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.sales",
+      "id": "sales.orders",
+      "label": "Commandes",
+      "route": "sales.orders.index",
+      "permission": "sales.order.read",
+      "order": 20
+    },
+    {
+      "target": "sidebar.sales",
+      "id": "sales.deliveries",
+      "label": "Livraisons",
+      "route": "sales.deliveries.index",
+      "permission": "sales.order.read",
+      "order": 30
+    }
+  ]
+}
