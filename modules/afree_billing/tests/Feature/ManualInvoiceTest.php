@@ -87,9 +87,9 @@ final class ManualInvoiceTest extends TestCase
             'status' => 'draft',
             'number' => null,
             'currency' => 'EUR',
-            'subtotal_amount' => 5000,
-            'tax_amount' => 963,
-            'total_amount' => 5963,
+            'subtotal_amount' => 500000,
+            'tax_amount' => 96250,
+            'total_amount' => 596250,
         ]);
         $this->assertDatabaseCount('billing_invoice_lines', 1);
     }

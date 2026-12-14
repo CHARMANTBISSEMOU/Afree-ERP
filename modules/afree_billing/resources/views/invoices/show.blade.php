@@ -9,6 +9,20 @@
 <p>Client : {{ $invoice->customer_name ?? '—' }}</p>
 <p>État : {{ $statuses[$invoice->status] ?? $invoice->status }}</p>
 <p>Date : {{ $invoice->issue_date ?? '—' }} · Échéance : {{ $invoice->due_date ?? '—' }}</p>
+@if($invoice->status !== 'draft' && $invoice->status !== 'cancelled')
+    <p><a href="{{ route('billing.invoices.pdf', $invoice->id) }}">Télécharger le PDF</a></p>
+@endif
+@if($invoice->status === 'draft')
+    <form method="POST" action="{{ route('billing.invoices.issue', $invoice->id) }}" style="display:inline">
+        @csrf
+        <button type="submit">Émettre la facture</button>
+    </form>
+    <form method="POST" action="{{ route('billing.invoices.cancel', $invoice->id) }}" style="display:inline">
+        @csrf
+        <label>Motif d’annulation <input name="reason" required minlength="3" maxlength="1000"></label>
+        <button type="submit">Annuler le brouillon</button>
+    </form>
+@endif
 
 <div style="overflow-x:auto">
     <table style="width:100%;text-align:left">

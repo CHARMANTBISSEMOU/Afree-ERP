@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Inventory\Http\Controllers\MovementController;
 use Afree\Inventory\Http\Controllers\AdjustmentController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
 use Afree\Inventory\Http\Controllers\ReservationController;
@@ -20,6 +21,10 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
         Route::post('niveaux/seuil', [StockLevelController::class, 'updateThreshold'])
             ->middleware('throttle:30,1')
             ->name('stock.threshold');
+                Route::get('entrees/nouvelle', [MovementController::class, 'createReceipt'])->name('movements.receipt.create');
+        Route::post('entrees', [MovementController::class, 'storeReceipt'])
+            ->middleware('throttle:30,1')
+            ->name('movements.receipt.store');
 
         Route::get('reservations', [ReservationController::class, 'webIndex'])->name('reservations.index');
         Route::post('reservations', [ReservationController::class, 'webStore'])

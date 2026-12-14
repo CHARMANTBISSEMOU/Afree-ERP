@@ -34,7 +34,7 @@
                 <legend>Article {{ $i + 1 }}</legend>
                 <input name="lines[{{ $i }}][label]" value="{{ old("lines.$i.label") }}" placeholder="Libellé" aria-label="Libellé">
                 <input type="number" step="0.001" min="0.001" name="lines[{{ $i }}][quantity]" value="{{ old("lines.$i.quantity") }}" placeholder="Quantité" aria-label="Quantité">
-                <input type="number" step="1" min="0" name="lines[{{ $i }}][unit_price]" value="{{ old("lines.$i.unit_price") }}" placeholder="Prix unitaire ({{ $currency }})" aria-label="Prix unitaire">
+                <input type="number" step="{{ in_array($currency, ['XAF', 'XOF'], true) ? '1' : '0.01' }}" min="0" name="lines[{{ $i }}][unit_price]" value="{{ old("lines.$i.unit_price") }}" placeholder="Prix unitaire ({{ $currency }})" aria-label="Prix unitaire">
                 <input type="number" step="0.001" min="0" max="100" name="lines[{{ $i }}][tax_rate]" value="{{ old("lines.$i.tax_rate") }}" placeholder="Taxe %" aria-label="Taxe en %">
             </fieldset>
         @endfor
