@@ -9,6 +9,11 @@ use Afree\Partners\Tests\Support\PartnersTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * Vérifie les annuaires web : rôle, organisation, état, droits et affichage des coordonnées contextuelles.
+ *
+ * Concepts POO : hérite de `TestCase` et réutilise les traits Laravel et le trait des préparatifs partagés.
+ */
 final class PartnerDirectoryTest extends TestCase
 {
     use PartnersTestHelpers, RefreshDatabase;

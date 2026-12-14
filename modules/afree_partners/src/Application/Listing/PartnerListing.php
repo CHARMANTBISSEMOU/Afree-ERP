@@ -8,7 +8,14 @@ use Afree\Partners\Domain\Partner\Partner;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
-/** Requête partagée par l'annuaire web et son endpoint REST. */
+/**
+ * Requête partagée par l'annuaire web et son endpoint REST.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Responsabilité unique : centralise les filtres, le tri et la pagination des deux points d'entrée.
+ * - Composition : s'appuie sur le modèle `Partner` et renvoie un contrat de pagination Laravel.
+ * - Encapsulation : la liste blanche `SORTS` empêche un champ de tri arbitraire.
+ */
 final class PartnerListing
 {
     private const SORTS = ['name', 'reference', 'status', 'created_at'];

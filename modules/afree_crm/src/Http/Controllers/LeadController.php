@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Crm\Http\Controllers;
 
 use Afree\Crm\Application\Conversion\CustomerLink;
+use Afree\Crm\Contracts\Events\LeadCreated;
 use Afree\Crm\Http\Requests\StoreLeadRequest;
 use Afree\Crm\Http\Requests\UpdateLeadRequest;
 use Afree\Crm\Security\CrmGate;
@@ -82,6 +83,9 @@ final class LeadController
             'updated_at' => $now,
         ]);
 
+        $owner = array_key_exists('owner_user_id', $data) ? $data['owner_user_id'] : $request->user()->id;
+        event(new LeadCreated($organizationId, $id, $data['status'], $owner === null ? null : (int) $owner, (int) $request->user()->id, (string) Str::uuid7()));
+
         return redirect()->route('crm.leads.show', $id)->with('module_status', __('crm::crm.leads.created'));
     }
 
@@ -98,6 +102,7 @@ final class LeadController
             'lead' => $record,
             'ownerName' => $ownerName,
             'canUpdate' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.update'),
+            'canReadOpportunities' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.opportunity.read'),
             'canConvert' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.convert'),
             'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::to((string) $record->converted_partner_id),
         ]);

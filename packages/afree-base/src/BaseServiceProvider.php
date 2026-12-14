@@ -10,6 +10,8 @@ final class BaseServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->singleton(\Afree\Base\Ui\UiExtensionRegistry::class);
+
         $pilots = [];
         if ($this->app->environment('local', 'testing') && config('afree-module-providers.partners_pilot') === true) {
             $pilots['afree_partners'] = 'Afree\Partners\PartnersServiceProvider';
