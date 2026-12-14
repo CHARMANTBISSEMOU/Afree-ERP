@@ -27,6 +27,16 @@
         </table>
     </div>
     <p><strong>Total TTC : {{ $order->total }} {{ $order->currency }}</strong></p>
+    @if($canCancel)
+        <form method="POST" action="{{ route('sales.orders.cancel', $order->id) }}">
+            @csrf
+            <label for="cancel-reason">Motif d’annulation (facultatif)</label>
+            <input type="text" id="cancel-reason" name="reason" maxlength="255" value="{{ old('reason') }}">
+            @error('reason')<p>{{ $message }}</p>@enderror
+            <button type="submit">Annuler la commande</button>
+        </form>
+    @endif
+
     @if($canValidate)
         <form method="post" action="{{ route('sales.orders.validate', $order->id) }}">
             @csrf

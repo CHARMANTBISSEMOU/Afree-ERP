@@ -37,7 +37,10 @@ final class OrderController
         $canDeliver = in_array($order->status, ['validated', 'partially_delivered'], true)
             && $this->context->permits($userId, $org, 'sales.delivery.create');
 
-        return view('sales::orders.show', compact('order', 'lines', 'canValidate', 'canDeliver'));
+        $canCancel = in_array($order->status, ['draft', 'validated', 'partially_delivered'], true)
+            && $this->context->permits($userId, $org, 'sales.order.cancel');
+
+        return view('sales::orders.show', compact('order', 'lines', 'canValidate', 'canDeliver', 'canCancel'));
     }
 
     public function fromQuote(Request $request, string $quoteId)
@@ -62,6 +65,28 @@ final class OrderController
         }
 
         return redirect()->route('sales.orders.show', $orderId)->with('success', 'Commande validée.');
+    }
+
+    public function cancelOrder(Request $request, string $orderId)
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
+
+        try {
+            $this->workflow->cancel($this->organization($request), $orderId, $data['reason'] ?? null);
+        } catch (SalesException $e) {
+            abort_if($e->errorCode === 'sales.not_found', 404);
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $e->getMessage()], 409);
+            }
+
+            return redirect()->route('sales.orders.show', $orderId)->withErrors(['commande' => $e->getMessage()]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => ['id' => $orderId, 'status' => 'cancelled']]);
+        }
+
+        return redirect()->route('sales.orders.show', $orderId)->with('success', 'Commande annulée.');
     }
 
     private function organization(Request $request): string

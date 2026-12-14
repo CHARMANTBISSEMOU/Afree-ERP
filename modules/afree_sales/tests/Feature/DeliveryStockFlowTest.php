@@ -19,7 +19,8 @@ final class DeliveryStockFlowTest extends TestCase
     use InventoryTestHelpers;
     use RefreshDatabase;
 
-    public function test_partial_delivery_keeps_remaining_stock_reserved_and_replay_is_safe(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('partialDeliveryActions')]
+    public function test_partial_delivery_keeps_remaining_stock_reserved_and_replay_is_safe(bool $cancel): void
     {
         $org = $this->createOrganization();
         $this->setModuleState($org, 'afree_sales', 'active');
@@ -27,7 +28,7 @@ final class DeliveryStockFlowTest extends TestCase
         $this->setModuleState($org, 'afree_billing', 'active');
         $user = $this->loginWithPermissions($org, [
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
-            'sales.order.read', 'sales.delivery.create',
+            'sales.order.read', 'sales.delivery.create', 'sales.order.cancel',
         ]);
         $product = $this->createCatalogProduct($this->createCatalogUnit());
         $warehouse = $this->postJson('/api/v1/inventory/warehouses', [
@@ -103,6 +104,18 @@ final class DeliveryStockFlowTest extends TestCase
         ]);
         $this->assertDatabaseHas('billing_invoice_lines', ['quantity' => 20, 'unit_price' => 1000]);
 
+        $cancelUrl = route('sales.orders.cancel', $order);
+        if ($cancel) {
+            $this->post($cancelUrl)->assertSessionHasNoErrors();
+            $this->post($cancelUrl)->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'cancelled']);
+            $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 20, 'reserved_qty' => 0]);
+            $this->assertDatabaseCount('inventory_movements', 1);
+            $this->assertDatabaseCount('billing_invoices', 1);
+
+            return;
+        }
+
         $this->post($action, ['idempotency_key' => 'livraison-2', 'quantities' => [$line => '10']])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'delivered']);
         $this->assertDatabaseCount('inventory_movements', 2);
@@ -117,5 +130,12 @@ final class DeliveryStockFlowTest extends TestCase
         event(new OrderDelivered($org, 'rejeu-facturation', $order, $customer,
             $events[0]->deliveryNoteId, false, 'XAF', $events[0]->lines));
         $this->assertDatabaseCount('billing_invoices', 2);
+        $this->post($cancelUrl)->assertSessionHasErrors('commande');
+        $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'delivered']);
+    }
+
+    public static function partialDeliveryActions(): array
+    {
+        return ['deliver remainder' => [false], 'cancel remainder' => [true]];
     }
 }

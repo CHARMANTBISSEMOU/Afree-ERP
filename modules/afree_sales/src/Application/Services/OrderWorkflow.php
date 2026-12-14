@@ -6,6 +6,7 @@ namespace Afree\Sales\Application\Services;
 
 use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Sales\Contracts\Dto\StockReservationRequest;
+use Afree\Sales\Contracts\Events\OrderCancelled;
 use Afree\Sales\Contracts\Events\OrderCreated;
 use Afree\Sales\Contracts\Events\OrderValidated;
 use Afree\Sales\Contracts\Exceptions\InsufficientStockException;
@@ -140,6 +141,46 @@ final class OrderWorkflow
                 'status' => OrderStatus::Validated->value, 'validated_at' => now(), 'updated_at' => now(),
             ]);
             event(new OrderValidated($organizationId, $orderId, $orderId, $order->customer_id));
+        }, 3);
+    }
+
+    public function cancel(string $organizationId, string $orderId, ?string $reason = null): void
+    {
+        DB::transaction(function () use ($organizationId, $orderId, $reason): void {
+            $orders = DB::table('sales_orders')->where('organization_id', $organizationId)->where('id', $orderId);
+            $order = (clone $orders)->lockForUpdate()->first();
+            if ($order === null) {
+                throw SalesException::notFound();
+            }
+            $state = OrderStatus::from($order->status);
+            if ($state === OrderStatus::Cancelled) {
+                return;
+            }
+            if (! OrderStateMachine::canCancel($state)) {
+                throw SalesException::conflict('Cette commande ne peut plus être annulée.');
+            }
+
+            $references = DB::table('sales_order_lines')->where('organization_id', $organizationId)
+                ->where('order_id', $orderId)->whereNotNull('reservation_reference')
+                ->whereColumn('delivered_quantity', '<', 'quantity')
+                ->orderBy('product_id')->orderBy('id')->lockForUpdate()->pluck('reservation_reference');
+            if ($references->isNotEmpty() && ! in_array('afree_inventory', $this->modules->activeModuleIds($organizationId), true)) {
+                throw SalesException::conflict('Activez Stocks pour libérer les quantités réservées avant d’annuler.');
+            }
+            try {
+                foreach ($references->unique() as $reference) {
+                    app(StockBridge::class)->release($organizationId, $reference, 'annulation_vente');
+                }
+            } catch (StockBridgeException $e) {
+                report($e);
+                throw SalesException::conflict('Le stock réservé n’a pas pu être libéré. La commande n’a pas été annulée.');
+            }
+
+            $orders->update([
+                'status' => OrderStatus::Cancelled->value, 'cancelled_at' => now(),
+                'cancel_reason' => $reason, 'updated_at' => now(),
+            ]);
+            DB::afterCommit(static fn () => event(new OrderCancelled($organizationId, $orderId, $orderId, $order->customer_id)));
         }, 3);
     }
 

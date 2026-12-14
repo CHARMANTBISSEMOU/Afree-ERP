@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Afree-ERP Ventes
   version: 0.1.0
-  description: Chemins prévus. L'API n'est pas encore codée ; seuls les écrans web existent.
+  description: L'annulation de commande est disponible. Les autres chemins sont prévisionnels.
 servers:
   - url: /api/v1/sales
 paths:
@@ -81,10 +81,22 @@ paths:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
-      summary: À compléter par le Membre 2
+      summary: Annuler une commande et libérer le reliquat réservé
+      description: Requiert les droits sales.order.read et sales.order.cancel. Une répétition ne libère pas le stock une seconde fois. Les livraisons passées ne sont pas modifiées.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, maxLength: 255, nullable: true }
       responses:
+        '200': { description: Commande annulée }
         '401': { description: Non connecté }
         '403': { description: Droit ou entreprise refusés }
+        '404': { description: Commande introuvable }
+        '409': { description: État incompatible ou réservation impossible à libérer }
+        '422': { description: Motif invalide }
   /orders/{id}/validate:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
