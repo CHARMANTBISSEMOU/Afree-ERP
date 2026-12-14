@@ -6,6 +6,11 @@
       "Afree\\Organisation\\": "src/"
     }
   },
+  "autoload-dev": {
+    "psr-4": {
+      "Afree\\Organisation\\Tests\\": "tests/"
+    }
+  },
   "extra": {
     "laravel": {
       "providers": [
