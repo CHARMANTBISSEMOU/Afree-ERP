@@ -8,6 +8,7 @@ use Afree\Billing\Contracts\Events\InvoiceIssued;
 use Afree\Billing\Contracts\Exceptions\BillingException;
 use Afree\Billing\Domain\Payment\InvoiceStatus;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
+use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Partners\Contracts\Dto\AddressSummary;
 use Afree\Partners\Contracts\Exceptions\PartnerArchived;
 use Afree\Partners\Contracts\Exceptions\PartnerNotFound;
@@ -69,7 +70,7 @@ final class IssueInvoice
 
             $this->assertConsistent($invoice);
 
-            // Instantané d'identité : le document garde le nom/adresse du client à l'émission.
+            // Le document garde les identités du client et de l’émetteur à l’émission.
             try {
                 $customer = $this->customers->requireActive($organizationId, $invoice->customer_id);
             } catch (PartnerNotFound|PartnerArchived) {
@@ -84,12 +85,14 @@ final class IssueInvoice
                 throw BillingException::invalid('L’échéance ne peut pas précéder la date de la facture.');
             }
 
+            $issuer = $this->issuerSnapshot($organizationId);
             $invoice->forceFill([
                 'number' => $this->numbers->next($organizationId, (int) $issueDate->format('Y')),
                 'status' => InvoiceStatus::Issued->value,
                 'customer_name' => $customer->name,
                 'customer_tax_id' => $customer->taxId,
                 'customer_address' => $this->formatAddress($customer->billingAddress),
+                'issuer_snapshot' => $issuer,
                 'issue_date' => $issueDate->toDateString(),
                 'due_date' => $dueDate->toDateString(),
                 'issued_at' => now(),
@@ -134,6 +137,32 @@ final class IssueInvoice
             || (int) $lineTotals->total_amount !== (int) $invoice->total_amount) {
             throw BillingException::invalid('Les montants de l’en-tête ne correspondent pas au total des lignes.');
         }
+    }
+
+    /** @return array{legal_name: string, address: ?string, tax_id: ?string, email: ?string, phone: ?string} */
+    private function issuerSnapshot(string $organizationId): array
+    {
+        if (! app()->bound(OrganizationProfileQuery::class)) {
+            throw BillingException::invalid('Le profil officiel de l’entreprise est indisponible. Réessayez lorsque le module Organisation sera disponible.');
+        }
+
+        $profile = app(OrganizationProfileQuery::class)->findByOrganization($organizationId);
+        if ($profile === null || $profile->organizationId !== $organizationId || trim($profile->legalName) === '') {
+            throw BillingException::invalid('Renseignez le nom officiel de l’entreprise dans la fiche Organisation avant d’émettre cette facture.');
+        }
+
+        $address = trim((string) $profile->address);
+        if ($address === '') {
+            $address = implode(', ', array_filter([$profile->city, $profile->country]));
+        }
+
+        return [
+            'legal_name' => $profile->legalName,
+            'address' => $address === '' ? null : $address,
+            'tax_id' => $profile->taxId,
+            'email' => $profile->email,
+            'phone' => $profile->phone,
+        ];
     }
 
     private function formatAddress(?AddressSummary $a): ?string

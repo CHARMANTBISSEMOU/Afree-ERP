@@ -9,8 +9,9 @@ use Afree\Billing\Application\Invoice\CancelDraftInvoice;
 use Afree\Billing\Application\Invoice\IssueInvoice;
 use Afree\Billing\Application\Invoice\InvoicePdfRenderer;
 use Afree\Billing\Domain\Money;
-use Illuminate\Http\Request;
+use Afree\Billing\Infrastructure\Models\BillingInvoice;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -106,29 +107,30 @@ final class InvoiceController
     public function pdf(Request $request, string $invoice, InvoicePdfRenderer $renderer): \Illuminate\Http\Response
     {
         $organizationId = (string) $request->attributes->get('organization_id');
-        $row = DB::table('billing_invoices')
+        $row = BillingInvoice::query()
             ->where('organization_id', $organizationId)
             ->where('id', $invoice)
             ->first();
         abort_if($row === null || in_array($row->status, ['draft', 'cancelled'], true), 404);
 
-        $profileContract = 'Afree\\Organisation\\Contracts\\Services\\OrganizationProfileQuery';
-        abort_unless(app()->bound($profileContract), 503, 'Le profil officiel de l’entreprise est indisponible.');
-        $issuer = app($profileContract)->findByOrganization($organizationId);
-        abort_if($issuer === null, 409, 'Complétez la fiche Organisation avant de télécharger la facture.');
-
         $lines = DB::table('billing_invoice_lines')
             ->where('invoice_id', $row->id)
             ->orderBy('position')
             ->get();
+        $issuer = $row->issuer_snapshot;
+        $issuerLines = $issuer === null
+            ? ['Identité de l’émetteur non enregistrée à l’émission.']
+            : [
+                $issuer['legal_name'],
+                $issuer['address'] ?? '—',
+                'Identifiant fiscal : '.($issuer['tax_id'] ?? '—'),
+                'Courriel : '.($issuer['email'] ?? '—').'    Téléphone : '.($issuer['phone'] ?? '—'),
+            ];
         $pdfLines = [
-            $issuer->legalName,
-            $issuer->address ?? trim(implode(', ', array_filter([$issuer->city, $issuer->country]))),
-            'Identifiant fiscal : '.($issuer->taxId ?? '—'),
-            'Courriel : '.($issuer->email ?? '—').'    Téléphone : '.($issuer->phone ?? '—'),
+            ...$issuerLines,
             '',
             'FACTURE '.$row->number,
-            'Date : '.($row->issue_date ?? '—').'    Échéance : '.($row->due_date ?? '—'),
+            'Date : '.($row->issue_date?->toDateString() ?? '—').'    Échéance : '.($row->due_date?->toDateString() ?? '—'),
             'Client : '.($row->customer_name ?? '—'),
             'Identifiant fiscal client : '.($row->customer_tax_id ?? '—'),
             'Adresse client : '.($row->customer_address ?? '—'),
