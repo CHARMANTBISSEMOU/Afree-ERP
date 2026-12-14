@@ -38,10 +38,10 @@ final class ScheduledEmailFollowupTest extends TestCase
     {
         $this->withoutVite();
         Carbon::setTestNow(Carbon::parse('2026-12-14 10:00:00', 'UTC'));
-        config(['mail.default' => 'array']);
 
         $org = $this->organization();
         $user = $this->memberWith($org, ['crm.lead.read', 'crm.followup.read', 'crm.followup.schedule']);
+        $this->configureTransport($org);
         $leadId = $this->createLead($org, 'ecole@example.test');
 
         $this->actingAs($user)->withSession(['organization_id' => $org]);
@@ -89,10 +89,10 @@ final class ScheduledEmailFollowupTest extends TestCase
     {
         $this->withoutVite();
         Carbon::setTestNow(Carbon::parse('2026-12-14 10:00:00', 'UTC'));
-        config(['mail.default' => 'array']);
 
         $org = $this->organization();
         $user = $this->memberWith($org, ['crm.followup.read', 'crm.followup.schedule', 'crm.followup.cancel']);
+        $this->configureTransport($org);
         $leadId = $this->createLead($org, 'annule@example.test');
 
         $this->actingAs($user)->withSession(['organization_id' => $org]);
@@ -127,10 +127,10 @@ final class ScheduledEmailFollowupTest extends TestCase
     public function test_changed_lead_email_blocks_sending_and_marks_followup_failed(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-12-14 10:00:00', 'UTC'));
-        config(['mail.default' => 'array']);
 
         $org = $this->organization();
         $user = $this->memberWith($org, ['crm.followup.schedule']);
+        $this->configureTransport($org);
         $leadId = $this->createLead($org, 'ancien@example.test');
 
         $this->actingAs($user)->withSession(['organization_id' => $org]);
@@ -165,6 +165,7 @@ final class ScheduledEmailFollowupTest extends TestCase
 
         $org = $this->organization();
         $user = $this->memberWith($org, ['crm.followup.schedule']);
+        $this->configureTransport($org);
         $leadId = $this->createLead($org, 'echec@example.test');
 
         $this->actingAs($user)->withSession(['organization_id' => $org]);
@@ -178,14 +179,17 @@ final class ScheduledEmailFollowupTest extends TestCase
 
         $followupId = (string) $response->json('data.id');
 
-        Mail::shouldReceive('raw')->once()->andThrow(new RuntimeException('SMTP indisponible'));
+        $transport = Mail::mailer('array');
+        Mail::shouldReceive('mailer')->with('array')->once()
+            ->andThrow(new RuntimeException('Détail privé du fournisseur'));
+        $this->assertCount(0, $transport->getSymfonyTransport()->messages());
 
         Carbon::setTestNow(Carbon::parse('2026-12-14 10:35:00', 'UTC'));
         Artisan::call('crm:dispatch-followups');
 
         $row = DB::table('crm_scheduled_followups')->where('id', $followupId)->first();
         $this->assertSame('failed', $row->status);
-        $this->assertStringContainsString('SMTP indisponible', (string) $row->last_error);
+        $this->assertSame('Échec du transport e-mail. Vérifiez le profil de l’organisation.', $row->last_error);
         $this->assertStringNotContainsString('Contenu confidentiel', (string) $row->last_error);
     }
 
@@ -234,6 +238,17 @@ final class ScheduledEmailFollowupTest extends TestCase
         $this->actingAs($schedulerB)->withSession(['organization_id' => $orgB]);
         $this->postJson("/api/v1/crm/followups/{$followupA}/cancel")->assertNotFound();
         $this->getJson('/api/v1/crm/followups')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    private function configureTransport(string $organization): void
+    {
+        $sender = 'crm@example.test';
+        config(['crm.email_profiles' => [
+            'test' => ['label' => 'Test', 'mailer' => 'array', 'senders' => [$organization => [$sender]]],
+        ]]);
+        DB::table('crm_email_settings')->insert([
+            'organization_id' => $organization, 'profile' => 'test', 'from_email' => $sender,
+        ]);
     }
 
     private function createLead(string $organizationId, ?string $email): string

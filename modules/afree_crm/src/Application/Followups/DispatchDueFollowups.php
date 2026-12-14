@@ -21,6 +21,8 @@ use Throwable;
  */
 final class DispatchDueFollowups
 {
+    public function __construct(private readonly EmailSettings $emailSettings) {}
+
     /** @return array{sent: int, failed: int, skipped: int} */
     public function handle(?string $organizationId = null): array
     {
@@ -91,13 +93,31 @@ final class DispatchDueFollowups
         }
 
         try {
-            $sent = Mail::raw((string) $followup->body, function (Message $message) use ($followup): void {
+            $settings = $this->emailSettings->resolve((string) $followup->organization_id);
+            if ($settings === null) {
+                $this->markFailed($followupId, 'Le transport e-mail de cette organisation doit être configuré.');
+
+                return 'failed';
+            }
+
+            $sent = Mail::mailer($settings['mailer'])->raw((string) $followup->body, function (Message $message) use ($followup, $settings): void {
+                $message->from($settings['from']);
+                $message->getHeaders()->remove('Reply-To');
+                if ($settings['reply_to'] !== null) {
+                    $message->replyTo($settings['reply_to']);
+                }
                 $message->to((string) $followup->recipient_email)
                     ->subject((string) $followup->subject);
                 $message->getHeaders()->addTextHeader('X-Afree-Send-Key', (string) $followup->send_key);
             });
 
-            $reference = $sent?->getMessageId() ?: (string) $followup->send_key;
+            if ($sent === null) {
+                $this->markFailed($followupId, 'Le transport e-mail n’a pas confirmé la prise en charge.');
+
+                return 'failed';
+            }
+
+            $reference = $sent->getMessageId() ?: (string) $followup->send_key;
             $sentAt = Carbon::now('UTC');
 
             DB::table('crm_scheduled_followups')
@@ -111,8 +131,8 @@ final class DispatchDueFollowups
                 ]);
 
             return 'sent';
-        } catch (Throwable $e) {
-            $this->markFailed($followupId, 'Échec du transport e-mail : '.mb_substr($e->getMessage(), 0, 400));
+        } catch (Throwable) {
+            $this->markFailed($followupId, 'Échec du transport e-mail. Vérifiez le profil de l’organisation.');
 
             return 'failed';
         }

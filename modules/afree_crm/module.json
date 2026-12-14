@@ -22,7 +22,8 @@
     "crm.target.manage",
     "crm.followup.read",
     "crm.followup.schedule",
-    "crm.followup.cancel"
+    "crm.followup.cancel",
+    "crm.email_settings.manage"
   ],
   "services": [
     "Afree\\Crm\\Contracts\\Services\\OpportunityQuery",
@@ -34,5 +35,24 @@
     "crm.opportunity.won",
     "crm.opportunity.lost"
   ],
-  "openapi": "docs/openapi.yaml"
+  "openapi": "docs/openapi.yaml",
+  "menus": [
+    {
+      "id": "crm.prospects",
+      "label": "Prospects",
+      "route": "crm.leads.index",
+      "permission": "afree.modules.afree_crm.read",
+      "order": 10,
+      "section": "relation-client",
+      "icon": "prospects"
+    },
+    {
+      "id": "crm.email-settings",
+      "label": "Paramètres CRM → E-mail",
+      "route": "crm.settings.email.edit",
+      "permission": "crm.email_settings.manage",
+      "order": 80,
+      "section": "relation-client"
+    }
+  ]
 }

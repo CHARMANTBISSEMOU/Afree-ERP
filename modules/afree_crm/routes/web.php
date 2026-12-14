@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Crm\Http\Controllers\EmailSettingsController;
 use Afree\Crm\Http\Controllers\FollowupController;
 use Afree\Crm\Http\Controllers\LeadController;
 use Afree\Crm\Http\Controllers\LeadConversionController;
 use Afree\Crm\Http\Controllers\OpportunityController;
+use Afree\Crm\Security\CrmGate;
 use Afree\Crm\Security\EnsureCrmActive;
 use Illuminate\Support\Facades\Route;
 
@@ -46,3 +48,12 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureCrmActive::cl
         Route::post('/prospects/{lead}/relances', [FollowupController::class, 'store'])->whereUuid('lead')->middleware('throttle:30,1')->name('store');
         Route::post('/relances/{followup}/annuler', [FollowupController::class, 'cancel'])->whereUuid('followup')->middleware('throttle:30,1')->name('cancel');
     });
+
+Route::middleware([
+    'auth',
+    RequireActiveOrganization::class.':'.CrmGate::EMAIL_SETTINGS_MANAGE,
+    EnsureCrmActive::class,
+])->prefix('espace/afree_crm/parametres/email')->name('crm.settings.email.')->group(function (): void {
+    Route::get('/', [EmailSettingsController::class, 'edit'])->name('edit');
+    Route::put('/', [EmailSettingsController::class, 'update'])->middleware('throttle:30,1')->name('update');
+});
