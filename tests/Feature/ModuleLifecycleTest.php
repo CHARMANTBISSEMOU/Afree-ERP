@@ -171,6 +171,10 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('reporting.alerts.index'))->assertForbidden();
             $this->grantToAdmin('reporting.alert.read');
         }
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
+            $this->get(route('billing.invoices.index'))->assertForbidden();
+            $this->grantToAdmin('billing.invoice.read');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
@@ -226,7 +230,12 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/accueil')->assertOk()->assertSee('<h1>Tableau de bord</h1>',false)
             ->assertSee('30 000 FCFA')->assertSee('/espace/afree_billing/creer-facture',false)
             ->assertSee('/espace/afree_partners/clients',false)->assertSee('/espace/afree_hr/personnel',false);
-        $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Générer le PDF d’exemple')->assertSee('EX-001');
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
+            $this->grantToAdmin('billing.invoice.read');
+            $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('<h1>Factures</h1>', false);
+        } else {
+            $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Générer le PDF d’exemple')->assertSee('EX-001');
+        }
         $pdf=$this->get('/espace/afree_billing/factures/exemple-pdf')->assertOk()->assertHeader('Content-Type','application/pdf');
         $this->assertStringStartsWith('%PDF-1.4',$pdf->getContent());
         $this->assertStringContainsString('30 000 FCFA',$pdf->getContent());

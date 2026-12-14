@@ -21,16 +21,7 @@ final class InvoiceScreensTest extends TestCase
         $mine = $this->organization();
         $other = $this->organization();
 
-        $user = User::factory()->create();
-        $membership = DB::table('base_memberships')->insertGetId(['organization_id' => $mine, 'user_id' => $user->id]);
-        $role = DB::table('base_roles')->insertGetId(['code' => 'billing_test']);
-        DB::table('base_membership_roles')->insert(['membership_id' => $membership, 'role_id' => $role]);
-        $code = ModuleLifecycle::permission('afree_billing');
-        DB::table('base_permissions')->insertOrIgnore(['code' => $code]);
-        DB::table('base_role_permissions')->insert([
-            'role_id' => $role,
-            'permission_id' => DB::table('base_permissions')->where('code', $code)->value('id'),
-        ]);
+        $user = $this->memberWith($mine, 'billing_reader', ['billing.invoice.read']);
 
         $visible = $this->invoice($mine, 'École Visible');
         $hidden = $this->invoice($other, 'École Cachée');
@@ -42,16 +33,62 @@ final class InvoiceScreensTest extends TestCase
         $this->get('/espace/afree_billing/factures/'.$hidden)->assertNotFound();
     }
 
-    private function organization(): string
+    public function test_user_without_read_permission_is_forbidden(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization();
+        $invoiceId = $this->invoice($org, 'Client Privé');
+
+        // Même avec l'accès module générique, l'absence de billing.invoice.read bloque la lecture.
+        $user = $this->memberWith($org, 'billing_no_read', [ModuleLifecycle::permission('afree_billing')]);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+
+        $this->get('/espace/afree_billing/factures')->assertForbidden();
+        $this->get('/espace/afree_billing/factures/'.$invoiceId)->assertForbidden();
+    }
+
+    public function test_inactive_billing_module_returns_not_found(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization(active: false);
+        $user = $this->memberWith($org, 'billing_reader_inactive', ['billing.invoice.read']);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+
+        $this->get('/espace/afree_billing/factures')->assertNotFound();
+    }
+
+    private function organization(bool $active = true): string
     {
         $id = (string) Str::uuid();
         DB::table('base_organizations')->insert(['id' => $id, 'key' => $id]);
-        DB::table('base_module_installations')->insert([
-            'organization_id' => $id, 'module_id' => 'afree_billing', 'state' => 'active',
-            'manifest' => '{}', 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        if ($active) {
+            DB::table('base_module_installations')->insert([
+                'organization_id' => $id, 'module_id' => 'afree_billing', 'state' => 'active',
+                'manifest' => '{}', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
 
         return $id;
+    }
+
+    /** @param list<string> $permissions */
+    private function memberWith(string $organization, string $roleCode, array $permissions): User
+    {
+        $user = User::factory()->create();
+        $membership = DB::table('base_memberships')->insertGetId(['organization_id' => $organization, 'user_id' => $user->id]);
+        DB::table('base_roles')->insertOrIgnore(['code' => $roleCode]);
+        $role = (int) DB::table('base_roles')->where('code', $roleCode)->value('id');
+        DB::table('base_membership_roles')->insert(['membership_id' => $membership, 'role_id' => $role]);
+
+        foreach ($permissions as $code) {
+            DB::table('base_permissions')->insertOrIgnore(['code' => $code]);
+            DB::table('base_role_permissions')->insertOrIgnore([
+                'role_id' => $role,
+                'permission_id' => DB::table('base_permissions')->where('code', $code)->value('id'),
+            ]);
+        }
+
+        return $user;
     }
 
     private function invoice(string $organization, string $customer): string
