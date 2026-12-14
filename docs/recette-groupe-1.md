@@ -76,13 +76,13 @@ La suite automatisée doit couvrir au minimum les cas suivants :
 | --- | --- | --- |
 | Premier démarrage | Un seul administrateur initial peut être créé ; les demandes distantes ou suivantes sont refusées. | `tests/Feature/FirstStartTest.php` |
 | Comptes et organisation active | Une adhésion valide ouvre l'espace ; un autre espace ou un membre sans permission est refusé. | `tests/Feature/AfreeFoundationTest.php`, `tests/Feature/ModuleLifecycleTest.php` |
-| Manifeste et provider | Un provider déclaré dans le manifeste et le Composer du module est chargé ; un provider hors du module est rejeté. | `tests/Feature/RepositoryProvidersTest.php`, `tests/Unit/ManifestValidatorTest.php` |
+| Manifeste et provider | Un provider déclaré dans le manifeste et le Composer du module est chargé ; un provider hors du module est rejeté ; la découverte fonctionne sans manifeste Organisation. | `tests/Feature/RepositoryProvidersTest.php`, `tests/Unit/ManifestValidatorTest.php` |
 | Permissions des manifestes | La synchronisation est répétable et crée les permissions déclarées pour l'administrateur. | `tests/Feature/ModulePermissionsTest.php` |
 | Cycle des modules | Les prérequis sont contrôlés, l'activation et la désactivation respectent les droits, et les données restent présentes après désactivation de démonstration. | `tests/Feature/ModuleLifecycleTest.php` |
 | Profil Organisation | La fiche est propre à l'organisation active ; lecture seule, modification interdite et accès croisé sont contrôlés. | `tests/Feature/OrganizationProfileTest.php` |
 | Droits après synchronisation | Clients et prospects lisibles, fournisseurs interdits, accès client refusé sans droit fin. | `tests/Feature/SynchronizedModulePermissionsTest.php` (PostgreSQL requis) |
 
-Le scénario `RepositoryProvidersTest` n'établit pas à lui seul que toute l'application démarre sans le module Organisation. L'indépendance du socle vis-à-vis d'Organisation est un critère de recette à vérifier séparément : il manque un essai d'intégration qui démarre le socle avec un répertoire de modules ne contenant pas `afree_org`.
+Le nouveau scénario vérifie la découverte des providers dans un dépôt temporaire sans `afree_org`. Il n'établit pas à lui seul que toute l'application démarre et sert ses routes sans le module Organisation ; cette vérification HTTP complète reste à faire si elle est exigée pour la livraison.
 
 ## Compte rendu à joindre à la pull request
 
@@ -90,11 +90,11 @@ Complétez ce relevé avec la sortie effective des commandes et les services ré
 
 | Champ | Valeur à consigner |
 | --- | --- |
-| Révision testée (`git rev-parse HEAD`) | `d8f7b19` avec changements locaux non committés |
+| Révision testée (`git rev-parse HEAD`) | `347ed31` avec changements locaux dans le test de découverte et ce compte rendu |
 | PHP et Composer | PHP 8.4 dans l'image Docker `php:8.4-fpm-bookworm`, Composer 2 |
 | Modules et versions présents | À relever dans les manifestes de la révision testée |
-| Suite complète SQLite | Réussie selon la sortie communiquée : 216 tests, 1 ignoré (scénario PostgreSQL), 1 716 assertions |
-| Suite complète PostgreSQL | Réussie : 217 tests, 1 708 assertions, base dédiée `afree_m03_test_florent` |
+| Suite complète SQLite | Réussie : 217 tests, 1 ignoré (scénario PostgreSQL), 1 718 assertions |
+| Suite complète PostgreSQL | Réussie : 218 tests, 1 710 assertions, base dédiée `afree_m03_test_florent` |
 | Scénario PostgreSQL des permissions | Réussi : 1 test, 6 assertions ; clients et prospects autorisés, fournisseurs et accès sans droit refusés |
 | Recette réelle dépendant de Stocks, Ventes, Achats, Facturation ou Pilotage | Bloquée : modules réels absents du dépôt |
 | Écarts, blocages et fonctionnalités reportées | À compléter après exécution |
