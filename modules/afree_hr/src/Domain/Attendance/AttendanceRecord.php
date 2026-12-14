@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Afree\Hr\Domain\Attendance;
@@ -18,7 +19,14 @@ final class AttendanceRecord
         if ($open !== null && $open->isOpen()) {
             throw AttendanceException::alreadyCheckedIn();
         }
+
         return new self($employeeId, $at);
+    }
+
+    /** Reconstruit un pointage déjà enregistré (lu en base). */
+    public static function restore(string $employeeId, DateTimeImmutable $checkInAt, ?DateTimeImmutable $checkOutAt): self
+    {
+        return new self($employeeId, $checkInAt, $checkOutAt);
     }
 
     public function checkOut(DateTimeImmutable $at): void

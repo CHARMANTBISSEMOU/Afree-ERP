@@ -34,6 +34,7 @@ final class PartnerResource extends JsonResource
             'website' => $this->website,
             'category_id' => $this->category_id,
             'payment_term_id' => $this->payment_term_id,
+            'sales_rep_user_id' => $this->sales_rep_user_id,
             'notes' => $this->notes,
             'status' => $this->status->value,
             'archived_at' => $this->archived_at?->toIso8601ZuluString(),
