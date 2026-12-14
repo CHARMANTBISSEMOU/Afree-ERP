@@ -175,6 +175,10 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('billing.invoices.index'))->assertForbidden();
             $this->grantToAdmin('billing.invoice.read');
         }
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.create')) {
+            $this->get(route('billing.invoices.create'))->assertForbidden();
+            $this->grantToAdmin('billing.invoice.create');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
@@ -188,7 +192,11 @@ final class ModuleLifecycleTest extends TestCase
             }
         }
         $this->followingRedirects()->get('/espace/afree_org')->assertSee('/espace/afree_partners/clients',false);
-        $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Créer une facture</h1>',false);
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.create')) {
+            $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Nouvelle facture</h1>', false);
+        } else {
+            $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Créer une facture</h1>', false);
+        }
         $this->get('/modules/afree_partners/desinstaller')->assertOk()->assertSee('/modules/afree_billing/desinstaller',false)->assertSee('Tout désinstaller');
         $stamp=$this->stamp($org,'afree_partners');
         $this->post('/modules/afree_partners/desinstaller',['stamp'=>$stamp,'confirmed'=>'1'])->assertSessionHasErrors('module');

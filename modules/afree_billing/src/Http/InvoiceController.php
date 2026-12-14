@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Billing\Http;
 
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Billing\Application\Invoice\CancelDraftInvoice;
 use Afree\Billing\Application\Invoice\IssueInvoice;
 use Afree\Billing\Application\Invoice\InvoicePdfRenderer;
@@ -26,7 +27,7 @@ final class InvoiceController
         'cancelled' => 'Annulée',
     ];
 
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request, OrganizationContext $context): View|JsonResponse
     {
         $organization = $request->attributes->get('organization_id');
         $search = trim($request->string('q')->toString());
@@ -56,6 +57,7 @@ final class InvoiceController
             'statuses' => self::STATUSES,
             'search' => $search,
             'status' => $status,
+            'canCreateInvoice' => $context->permits((int) $request->user()->id, (string) $organization, 'billing.invoice.create'),
         ]);
     }
 
