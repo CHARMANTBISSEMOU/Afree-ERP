@@ -43,6 +43,8 @@
       "id": "hr-employees",
       "label": "Personnel",
       "route": "hr.employees.index",
+      "section": "equipe",
+      "icon": "personnel",
       "permission": "hr.employee.read",
       "order": 30
     }
