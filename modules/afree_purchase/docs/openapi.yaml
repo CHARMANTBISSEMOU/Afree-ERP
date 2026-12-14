@@ -8,6 +8,7 @@ paths:
   /orders:
     get:
       summary: Lister les commandes fournisseurs
+      description: Filtres facultatifs par status, supplier_id, from et to (dates ISO 8601).
       responses:
         '200': { description: Liste paginée }
         '401': { description: Non authentifié }
@@ -59,6 +60,18 @@ paths:
         '404': { description: Commande introuvable }
         '409': { description: Conflit d'idempotence }
         '422': { description: Dépassement du reste ou refus de StockReceiver }
+  /approvals:
+    get:
+      summary: Lister les commandes en attente d'approbation
+      responses:
+        '200': { description: Commandes de l'organisation active }
+        '403': { description: Permission manquante }
+  /receipts:
+    get:
+      summary: Lister les commandes ouvertes à réception
+      responses:
+        '200': { description: Commandes ouvertes ou partiellement reçues }
+        '403': { description: Permission manquante }
   /approval-rules:
     get:
       summary: Lister les règles de seuil d'approbation
@@ -79,3 +92,172 @@ paths:
         '403': { description: Permission manquante }
         '404': { description: Règle introuvable }
         '422': { description: Paramètres invalides }
+  /reorder-suggestions:
+    get:
+      summary: Consulter les suggestions de réapprovisionnement
+      description: >
+        Requiert purchase.order.read. Les alertes Stocks reçues identifient les couples article-entrepôt.
+        Le niveau courant de chaque entrepôt actif est relu via StockQuery. La quantité proposée
+        correspond au seuil moins le disponible après réservations, dans l’unité Catalogue.
+        Un écart nul ou négatif ne produit aucune suggestion. Aucun achat n’est déclenché.
+      parameters:
+        - name: warehouse_id
+          in: query
+          schema: { type: string, format: uuid }
+          description: Entrepôt actif de l’organisation courante.
+      responses:
+        '200':
+          description: Liste des suggestions, éventuellement vide.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReorderSuggestion' }
+        '403': { description: Permission manquante }
+        '404': { description: Entrepôt actif introuvable dans l’organisation courante }
+        '422': { description: Identifiant d’entrepôt invalide }
+        '503': { description: 'Stocks inactif ou contrat de lecture indisponible, code purchase.stock_unavailable' }
+  /quote-requests:
+    get:
+      summary: Lister les demandes de prix
+      description: Requiert purchase.order.read. Liste paginée de l’organisation active.
+      responses:
+        '200': { description: 'Liste paginée avec demandes, fournisseurs et réponses déjà saisies' }
+        '403': { description: Permission manquante }
+    post:
+      summary: Créer une demande de prix
+      description: Requiert purchase.order.read et purchase.order.create. La devise est commune aux propositions. Le document est disponible pour transmission manuelle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, currency, supplier_ids, lines]
+              properties:
+                title: { type: string, maxLength: 150 }
+                currency: { type: string, pattern: '^[A-Za-z]{3}$', example: XAF }
+                supplier_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [product_id, quantity]
+                    properties:
+                      product_id: { type: string, format: uuid }
+                      quantity: { type: string, example: '10.000', description: Quantité positive dans l’unité Catalogue avec au plus trois décimales. }
+      responses:
+        '201': { description: 'Demande ouverte, renvoyée sous data' }
+        '403': { description: Permission manquante }
+        '422': { description: Paramètres invalides ou fournisseur/article actif introuvable dans l’organisation }
+  /quote-requests/{quote}:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseQuoteId'
+    get:
+      summary: Consulter une demande et ses réponses
+      description: Requiert purchase.order.read.
+      responses:
+        '200': { description: 'Demande, lignes, fournisseurs, réponses et commande éventuelle sous data' }
+        '403': { description: Permission manquante }
+        '404': { description: Demande introuvable dans l’organisation }
+  /quote-requests/{quote}/offers/{supplier}:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseQuoteId'
+      - $ref: '#/components/parameters/PurchaseQuoteSupplierId'
+    post:
+      summary: Consigner ou actualiser la réponse d’un fournisseur consulté
+      description: Requiert purchase.order.read et purchase.order.create. La proposition contient chaque article exactement une fois, au prix unitaire HT convenu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                supplier_reference: { type: [string, 'null'], maxLength: 150 }
+                lines:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [product_id, unit_price]
+                    properties:
+                      product_id: { type: string, format: uuid }
+                      unit_price: { type: string, example: '75.50', description: Montant HT positif ou nul avec au plus deux décimales. }
+                      tax_rate: { type: [string, 'null'], example: '19.2500', description: Pourcentage positif ou nul avec au plus quatre décimales. Zéro par défaut. }
+      responses:
+        '200': { description: Demande et propositions actualisées sous data }
+        '403': { description: Permission manquante }
+        '404': { description: Demande introuvable ou fournisseur hors demande }
+        '409': { description: Demande déjà convertie }
+        '422': { description: Proposition incomplète ou montant invalide }
+  /quote-requests/{quote}/offers/{supplier}/convert:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseQuoteId'
+      - $ref: '#/components/parameters/PurchaseQuoteSupplierId'
+    post:
+      summary: Retenir la proposition et créer le brouillon correspondant
+      description: >
+        Requiert purchase.order.read et purchase.order.create. La même demande ne peut créer
+        qu’un brouillon. Répéter la sélection du même fournisseur retourne l’identifiant déjà créé.
+        Le brouillon suit ensuite le circuit de soumission et d’approbation standard.
+      responses:
+        '200':
+          description: Rejeu de la sélection déjà retenue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PurchaseQuoteConversion' }
+        '201':
+          description: Nouveau brouillon créé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PurchaseQuoteConversion' }
+        '403': { description: Permission manquante }
+        '404': { description: 'Demande introuvable, fournisseur hors demande ou fournisseur devenu introuvable' }
+        '409': { description: Autre proposition déjà retenue ou unité Catalogue modifiée }
+        '422': { description: Proposition manquante ou référence Catalogue/Partenaires devenue inutilisable }
+components:
+  parameters:
+    PurchaseQuoteId:
+      name: quote
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PurchaseQuoteSupplierId:
+      name: supplier
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    ReorderSuggestion:
+      type: object
+      required: [product_id, sku, product_name, unit_code, warehouse_id, warehouse_name, available_quantity, alert_threshold, suggested_quantity]
+      properties:
+        product_id: { type: string, format: uuid }
+        sku: { type: string }
+        product_name: { type: string }
+        unit_code: { type: string }
+        warehouse_id: { type: string, format: uuid }
+        warehouse_name: { type: string }
+        available_quantity: { type: string, example: '4.000' }
+        alert_threshold: { type: string, example: '10.000' }
+        suggested_quantity: { type: string, example: '6.000' }
+    PurchaseQuoteConversion:
+      type: object
+      required: [order_id, replayed]
+      properties:
+        order_id: { type: string, format: uuid }
+        replayed: { type: boolean }

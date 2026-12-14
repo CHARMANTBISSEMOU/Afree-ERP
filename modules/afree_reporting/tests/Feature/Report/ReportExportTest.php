@@ -10,11 +10,10 @@ use Afree\Reporting\Contracts\Events\ReportGenerated;
 use Afree\Reporting\Security\ReportingGate;
 use Afree\Reporting\Tests\ReportingTestCase;
 use Afree\Reporting\Tests\Support\ReportingTestHelpers;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 final class ReportExportTest extends ReportingTestCase
 {
@@ -37,33 +36,25 @@ final class ReportExportTest extends ReportingTestCase
         config(['reporting.data_mode' => 'facts']);
         Event::fake([ReportGenerated::class]);
 
-        Schema::create('reporting_fact_sales', function (Blueprint $table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('organization_id');
-            $table->string('order_reference');
-            $table->string('customer_label');
-            $table->string('status');
-            $table->integer('total_amount');
-            $table->timestamp('occurred_at');
-        });
-
         DB::table('reporting_fact_sales')->insert([
             [
-                'id' => '00000000-0000-7000-8000-000000000010',
+                'order_id' => (string) Str::uuid(),
+                'event_id' => (string) Str::uuid(),
+                'currency' => 'XAF',
                 'organization_id' => $this->org,
                 'order_reference' => 'CMD-010',
                 'customer_label' => '=HYPERLINK("http://evil.test","clic")',
-                'status' => 'Validée',
-                'total_amount' => 15000,
+                'amount' => 15000,
                 'occurred_at' => '2026-12-06 09:00:00',
             ],
             [
-                'id' => '00000000-0000-7000-8000-000000000011',
+                'order_id' => (string) Str::uuid(),
+                'event_id' => (string) Str::uuid(),
+                'currency' => 'XAF',
                 'organization_id' => $this->org,
                 'order_reference' => 'CMD-OUT',
                 'customer_label' => 'Hors période',
-                'status' => 'Validée',
-                'total_amount' => 90000,
+                'amount' => 90000,
                 'occurred_at' => '2026-11-15 09:00:00',
             ],
         ]);

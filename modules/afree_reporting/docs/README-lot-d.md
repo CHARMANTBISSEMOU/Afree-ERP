@@ -29,3 +29,12 @@ php artisan test modules/afree_reporting/tests
 
 - **Lot B (`reporting_fact_*`)** : dès que les migrations des tables `reporting_fact_sales` et `reporting_fact_invoices` existent, `ReportDataSource` les interroge automatiquement.
 - **Lot C (`module.json`, `openapi.yaml`)** : `docs/openapi-lot-d.yaml` contient les deux routes à assembler dans `docs/openapi.yaml` ; `src/Contracts/Events/ReportGenerated.php` peut être conservé tel quel comme contrat public.
+
+
+## Données de production
+
+Ventes : une commande réellement validée alimente la projection (même clé après rejeu). Facturation : le rapport sélectionne les factures à leur date d’émission, lit les imputations courantes via le contrat public et déduit les avoirs effectivement reçus. Les montants sont filtrés par devise, sans conversion ni addition de devises différentes. Ce rapport décrit le reste actuel des factures de la période, pas le solde historique à la fin de cette période.
+
+Après activation, seule l’activité projetée dans Pilotage apparaît dans les listes : aucun historique antérieur n’est inventé ou rétroactivement importé. Un avoir reçu avant activation ne peut pas être reconstitué à partir des seuls événements ; le rapprochement historique reste à prévoir si nécessaire.
+
+Le producteur Facturation détecte les échéances. Pilotage stocke le signal de retard une seule fois et réévalue chaque heure pour respecter le délai de grâce (nécessite le planificateur Laravel). Le règlement ou l’annulation clôture l’alerte au prochain passage. Aucun envoi réel de notification n’est effectué dans ce lot.

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Afree\Reporting\Application\Report;
 
 use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Billing\Contracts\Services\PaymentQuery;
+use Afree\Reporting\Domain\Report\ReportCurrency;
 use Afree\Reporting\Domain\Report\ReportCode;
 use Afree\Reporting\Domain\Report\ReportFilter;
 use Afree\Reporting\Domain\Report\ReportResult;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -21,7 +24,7 @@ use Illuminate\Support\Facades\Schema;
  */
 final class ReportDataSource
 {
-    public function __construct(private readonly ModuleLifecycle $modules) {}
+    public function __construct(private readonly ModuleLifecycle $modules, private readonly InvoiceBalances $balances) {}
 
     public function build(ReportCode $code, string $organizationId, ReportFilter $filter): ReportResult
     {
@@ -33,7 +36,7 @@ final class ReportDataSource
 
     private function buildSalesReport(string $organizationId, ReportFilter $filter): ReportResult
     {
-        $currency = (string) config('reporting.default_currency', 'FCFA');
+        $currency = ReportCurrency::normalize((string) config('reporting.default_currency', 'XAF'));
         $columns = [
             __('reporting::reporting.reports.sales.columns.date'),
             __('reporting::reporting.reports.sales.columns.reference'),
@@ -58,23 +61,22 @@ final class ReportDataSource
         }
 
         if (Schema::hasTable('reporting_fact_sales') && ! $this->usesDemoData()) {
-            $records = DB::table('reporting_fact_sales')
-                ->where('organization_id', $organizationId)
-                ->whereBetween('occurred_at', [$filter->startUtc()->format('Y-m-d H:i:s'), $filter->endUtc()->format('Y-m-d H:i:s')])
-                ->orderBy('occurred_at')
-                ->get();
+            $records = $this->period(
+                DB::table('reporting_fact_sales')->where('organization_id', $organizationId)->where('currency', $currency),
+                $filter,
+            )->orderBy('occurred_at')->get();
 
             $rows = [];
             $totalAmount = 0;
             foreach ($records as $record) {
-                $amount = (int) ($record->total_amount ?? $record->amount ?? 0);
+                $amount = (int) $record->amount;
                 $totalAmount += $amount;
                 $rows[] = [
                     $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone),
-                    (string) ($record->order_reference ?? $record->reference ?? $record->source_id ?? ''),
+                    (string) ($record->order_reference ?? $record->order_id),
                     (string) ($record->customer_label ?? __('reporting::reporting.common.not_provided')),
                     (string) ($record->status ?? 'validated'),
-                    $amount,
+                    $this->displayAmount($amount, $currency),
                 ];
             }
 
@@ -84,7 +86,7 @@ final class ReportDataSource
                 filter: $filter,
                 currency: $currency,
                 sourceStatus: $this->finalizeStatus($sourceState, count($rows)),
-                lastUpdatedAt: $this->currentTimestamp($filter->timezone),
+                lastUpdatedAt: $this->latest($records->max('occurred_at'), $filter),
                 summary: ['orders_count' => count($rows), 'total_amount' => $totalAmount],
                 columns: $columns,
                 rows: $rows,
@@ -120,7 +122,7 @@ final class ReportDataSource
 
     private function buildInvoicesPaymentsReport(string $organizationId, ReportFilter $filter): ReportResult
     {
-        $currency = (string) config('reporting.default_currency', 'FCFA');
+        $currency = ReportCurrency::normalize((string) config('reporting.default_currency', 'XAF'));
         $columns = [
             __('reporting::reporting.reports.invoices_payments.columns.date'),
             __('reporting::reporting.reports.invoices_payments.columns.invoice'),
@@ -132,7 +134,7 @@ final class ReportDataSource
         ];
 
         $sourceState = $this->resolveSourceState($organizationId, 'afree_billing', 'reporting_fact_invoices');
-        if ($sourceState === 'unavailable') {
+        if ($sourceState === 'unavailable' || (! $this->usesDemoData() && ! app()->bound(PaymentQuery::class))) {
             return new ReportResult(
                 code: ReportCode::InvoicesPayments,
                 organizationId: $organizationId,
@@ -149,8 +151,14 @@ final class ReportDataSource
         if (Schema::hasTable('reporting_fact_invoices') && ! $this->usesDemoData()) {
             $records = DB::table('reporting_fact_invoices')
                 ->where('organization_id', $organizationId)
-                ->whereBetween('issued_at', [$filter->startUtc()->format('Y-m-d H:i:s'), $filter->endUtc()->format('Y-m-d H:i:s')])
-                ->orderBy('issued_at')
+                ->where('currency', $currency)
+                ->where(function (Builder $query) use ($filter): void {
+                    $query->whereBetween('issued_on', [$filter->dateFrom, $filter->dateTo])
+                        ->orWhere(function (Builder $legacy) use ($filter): void {
+                            $this->period($legacy->whereNull('issued_on'), $filter);
+                        });
+                })
+                ->orderBy('occurred_at')
                 ->get();
 
             $rows = [];
@@ -159,27 +167,27 @@ final class ReportDataSource
             $remainingTotal = 0;
 
             foreach ($records as $record) {
-                $status = (string) ($record->status ?? 'issued');
-                // Les brouillons ne comptent pas comme des factures réellement émises (cahier §4).
+                $balance = $this->balances->read($organizationId, (string) $record->invoice_id, $currency, (int) $record->amount);
+                $status = $balance['status'];
                 if ($status === 'draft') {
                     continue;
                 }
 
-                $invoiced = (int) ($record->net_amount ?? $record->invoiced_amount ?? 0);
-                $paid = (int) ($record->allocated_paid_amount ?? $record->paid_amount ?? 0);
-                $remaining = $status === 'cancelled' ? 0 : max(0, $invoiced - $paid);
+                $invoiced = $status === 'cancelled' ? 0 : (int) $record->amount;
+                $paid = $balance['paid'];
+                $remaining = $balance['outstanding'];
 
                 $invoicedTotal += $invoiced;
                 $paidTotal += $paid;
                 $remainingTotal += $remaining;
 
                 $rows[] = [
-                    $this->formatDateInTimezone((string) $record->issued_at, $filter->timezone),
-                    (string) ($record->invoice_number ?? $record->reference ?? $record->source_id ?? ''),
-                    (string) ($record->customer_label ?? __('reporting::reporting.common.not_provided')),
-                    $invoiced,
-                    $paid,
-                    $remaining,
+                    $record->issued_on ?? $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone),
+                    (string) ($record->invoice_number ?? $balance['number'] ?? $record->invoice_id),
+                    $balance['customer'] ?? __('reporting::reporting.common.not_provided'),
+                    $this->displayAmount($invoiced, $currency),
+                    $this->displayAmount($paid, $currency),
+                    $this->displayAmount($remaining, $currency),
                     $status,
                 ];
             }
@@ -190,7 +198,7 @@ final class ReportDataSource
                 filter: $filter,
                 currency: $currency,
                 sourceStatus: $this->finalizeStatus($sourceState, count($rows)),
-                lastUpdatedAt: $this->currentTimestamp($filter->timezone),
+                lastUpdatedAt: $this->latest($records->max('occurred_at'), $filter),
                 summary: [
                     'invoiced_total' => $invoicedTotal,
                     'paid_total' => $paidTotal,
@@ -307,6 +315,31 @@ final class ReportDataSource
         } catch (\Throwable) {
             return substr($utcDateTime, 0, 10);
         }
+    }
+
+    private function period(Builder $query, ReportFilter $filter): Builder
+    {
+        $from = $filter->startUtc();
+        $until = $filter->endUtc()->modify('+1 second');
+        if (DB::getDriverName() === 'sqlite') {
+            // The older projections may contain ISO timestamps with a T separator.
+            return $query->whereRaw("strftime('%Y-%m-%d %H:%M:%f', occurred_at) >= ? AND strftime('%Y-%m-%d %H:%M:%f', occurred_at) < ?", [
+                $from->format('Y-m-d H:i:s.v'), $until->format('Y-m-d H:i:s.v'),
+            ]);
+        }
+
+        return $query->where('occurred_at', '>=', $from->format('Y-m-d H:i:s'))
+            ->where('occurred_at', '<', $until->format('Y-m-d H:i:s'));
+    }
+
+    private function latest(?string $stamp, ReportFilter $filter): ?string
+    {
+        return $stamp === null ? null : $this->formatDateInTimezone($stamp, $filter->timezone);
+    }
+
+    private function displayAmount(int $amount, string $currency): int|string
+    {
+        return in_array($currency, ['XAF', 'XOF'], true) ? $amount : ReportCurrency::decimal($amount, $currency);
     }
 
     private function currentTimestamp(string $timezone): string

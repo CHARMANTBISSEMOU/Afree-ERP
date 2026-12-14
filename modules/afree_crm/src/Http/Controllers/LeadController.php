@@ -104,6 +104,9 @@ final class LeadController
             'canUpdate' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.update'),
             'canReadOpportunities' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.opportunity.read'),
             'canConvert' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.lead.convert'),
+            'canScheduleFollowup' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.followup.schedule'),
+            'canUpdateEmailOpposition' => app(\Afree\Base\Tenancy\OrganizationContext::class)
+                ->permits((int) $request->user()->id, $organizationId, 'crm.lead.update'),
             'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::to((string) $record->converted_partner_id),
         ]);
     }
@@ -146,6 +149,35 @@ final class LeadController
         ]);
 
         return redirect()->route('crm.leads.show', $lead)->with('module_status', __('crm::crm.leads.updated_message'));
+    }
+
+    public function updateEmailOpposition(Request $request, string $lead): Response
+    {
+        $organizationId = $this->organizationId($request);
+        $this->find($organizationId, $lead);
+        $data = $request->validate(['email_followup_opted_out' => ['required', 'boolean']]);
+        $opposed = (bool) $data['email_followup_opted_out'];
+
+        DB::transaction(function () use ($request, $organizationId, $lead, $opposed): void {
+            DB::table('crm_leads')->where('organization_id', $organizationId)->where('id', $lead)->update([
+                'email_followup_opted_out' => $opposed,
+                'updated_by' => $request->user()->id,
+                'updated_at' => now(),
+            ]);
+
+            if ($opposed) {
+                DB::table('crm_scheduled_followups')->where('organization_id', $organizationId)
+                    ->where('lead_id', $lead)->where('status', 'scheduled')->update([
+                        'status' => 'cancelled',
+                        'cancelled_by' => $request->user()->id,
+                        'cancelled_at' => now('UTC'),
+                        'updated_at' => now('UTC'),
+                        'last_error' => 'Le prospect s’oppose aux relances e-mail.',
+                    ]);
+            }
+        });
+
+        return redirect()->route('crm.leads.show', $lead)->with('module_status', 'Opposition à la relance e-mail mise à jour.');
     }
 
     private function find(string $organizationId, string $id): object

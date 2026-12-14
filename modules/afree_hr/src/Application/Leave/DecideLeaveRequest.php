@@ -95,6 +95,10 @@ final class DecideLeaveRequest
                 'updated_by' => $actor->userId,
                 'updated_at' => now(),
             ]);
+            LeaveHistory::record(
+                $actor, $requestId, (string) $row->employee_id, (string) $row->leave_type_id, (int) $from->format('Y'),
+                $approve ? 'approved' : 'rejected', (string) $row->status, $request->status(), $balance, $note,
+            );
         });
     }
 }

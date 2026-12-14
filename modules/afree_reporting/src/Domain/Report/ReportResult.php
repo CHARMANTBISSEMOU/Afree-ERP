@@ -51,7 +51,11 @@ final readonly class ReportResult
             return __('reporting::reporting.states.unavailable');
         }
 
-        return number_format($amount, 0, ',', ' ').' '.$this->currency;
+        $decimal = ReportCurrency::decimal($amount, $this->currency);
+        [$whole, $fraction] = array_pad(explode('.', $decimal, 2), 2, null);
+        $label = in_array($this->currency, ['XAF', 'XOF'], true) ? 'FCFA ('.$this->currency.')' : $this->currency;
+
+        return number_format((int) $whole, 0, ',', ' ').($fraction === null ? '' : ','.$fraction).' '.$label;
     }
 
     /** @return array<string, mixed> */

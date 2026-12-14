@@ -7,12 +7,48 @@
   "dependencies": {
     "required": {
       "afree_base": "^1.0",
-      "afree_org": "^1.0",
-      "afree_partners": "^1.0"
-    }
+      "afree_partners": "^1.0",
+      "afree_sales": "^1.0"
+    },
+    "optional": { "afree_org": "^1.0" }
   },
   "permissions": [
     "billing.invoice.read",
-    "billing.invoice.create"
-  ]
+    "billing.invoice.create",
+    "billing.invoice.issue",
+    "billing.invoice.cancel",
+    "billing.payment.read",
+    "billing.payment.create",
+    "billing.creditnote.create",
+    "billing.settings.update"
+  ],
+  "ui_extensions": [
+    { "target": "sidebar.billing", "id": "billing.invoices", "label": "Factures", "route": "billing.invoices.index", "permission": "billing.invoice.read", "order": 10 },
+    { "target": "sidebar.billing", "id": "billing.invoices.create", "label": "Créer une facture", "route": "billing.invoices.create", "permission": "billing.invoice.create", "order": 15 },
+    { "target": "sidebar.billing", "id": "billing.payments", "label": "Paiements", "route": "billing.payments.index", "permission": "billing.payment.read", "order": 20 },
+    { "target": "sidebar.billing", "id": "billing.payments.create", "label": "Enregistrer un paiement", "route": "billing.payments.create", "permission": "billing.payment.create", "order": 25 },
+    { "target": "sidebar.billing", "id": "billing.receivables", "label": "Impayés", "route": "billing.receivables.index", "permission": "billing.payment.read", "order": 30 }
+  ],
+  "menus": [
+    { "id": "billing.invoices", "label": "Factures", "route": "billing.invoices.index", "permission": "billing.invoice.read", "order": 10 },
+    { "id": "billing.invoices.create", "label": "Créer une facture", "route": "billing.invoices.create", "permission": "billing.invoice.create", "order": 15 },
+    { "id": "billing.payments", "label": "Paiements", "route": "billing.payments.index", "permission": "billing.payment.read", "order": 20 },
+    { "id": "billing.payments.create", "label": "Enregistrer un paiement", "route": "billing.payments.create", "permission": "billing.payment.create", "order": 25 },
+    { "id": "billing.receivables", "label": "Impayés", "route": "billing.receivables.index", "permission": "billing.payment.read", "order": 30 }
+  ],
+  "services": [
+    "Afree\\Billing\\Contracts\\Services\\InvoiceQuery",
+    "Afree\\Billing\\Contracts\\Services\\PaymentQuery",
+    "Afree\\Billing\\Contracts\\Services\\ReceivablesQuery"
+  ],
+  "events": [
+    "billing.invoice.generated",
+    "billing.invoice.cancelled",
+    "billing.invoice.issued",
+    "billing.credit_note.issued",
+    "billing.payment.received",
+    "billing.invoice.paid",
+    "billing.invoice.overdue"
+  ],
+  "openapi": "docs/openapi.yaml"
 }

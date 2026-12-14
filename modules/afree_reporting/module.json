@@ -14,6 +14,7 @@
     "reporting.dashboard.read",
     "reporting.alert.read",
     "reporting.rule.manage",
+    "reporting.kpi.read",
     "reporting.report.run",
     "reporting.export.run"
   ]

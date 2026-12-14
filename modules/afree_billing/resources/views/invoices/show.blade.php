@@ -9,6 +9,29 @@
 <p>Client : {{ $invoice->customer_name ?? '—' }}</p>
 <p>État : {{ $statuses[$invoice->status] ?? $invoice->status }}</p>
 <p>Date : {{ $invoice->issue_date ?? '—' }} · Échéance : {{ $invoice->due_date ?? '—' }}</p>
+@if($invoice->status !== 'draft' && $invoice->status !== 'cancelled')
+    <p><a href="{{ route('billing.invoices.pdf', $invoice->id) }}">Télécharger le PDF</a></p>
+@endif
+@if($invoice->status === 'draft')
+    <form method="POST" action="{{ route('billing.invoices.issue', $invoice->id) }}" style="display:inline">
+        @csrf
+        <button type="submit">Émettre la facture</button>
+    </form>
+    <form method="POST" action="{{ route('billing.invoices.cancel', $invoice->id) }}" style="display:inline">
+        @csrf
+        <label>Motif d’annulation <input name="reason" required minlength="3" maxlength="1000"></label>
+        <button type="submit">Annuler le brouillon</button>
+    </form>
+@endif
+@if(!in_array($invoice->status, ['draft', 'cancelled'], true))
+    <form method="POST" action="{{ route('billing.invoices.credit-notes.store', $invoice->id) }}">
+        @csrf
+        <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid7() }}">
+        <label>Montant de l’avoir ({{ $invoice->currency }}) <input name="amount" type="number" min="{{ \Afree\Billing\Domain\Money::precision($invoice->currency) === 0 ? '1' : '0.01' }}" step="{{ \Afree\Billing\Domain\Money::precision($invoice->currency) === 0 ? '1' : '0.'.str_repeat('0', \Afree\Billing\Domain\Money::precision($invoice->currency) - 1).'1' }}" required></label>
+        <label>Motif <input name="reason" required minlength="3" maxlength="1000"></label>
+        <button type="submit">Émettre un avoir</button>
+    </form>
+@endif
 
 <div style="overflow-x:auto">
     <table style="width:100%;text-align:left">

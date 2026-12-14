@@ -9,6 +9,7 @@ use Afree\Hr\Http\Controllers\Api\JobPositionController;
 use Afree\Hr\Http\Controllers\AttendanceController;
 use Afree\Hr\Http\Api\ApiProblemResponses;
 use Afree\Hr\Http\Controllers\DepartmentController;
+use Afree\Hr\Http\Controllers\LeaveController;
 use Afree\Hr\Security\RequireHrActive;
 use Illuminate\Support\Facades\Route;
 Route::middleware(['web','auth',RequireActiveOrganization::class.':afree.modules.afree_hr.read',RequireHrActive::class])->prefix('api/v1/hr')->name('api.hr.')->group(function():void{
@@ -37,4 +38,10 @@ Route::middleware([
     Route::get('departments/{department}', [DepartmentController::class, 'show'])->name('departments.show');
     Route::put('departments/{department}', [DepartmentController::class, 'update'])->name('departments.update');
     Route::delete('departments/{department}', [DepartmentController::class, 'destroy'])->name('departments.destroy');
+
+    Route::get('leaves', [LeaveController::class, 'index'])->name('leaves.index');
+    Route::post('leaves', [LeaveController::class, 'store'])->name('leaves.store');
+    Route::post('leaves/{leaveRequest}/approve', [LeaveController::class, 'approve'])->whereUuid('leaveRequest')->name('leaves.approve');
+    Route::post('leaves/{leaveRequest}/reject', [LeaveController::class, 'reject'])->whereUuid('leaveRequest')->name('leaves.reject');
+    Route::get('leaves/{leaveRequest}/history', [LeaveController::class, 'history'])->whereUuid('leaveRequest')->name('leaves.history');
 });

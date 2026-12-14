@@ -13,6 +13,9 @@ final class OrderDelivered extends SalesEvent
         public readonly string $customerId,
         public readonly string $deliveryNoteId,
         public readonly bool $complete,
+        public readonly ?string $currency = null,
+        /** @var list<\Afree\Sales\Contracts\Dto\DeliveredLine> */
+        public readonly array $lines = [],
     ) {
         parent::__construct($organizationId, $correlationId);
     }

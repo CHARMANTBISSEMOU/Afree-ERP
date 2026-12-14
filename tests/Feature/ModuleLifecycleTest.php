@@ -186,6 +186,18 @@ final class ModuleLifecycleTest extends TestCase
             $this->grantToAdmin('reporting.report.run');
             $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports');
         }
+        if (\Illuminate\Support\Facades\Route::has('billing.payments.index')) {
+            $this->get(route('billing.payments.index'))->assertForbidden();
+            $this->grantToAdmin('billing.payment.read');
+        }
+        if (\Illuminate\Support\Facades\Route::has('sales.quotes.index')) {
+            $this->get(route('sales.quotes.index'))->assertForbidden();
+            $this->grantToAdmin('sales.quote.read');
+        }
+        if (\Illuminate\Support\Facades\Route::has('sales.deliveries.index')) {
+            $this->get(route('sales.deliveries.index'))->assertForbidden();
+            $this->grantToAdmin('sales.order.read');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {

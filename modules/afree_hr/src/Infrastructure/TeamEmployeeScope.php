@@ -18,20 +18,15 @@ final readonly class TeamEmployeeScope implements EmployeeScope
 
     public function manages(int $userId, string $organizationId, string $employeeId): bool
     {
-        if (! Str::isUuid($organizationId) || ! Str::isUuid($employeeId)
-            || ! $this->context->allows($userId, $organizationId)
+        return Str::isUuid($employeeId) && $this->managedEmployeeIds($userId, $organizationId, $employeeId) !== [];
+    }
+
+    /** @return list<string> */
+    public function managedEmployeeIds(int $userId, string $organizationId, ?string $employeeId = null): array
+    {
+        if (! Str::isUuid($organizationId) || ! $this->context->allows($userId, $organizationId)
             || ! Schema::hasTable('hr_teams') || ! Schema::hasTable('hr_team_members')) {
-            return false;
-        }
-
-        $employeeUserId = Employee::query()
-            ->where('organization_id', $organizationId)
-            ->where('status', Employee::STATUS_ACTIVE)
-            ->whereKey($employeeId)
-            ->value('user_id');
-
-        if ($employeeUserId === null || ! $this->context->allows((int) $employeeUserId, $organizationId)) {
-            return false;
+            return [];
         }
 
         return DB::table('hr_teams as team')
@@ -39,9 +34,18 @@ final readonly class TeamEmployeeScope implements EmployeeScope
                 $join->on('member.team_id', '=', 'team.id')
                     ->on('member.organization_id', '=', 'team.organization_id');
             })
+            ->join('hr_employees as employee', function (JoinClause $join): void {
+                $join->on('employee.user_id', '=', 'member.user_id')
+                    ->on('employee.organization_id', '=', 'member.organization_id');
+            })
             ->where('team.organization_id', $organizationId)
             ->where('team.lead_user_id', $userId)
-            ->where('member.user_id', $employeeUserId)
-            ->exists();
+            ->where('employee.status', Employee::STATUS_ACTIVE)
+            ->when($employeeId !== null, fn ($query) => $query->where('employee.id', $employeeId))
+            ->distinct()
+            ->get(['employee.id', 'member.user_id'])
+            ->filter(fn (object $employee): bool => $this->context->allows((int) $employee->user_id, $organizationId))
+            ->pluck('id')
+            ->all();
     }
 }

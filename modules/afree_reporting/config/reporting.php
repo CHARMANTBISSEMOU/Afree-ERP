@@ -17,7 +17,7 @@ return [
     'module_ids' => ['afree_reporting', 'afree_reports'],
 
     // Devise et fuseau par défaut pour les rapports lorsque l'organisation ne fournit pas d'autre valeur.
-    'default_currency' => env('REPORTING_DEFAULT_CURRENCY', 'FCFA'),
+    'default_currency' => env('REPORTING_DEFAULT_CURRENCY', 'XAF'),
     'default_timezone' => env('REPORTING_DEFAULT_TIMEZONE', 'Africa/Douala'),
 
     /*
