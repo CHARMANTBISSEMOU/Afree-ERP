@@ -36,7 +36,6 @@
   </div>
 </div>
 <style>
-  .login-art-panel .erp-art-note { animation-iteration-count:1; }
   .password-feedback { display:block; margin:.25rem 0 .8rem; }
   .password-feedback [aria-hidden] { display:inline-block; min-width:1em; font-weight:800; }
   .password-feedback[data-state="invalid"] { color:#a4262c; }

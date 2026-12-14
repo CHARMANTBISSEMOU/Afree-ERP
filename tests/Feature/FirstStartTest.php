@@ -15,7 +15,7 @@ final class FirstStartTest extends TestCase
     {
         $this->get('/connexion')->assertRedirect('/premier-demarrage');
         $this->get('/premier-demarrage')->assertOk()->assertSee('Créer mon compte administrateur')
-            ->assertSee('data-bird-once', false)
+            ->assertSee('data-bird-scene', false)
             ->assertDontSee('data-bird-toggle', false);
         $data = ['workspace'=>'Papeterie-CeNTRe-2', 'name'=>'Admin de vérification', 'email'=>'premier@example.test',
             'password'=>'mot-de-passe-fictif-97', 'password_confirmation'=>'mot-de-passe-fictif-97'];
@@ -32,7 +32,7 @@ final class FirstStartTest extends TestCase
         $this->get('/modules')->assertOk();
         $this->post('/deconnexion')->assertRedirect('/connexion');
         $this->get('/connexion')->assertOk()->assertSee('Se connecter');
-        $this->get('/connexion')->assertOk()->assertSee('data-bird-toggle', false)->assertDontSee('data-bird-once', false);
+        $this->get('/connexion')->assertOk()->assertSee('data-bird-toggle', false);
         $this->get('/premier-demarrage')->assertNotFound();
         $this->post('/premier-demarrage', [...$data, 'email'=>'deuxieme@example.test'])->assertNotFound();
         $this->assertDatabaseCount('base_users', 1);

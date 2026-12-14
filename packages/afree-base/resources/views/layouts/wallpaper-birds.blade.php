@@ -1,4 +1,4 @@
-<div class="afree-bird-scene" data-bird-scene @if(request()->routeIs('afree.first-start')) data-bird-once @endif aria-hidden="true">
+<div class="afree-bird-scene" data-bird-scene aria-hidden="true">
 <div class="afree-bird-stage"></div>
 <template>
     <span class="afree-bird">
@@ -40,4 +40,4 @@
     </span>
 </template>
 </div>
-<script src="{{ asset('js/afree-birds.js') }}?v=9" defer></script>
+<script src="{{ asset('js/afree-birds.js') }}?v=10" defer></script>
