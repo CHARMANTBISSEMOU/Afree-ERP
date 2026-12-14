@@ -13,6 +13,7 @@ use Afree\Partners\Domain\Partner\DuplicatePartner;
 use Afree\Partners\Domain\Partner\Partner;
 use Afree\Partners\Domain\Partner\PartnerRuleViolation;
 use Afree\Partners\Security\PartnersGate;
+use Afree\Partners\Security\PartnersSchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,9 +34,12 @@ final class PartnerController
 {
     public function __construct(private readonly PartnersGate $gate) {}
 
-    public function create(Request $request, string $role): View
+    public function create(Request $request, string $role): View|Response
     {
         abort_unless($this->gate->allows($this->userId($request), $this->org($request), PartnersGate::code($role, 'create')), 403);
+        if (! PartnersSchema::canSaveContacts()) {
+            return PartnersSchema::unavailable($request);
+        }
 
         return view('partners::fiche.form', [
             'partner' => null,
@@ -47,6 +51,9 @@ final class PartnerController
 
     public function store(StorePartnerRequest $request, CreatePartner $create, string $role): Response
     {
+        if (! PartnersSchema::canSaveContacts()) {
+            return PartnersSchema::unavailable($request);
+        }
         try {
             $partner = $create->handle($request->toInput(), Actor::fromRequest($request));
         } catch (DuplicatePartner|PartnerRuleViolation $e) {
@@ -78,10 +85,13 @@ final class PartnerController
         ]);
     }
 
-    public function edit(Request $request, string $partner): View|RedirectResponse
+    public function edit(Request $request, string $partner): View|Response
     {
         $model = $this->find($request, $partner);
         abort_unless($this->can($request, 'update', $model->roles()), 403);
+        if (! PartnersSchema::canSaveContacts()) {
+            return PartnersSchema::unavailable($request);
+        }
         if ($model->isArchived()) {
             return redirect()->route('partners.show', $model->id)
                 ->withErrors(['status' => __('partners::partners.errors.archived')]);
@@ -106,6 +116,9 @@ final class PartnerController
         // Il faut le droit de modifier pour chaque rôle touché : rôles actuels et rôles demandés.
         $roles = array_values(array_unique([...$model->roles(), ...$input->roles()]));
         abort_unless($this->can($request, 'update', $roles), 403);
+        if (! PartnersSchema::canSaveContacts()) {
+            return PartnersSchema::unavailable($request);
+        }
         try {
             $model = $update->handle($model, $input, Actor::fromRequest($request));
         } catch (DuplicatePartner|PartnerRuleViolation $e) {
