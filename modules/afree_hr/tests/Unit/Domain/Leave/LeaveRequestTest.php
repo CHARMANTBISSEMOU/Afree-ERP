@@ -8,6 +8,7 @@ use Afree\Hr\Domain\Leave\LeaveException;
 use Afree\Hr\Domain\Leave\LeaveRequest;
 use Afree\Hr\Domain\Leave\WorkingDays;
 use DateTimeImmutable as D;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class LeaveRequestTest extends TestCase
@@ -60,6 +61,76 @@ final class LeaveRequestTest extends TestCase
     {
         $this->expectException(LeaveException::class);
         LeaveRequest::submit('emp-1', new D('2026-12-19'), new D('2026-12-20'), new LeaveBalance('emp-1', 5), []);
+    }
+
+    public function test_another_employee_can_request_the_same_dates(): void
+    {
+        $from = new D('2026-12-14');
+        $to = new D('2026-12-16');
+        $firstBalance = new LeaveBalance('emp-1', 10);
+        $secondBalance = new LeaveBalance('emp-2', 8);
+        $first = LeaveRequest::submit('emp-1', $from, $to, $firstBalance, []);
+
+        $second = LeaveRequest::submit('emp-2', $from, $to, $secondBalance, [$first]);
+
+        $this->assertSame('emp-2', $second->employeeId);
+        $this->assertSame(7, $firstBalance->remaining());
+        $this->assertSame(5, $secondBalance->remaining());
+    }
+
+    public function test_submission_with_another_employees_balance_changes_neither_balance(): void
+    {
+        $ownBalance = new LeaveBalance('emp-1', 10);
+        $otherBalance = new LeaveBalance('emp-2', 8);
+
+        try {
+            LeaveRequest::submit('emp-1', new D('2026-12-14'), new D('2026-12-16'), $otherBalance, []);
+            $this->fail('Une exception était attendue.');
+        } catch (LeaveException $e) {
+            $this->assertSame('hr.leave.wrong_employee_balance', $e->errorCode);
+        }
+
+        $this->assertSame(10, $ownBalance->remaining());
+        $this->assertSame(8, $otherBalance->remaining());
+    }
+
+    public static function leaveDecisions(): array
+    {
+        return [
+            'approbation' => ['approve', 'approved', 7],
+            'refus' => ['reject', 'rejected', 10],
+        ];
+    }
+
+    #[DataProvider('leaveDecisions')]
+    public function test_decision_with_another_employees_balance_changes_neither_balance(
+        string $decision,
+        string $status,
+        int $remaining,
+    ): void {
+        $ownBalance = new LeaveBalance('emp-1', 10);
+        $otherBalance = new LeaveBalance('emp-2', 8);
+        $from = new D('2026-12-14');
+        $to = new D('2026-12-16');
+        $request = LeaveRequest::submit('emp-1', $from, $to, $ownBalance, []);
+        $otherRequest = LeaveRequest::submit('emp-2', $from, $to, $otherBalance, []);
+
+        try {
+            $request->$decision($otherBalance);
+            $this->fail('Une exception était attendue.');
+        } catch (LeaveException $e) {
+            $this->assertSame('hr.leave.wrong_employee_balance', $e->errorCode);
+        }
+
+        $this->assertSame('pending', $request->status());
+        $this->assertSame(7, $ownBalance->remaining());
+        $this->assertSame(5, $otherBalance->remaining());
+        $otherRequest->reject($otherBalance);
+        $this->assertSame(8, $otherBalance->remaining());
+
+        $request->$decision($ownBalance);
+        $this->assertSame($status, $request->status());
+        $this->assertSame($remaining, $ownBalance->remaining());
     }
 
     public function test_second_decision_on_same_request_is_refused(): void
