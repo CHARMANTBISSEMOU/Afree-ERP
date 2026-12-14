@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Crm\Http\Controllers\FollowupController;
 use Afree\Crm\Http\Controllers\LeadController;
 use Afree\Crm\Http\Controllers\LeadConversionController;
 use Afree\Crm\Http\Controllers\OpportunityController;
@@ -34,4 +35,14 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureCrmActive::cl
         Route::get('/{opportunity}/modifier', [OpportunityController::class, 'edit'])->whereUuid('opportunity')->name('edit');
         Route::patch('/{opportunity}', [OpportunityController::class, 'update'])->whereUuid('opportunity')->middleware('throttle:30,1')->name('update');
         Route::post('/{opportunity}/activites', [OpportunityController::class, 'addActivity'])->whereUuid('opportunity')->middleware('throttle:30,1')->name('activities.store');
+    });
+
+Route::middleware(['auth', RequireActiveOrganization::class, EnsureCrmActive::class])
+    ->prefix('espace/afree_crm')
+    ->name('crm.followups.')
+    ->group(function (): void {
+        Route::get('/relances', [FollowupController::class, 'index'])->name('index');
+        Route::get('/prospects/{lead}/relances/nouvelle', [FollowupController::class, 'create'])->whereUuid('lead')->name('create');
+        Route::post('/prospects/{lead}/relances', [FollowupController::class, 'store'])->whereUuid('lead')->middleware('throttle:30,1')->name('store');
+        Route::post('/relances/{followup}/annuler', [FollowupController::class, 'cancel'])->whereUuid('followup')->middleware('throttle:30,1')->name('cancel');
     });
