@@ -281,7 +281,7 @@ final class CreateDeliveryService
         }
 
         $digits = implode('', $result);
-        $digits = str_pad($digits, 5, '0', STR_PAD_LEFT);
+        $digits = str_pad(ltrim($digits, '0'), 5, '0', STR_PAD_LEFT);
         $whole = substr($digits, 0, -4);
         $fraction = rtrim(substr($digits, -4), '0');
 

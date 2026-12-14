@@ -88,7 +88,7 @@ final class DeliveryStockFlowTest extends TestCase
         self::assertSame('20', $events[0]->lines[0]->quantity);
         self::assertSame('XAF', $events[0]->currency);
 
-        $this->post($action, ['idempotency_key' => 'livraison-2', 'quantities' => [$line => '10']])->assertRedirect();
+        $this->post($action, ['idempotency_key' => 'livraison-2', 'quantities' => [$line => '10']])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'delivered']);
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 10, 'reserved_qty' => 0]);

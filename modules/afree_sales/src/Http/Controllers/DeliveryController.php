@@ -175,7 +175,7 @@ final class DeliveryController
             array_unshift($result, (string) $digit);
         }
 
-        $digits = str_pad(implode('', $result), 5, '0', STR_PAD_LEFT);
+        $digits = str_pad(ltrim(implode('', $result), '0'), 5, '0', STR_PAD_LEFT);
         $whole = substr($digits, 0, -4);
         $fraction = rtrim(substr($digits, -4), '0');
 

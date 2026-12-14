@@ -144,7 +144,7 @@ final class DeliveryQuantityCalculator
 
     private function fromInteger(string $value): string
     {
-        $value = str_pad($value, 5, '0', STR_PAD_LEFT);
+        $value = str_pad(ltrim($value, '0'), 5, '0', STR_PAD_LEFT);
         $whole = substr($value, 0, -4);
         $fraction = rtrim(substr($value, -4), '0');
 
