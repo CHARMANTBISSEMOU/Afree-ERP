@@ -82,7 +82,6 @@ final class BillingException extends DomainException
     {
         return new self(self::CODE_INVALID, $message, 422);
     }
-
     public static function invoiceNotFound(string $invoiceId): self
     {
         return new self(self::CODE_INVOICE_NOT_FOUND, 'Facture introuvable.', 404, ['invoice_id' => $invoiceId]);
