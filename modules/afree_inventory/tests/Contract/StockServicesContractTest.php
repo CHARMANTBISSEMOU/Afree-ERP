@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Tests\Contract;
 
-use Afree\Inventory\Contracts\Dto\CommitReservationRequest;
 use Afree\Inventory\Contracts\Dto\ReceiveStockRequest;
-use Afree\Inventory\Contracts\Dto\ReleaseReservationRequest;
-use Afree\Inventory\Contracts\Dto\ReserveStockRequest;
 use Afree\Inventory\Contracts\Dto\StockMovementResult;
-use Afree\Inventory\Contracts\Dto\StockReservationResult;
+use Afree\Inventory\Contracts\Dto\StockReservation;
 use Afree\Inventory\Contracts\Services\StockReceiver;
 use Afree\Inventory\Contracts\Services\StockReservationGateway;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -18,9 +15,9 @@ use ReflectionClass;
 use ReflectionMethod;
 
 /**
- * Contrat public des services de Stocks utilisés par Ventes et Achats
- * (cahier des charges, section 5) : StockReservationGateway (reserve, release, commit)
- * et StockReceiver (receive). Chaque opération reçoit un DTO et retourne un DTO.
+ * Contrat public des services de Stocks utilises par Ventes et Achats (cahier des
+ * charges, section 5) : StockReservationGateway (reserve, release, commit) et
+ * StockReceiver (receive). Chaque operation porte l'entreprise et retourne un DTO.
  */
 final class StockServicesContractTest extends TestCase
 {
@@ -33,14 +30,13 @@ final class StockServicesContractTest extends TestCase
         ];
     }
 
-    /** @return array<string, array{0: class-string, 1: string, 2: class-string, 3: class-string}> */
-    public static function operations(): array
+    /** @return array<string, array{0: string}> */
+    public static function reservationOperations(): array
     {
         return [
-            'reserve' => [StockReservationGateway::class, 'reserve', ReserveStockRequest::class, StockReservationResult::class],
-            'release' => [StockReservationGateway::class, 'release', ReleaseReservationRequest::class, StockReservationResult::class],
-            'commit' => [StockReservationGateway::class, 'commit', CommitReservationRequest::class, StockMovementResult::class],
-            'receive' => [StockReceiver::class, 'receive', ReceiveStockRequest::class, StockMovementResult::class],
+            'reserve' => ['reserve'],
+            'release' => ['release'],
+            'commit' => ['commit'],
         ];
     }
 
@@ -67,19 +63,54 @@ final class StockServicesContractTest extends TestCase
         self::assertSame($methods, $names);
     }
 
-    /**
-     * @param class-string $interface
-     * @param class-string $request
-     * @param class-string $result
-     */
-    #[DataProvider('operations')]
-    public function test_operation_takes_one_dto_and_returns_a_dto(string $interface, string $method, string $request, string $result): void
+    /** @param class-string $interface */
+    #[DataProvider('interfaces')]
+    public function test_operations_never_expose_eloquent_models(string $interface): void
     {
-        $reflection = new ReflectionMethod($interface, $method);
+        foreach ((new ReflectionClass($interface))->getMethods() as $method) {
+            $types = [(string) $method->getReturnType()];
+            foreach ($method->getParameters() as $parameter) {
+                $types[] = (string) $parameter->getType();
+            }
+
+            foreach ($types as $type) {
+                self::assertFalse(
+                    str_contains($type, 'Illuminate\\Database\\Eloquent'),
+                    $interface.'::'.$method->getName(),
+                );
+            }
+        }
+    }
+
+    #[DataProvider('reservationOperations')]
+    public function test_reservation_operation_starts_with_the_organization_and_returns_a_reservation_dto(string $method): void
+    {
+        $reflection = new ReflectionMethod(StockReservationGateway::class, $method);
+        $parameters = $reflection->getParameters();
+
+        self::assertSame('organizationId', $parameters[0]->getName());
+        self::assertSame('string', (string) $parameters[0]->getType());
+        self::assertSame(StockReservation::class, (string) $reflection->getReturnType());
+    }
+
+    #[DataProvider('reservationOperations')]
+    public function test_reservation_operation_requires_an_idempotency_key(string $method): void
+    {
+        $names = array_map(
+            static fn ($parameter) => $parameter->getName(),
+            (new ReflectionMethod(StockReservationGateway::class, $method))->getParameters(),
+        );
+
+        self::assertContains('idempotencyKey', $names);
+    }
+
+    public function test_receive_takes_one_request_dto_and_returns_a_movement_dto(): void
+    {
+        $reflection = new ReflectionMethod(StockReceiver::class, 'receive');
         $parameters = $reflection->getParameters();
 
         self::assertCount(1, $parameters);
-        self::assertSame($request, (string) $parameters[0]->getType());
-        self::assertSame($result, (string) $reflection->getReturnType());
+        self::assertSame(ReceiveStockRequest::class, (string) $parameters[0]->getType());
+        self::assertSame(StockMovementResult::class, (string) $reflection->getReturnType());
     }
 }
