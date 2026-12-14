@@ -28,6 +28,7 @@ final class ManualInvoiceTest extends TestCase
 
         $this->actingAs($reader)->withSession(['organization_id' => $org]);
 
+        $this->get('/espace/afree_billing/factures')->assertOk()->assertDontSee('Nouvelle facture');
         $this->get('/espace/afree_billing/creer-facture')->assertForbidden();
         $this->post('/espace/afree_billing/factures', ['customer_id' => $client, 'lines' => $lines])->assertForbidden();
         $this->assertDatabaseCount('billing_invoices', 0);
@@ -38,6 +39,12 @@ final class ManualInvoiceTest extends TestCase
         $this->withoutVite();
         $mine = $this->organization();
         $other = $this->organization();
+
+        DB::table('org_profils')->insert([
+            'id' => (string) Str::uuid(), 'organization_id' => $mine,
+            'raison_sociale' => 'Papeterie de test', 'devise' => 'EUR',
+            'cree_le' => now(), 'modifie_le' => now(),
+        ]);
 
         // Le droit billing.invoice.create fonctionne indépendamment du droit billing.invoice.read.
         $creator = $this->memberWith($mine, 'billing_creator', ['billing.invoice.create']);
@@ -51,6 +58,8 @@ final class ManualInvoiceTest extends TestCase
         $this->get('/espace/afree_billing/creer-facture')
             ->assertOk()
             ->assertSee('Client CLI-1')
+            ->assertSee('Prix unitaire (EUR)')
+            ->assertDontSee('Retour aux factures')
             ->assertDontSee('Client CLI-2')
             ->assertDontSee('Client CLI-ARCH');
 
@@ -62,8 +71,14 @@ final class ManualInvoiceTest extends TestCase
         $this->assertDatabaseCount('billing_invoices', 0);
 
         // Création réussie pour le client actif de la bonne organisation.
-        $this->post('/espace/afree_billing/factures', ['customer_id' => $activeClient, 'lines' => $lines])
-            ->assertRedirect();
+        $this->followingRedirects()
+            ->post('/espace/afree_billing/factures', ['customer_id' => $activeClient, 'lines' => $lines])
+            ->assertOk()
+            ->assertSee('Le brouillon a été enregistré.')
+            ->assertDontSee('Retour aux factures');
+
+        $invoice = DB::table('billing_invoices')->where('customer_id', $activeClient)->value('id');
+        $this->get(route('billing.invoices.show', $invoice))->assertForbidden();
 
         $this->assertDatabaseHas('billing_invoices', [
             'organization_id' => $mine,
@@ -71,11 +86,38 @@ final class ManualInvoiceTest extends TestCase
             'source' => 'manual',
             'status' => 'draft',
             'number' => null,
-            'subtotal_amount' => 5000,
-            'tax_amount' => 963,
-            'total_amount' => 5963,
+            'currency' => 'EUR',
+            'subtotal_amount' => 500000,
+            'tax_amount' => 96250,
+            'total_amount' => 596250,
         ]);
         $this->assertDatabaseCount('billing_invoice_lines', 1);
+    }
+
+    public function test_creator_with_read_access_sees_the_saved_draft(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization();
+        $creator = $this->memberWith($org, 'billing_creator_and_reader', [
+            'billing.invoice.create',
+            'billing.invoice.read',
+        ]);
+        $client = $this->customer($org, 'CLI-FULL');
+
+        $this->actingAs($creator)->withSession(['organization_id' => $org]);
+        $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Nouvelle facture');
+        $this->followingRedirects()->post('/espace/afree_billing/factures', [
+            'customer_id' => $client,
+            'lines' => [['label' => 'Cahier', 'quantity' => 2, 'unit_price' => 500]],
+        ])->assertOk()
+            ->assertSee('Le brouillon a été enregistré.')
+            ->assertSee('Facture sans numéro')
+            ->assertSee('Retour aux factures');
+
+        $this->assertDatabaseHas('billing_invoices', [
+            'organization_id' => $org, 'customer_id' => $client,
+            'currency' => 'XAF', 'status' => 'draft',
+        ]);
     }
 
     private function organization(): string

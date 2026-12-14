@@ -1,10 +1,53 @@
 <?php
 
 declare(strict_types=1);
+
 namespace Afree\Hr\Security;
+
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
+use Afree\Hr\HrServiceProvider;
 use Illuminate\Support\Facades\DB;
-final class HrGate {
- public function __construct(private readonly OrganizationContext $organizations) {}
- public function allows(int $userId,string $organizationId,string $permission): bool { if($this->organizations->permits($userId,$organizationId,$permission)) return true; if(!config('hr.permissions_fallback',false) || DB::table('base_permissions')->where('code',$permission)->exists()) return false; return $this->organizations->permits($userId,$organizationId,'afree.modules.afree_hr.read'); }
+
+/**
+ * Concepts POO / PHP utilisés :
+ * - Constante de classe CODES : la liste des permissions que le module déclare, au format module.ressource.action.
+ * - Injection de dépendances : le constructeur reçoit OrganizationContext, que Laravel fournit tout seul.
+ * - Cache dans une propriété ($known) : on ne demande à la base qu'une fois si un code existe.
+ *
+ * Repli en attendant le socle : tant qu'un code n'est pas déclaré dans la table des permissions du socle,
+ * le droit d'accès général au module RH suffit. Dès que le code est déclaré, seul le droit précis compte.
+ * Le repli se coupe avec config('hr.permissions_fallback', false) = false.
+ */
+final class HrGate
+{
+    /** @var list<string> Codes que le module déclare. Cette liste doit rester identique à celle de module.json. */
+    public const CODES = [
+        'hr.department.read', 'hr.department.create', 'hr.department.update', 'hr.department.delete',
+        'hr.team.read', 'hr.team.create', 'hr.team.update', 'hr.team.delete',
+        'hr.team_member.read', 'hr.team_member.add', 'hr.team_member.remove',
+    ];
+
+    /** @var array<string, bool> */
+    private array $known = [];
+
+    public function __construct(private readonly OrganizationContext $context) {}
+
+    public function allows(int $userId, string $organizationId, string $code): bool
+    {
+        if ($this->context->permits($userId, $organizationId, $code)) {
+            return true;
+        }
+
+        if (! config('hr.permissions_fallback', false) || $this->codeExists($code)) {
+            return false;
+        }
+
+        return $this->context->permits($userId, $organizationId, ModuleLifecycle::permission(HrServiceProvider::MODULE_ID));
+    }
+
+    private function codeExists(string $code): bool
+    {
+        return $this->known[$code] ??= DB::table('base_permissions')->where('code', $code)->exists();
+    }
 }

@@ -1,8 +1,14 @@
 @extends('afree::layouts.app')
 @section('page_title', 'Nouvelle facture | Afree-ERP')
 @section('content')
-<p><a href="{{ route('billing.invoices.index') }}">← Retour aux factures</a></p>
+@if($canReadInvoices)
+    <p><a href="{{ route('billing.invoices.index') }}">← Retour aux factures</a></p>
+@endif
 <h1>Nouvelle facture</h1>
+
+@if(session('billing_draft_saved'))
+    <p role="status">Le brouillon a été enregistré.</p>
+@endif
 
 @if($errors->any())
     <ul style="color:#b00020">

@@ -19,18 +19,10 @@ return new class extends Migration
 
             $t->primary(['organization_id', 'year']);
         });
-
-        Schema::table('billing_invoices', function (Blueprint $t): void {
-            $t->timestamp('issued_at')->nullable();
-            $t->unsignedBigInteger('issued_by')->nullable();
-        });
     }
 
     public function down(): void
     {
-        Schema::table('billing_invoices', function (Blueprint $t): void {
-            $t->dropColumn(['issued_at', 'issued_by']);
-        });
         Schema::dropIfExists('billing_invoice_sequences');
     }
 };

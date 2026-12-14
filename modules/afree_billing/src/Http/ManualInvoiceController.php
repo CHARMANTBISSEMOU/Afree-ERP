@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Billing\Http;
 
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Billing\Contracts\Events\InvoiceGenerated;
 use Afree\Billing\Domain\Money;
 use Afree\Partners\Contracts\Services\CustomerQuery;
@@ -20,17 +21,18 @@ use Throwable;
 /** Création manuelle d'une facture en brouillon, sans numéro. */
 final class ManualInvoiceController
 {
-    public function create(Request $request, PartnerSearch $partners): View
+    public function create(Request $request, PartnerSearch $partners, OrganizationContext $context): View
     {
         $organization = $request->attributes->get('organization_id');
 
         return view('billing::invoices.create', [
             'customers' => $partners->search($organization, '', 'customer', 100),
-            'currency' => $this->currencyFor($organization),
+            'currency' => $this->currencyFor((string) $organization),
+            'canReadInvoices' => $context->permits((int) $request->user()->id, (string) $organization, 'billing.invoice.read'),
         ]);
     }
 
-    public function store(Request $request, CustomerQuery $customers): RedirectResponse|JsonResponse
+    public function store(Request $request, CustomerQuery $customers, OrganizationContext $context): RedirectResponse|JsonResponse
     {
         $organization = $request->attributes->get('organization_id');
         $currency = $this->currencyFor((string) $organization);
@@ -139,7 +141,11 @@ final class ManualInvoiceController
             ]], 201);
         }
 
-        return redirect()->route('billing.invoices.show', $id);
+        $response = $context->permits((int) $request->user()->id, (string) $organization, 'billing.invoice.read')
+            ? redirect()->route('billing.invoices.show', $id)
+            : redirect()->route('billing.invoices.create');
+
+        return $response->with('billing_draft_saved', true);
     }
 
     private function scaledDecimal(string $value, int $scale): int
