@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Tests\Integration;
 
+use Afree\Inventory\Contracts\Services\PartialStockReservationGateway;
 use Afree\Inventory\Contracts\Services\StockReservationGateway;
 use Afree\Inventory\Domain\InventoryException;
 use Afree\Inventory\Tests\Support\InventoryTestHelpers;
@@ -201,6 +202,74 @@ final class StockReservationGatewayContractTest extends TestCase
         ));
         $this->assertStock(10.0, 2.0);
     }
+
+    public function test_partial_shipments_consume_only_their_quantity_and_are_replayable(): void
+    {
+        DB::table('inventory_stock_levels')->where('organization_id', $this->organizationId)
+            ->update(['physical_qty' => '40.000']);
+        $reservation = $this->gateway()->reserve(
+            $this->organizationId, $this->productId, $this->warehouseId,
+            '30', 'sales:COMMAND-30:LINE-1', 'reserve-30', $this->userId,
+        );
+        $partial = $this->app->make(PartialStockReservationGateway::class);
+        $deliver = fn (string $quantity, string $key) => $partial->commitPartial(
+            $this->organizationId, $reservation->id, $quantity, $key, $this->userId,
+        );
+
+        $first = $deliver('20', 'delivery-first');
+        $this->assertStock(20.0, 10.0);
+        $this->assertDatabaseHas('inventory_reservations', [
+            'id' => $reservation->id, 'status' => 'reserved',
+            'quantity' => '30.000', 'fulfilled_quantity' => '20.000',
+        ]);
+        $this->assertDatabaseHas('inventory_movements', [
+            'id' => $first, 'type' => 'issue', 'quantity' => '20.000',
+            'source_reference' => 'sales:COMMAND-30:LINE-1',
+        ]);
+        self::assertSame($first, $deliver('20.000', 'delivery-first'));
+        $this->assertInventoryError('inventory.idempotency_conflict', 409, fn () => $deliver('19', 'delivery-first'));
+        $this->assertInventoryError('inventory.quantity_exceeds_reservation', 409, fn () => $deliver('11', 'delivery-too-large'));
+        $this->assertStock(20.0, 10.0);
+        $this->assertDatabaseCount('inventory_movements', 1);
+
+        $otherOrg = $this->createOrganization();
+        $this->assertInventoryError('inventory.reservation_not_found', 404, fn () => $partial->commitPartial(
+            $otherOrg, $reservation->id, '5', 'delivery-first', $this->userId,
+        ));
+
+        $last = $deliver('10', 'delivery-final');
+        self::assertNotSame($first, $last);
+        self::assertSame($first, $deliver('20', 'delivery-first'));
+        self::assertSame($last, $deliver('10', 'delivery-final'));
+        $this->assertStock(10.0, 0.0);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_reservations', [
+            'id' => $reservation->id, 'status' => 'committed', 'fulfilled_quantity' => '30.000',
+        ]);
+    }
+
+    public function test_legacy_release_and_commit_use_only_the_reliquat(): void
+    {
+        $gateway = $this->gateway();
+        $partial = $this->app->make(PartialStockReservationGateway::class);
+        $reservation = $gateway->reserve(
+            $this->organizationId, $this->productId, $this->warehouseId,
+            '4', 'sales:COMMIT:LINE-1', 'reserve-to-commit', $this->userId,
+        );
+        $partial->commitPartial($this->organizationId, $reservation->id, '1', 'deliver-first');
+        $gateway->commit($this->organizationId, $reservation->id, 'commit-reliquat');
+        $this->assertStock(6.0, 0.0);
+
+        $reservation = $gateway->reserve(
+            $this->organizationId, $this->productId, $this->warehouseId,
+            '4', 'sales:RELEASE:LINE-1', 'reserve-to-release', $this->userId,
+        );
+        $partial->commitPartial($this->organizationId, $reservation->id, '1', 'deliver-before-release');
+        $gateway->release($this->organizationId, $reservation->id, 'release-reliquat');
+        $this->assertStock(5.0, 0.0);
+        $this->assertDatabaseCount('inventory_movements', 3);
+    }
+
 
     private function gateway(): StockReservationGateway
     {
