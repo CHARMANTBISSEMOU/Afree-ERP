@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+// English dictionary for the labels and messages used by this module's views and controllers.
 return [
     'module' => 'Partners',
     'home' => 'Overview',

@@ -1,3 +1,4 @@
+{{-- Annuaire web partagé clients/fournisseurs : onglets, filtres GET, tableau de fiches et pagination. --}}
 @extends('afree::layouts.app')
 @php
     $supplier = $role === 'supplier';
@@ -22,6 +23,7 @@
         @if($permissions['supplier']['read'])<a @if($supplier) aria-current="page" @endif href="{{ route('partners.suppliers.index') }}">@includeIf('afree::modules.photo-icon',['name' => 'fournisseurs', 'size' => 31])<span>Fournisseurs</span></a>@endif
     </nav>
     @if(session('module_status'))<p class="pt-notice" role="status">{{ session('module_status') }}</p>@endif
+    {{-- Le formulaire GET conserve les filtres dans l'URL pour pouvoir partager ou recharger la recherche. --}}
     <div class="pt-panel">
         <form class="pt-filters" data-afree-focus action="{{ route($route.'index') }}" method="get" aria-label="Filtres de la liste {{ $title }}">
             <div><label for="pt-q">Rechercher un {{ $singular }}</label><input type="search" id="pt-q" name="q" value="{{ $q }}" maxlength="120" placeholder="Nom, référence, e-mail, téléphone ou NIU" autocomplete="off"></div>

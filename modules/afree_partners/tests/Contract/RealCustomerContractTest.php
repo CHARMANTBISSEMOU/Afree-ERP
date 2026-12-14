@@ -15,7 +15,12 @@ use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
-/** Tâche E5 : le contrat joué sur la base, plus l'intégration avec la transaction de l'appelant. */
+/**
+ * Tâche E5 : joue les mêmes scénarios du contrat sur les services Eloquent et la transaction réelle.
+ *
+ * Concepts POO : hérite de `TestCase`, réutilise `CustomerContractScenarios` et `RefreshDatabase` comme traits;
+ * les interfaces sont résolues depuis le conteneur Laravel.
+ */
 final class RealCustomerContractTest extends TestCase
 {
     use CustomerContractScenarios;
