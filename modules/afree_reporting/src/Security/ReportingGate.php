@@ -25,6 +25,7 @@ final class ReportingGate
     public const CODES = [
         'reporting.dashboard.read',
         'reporting.dashboard.manage',
+        'reporting.kpi.read',
         self::PERMISSION_REPORT_RUN,
         self::PERMISSION_EXPORT_RUN,
         'reporting.rule.manage',

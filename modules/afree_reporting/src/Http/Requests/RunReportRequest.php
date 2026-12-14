@@ -24,6 +24,7 @@ final class RunReportRequest extends FormRequest
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'timezone' => ['nullable', 'timezone:all'],
+            'currency' => ['nullable', 'in:XAF,XOF,EUR,USD'],
             'run_id' => ['nullable', 'uuid'],
         ];
     }

@@ -32,13 +32,13 @@ final class PilotageRealOperationsTest extends TestCase
             $this->setModuleState($org, $module, 'active');
         }
         $this->loginWithPermissions($org, [
-            ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
+            ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage', 'inventory.stock.read', 'inventory.movement.create',
             'sales.quote.read', 'sales.quote.create', 'sales.quote.update', 'sales.quote.send',
             'sales.quote.accept', 'sales.quote.reject', 'sales.order.create', 'sales.order.read',
             'sales.order.validate', 'sales.delivery.create',
             ModuleLifecycle::permission('afree_billing'), 'billing.invoice.issue', 'billing.invoice.read',
             'billing.payment.create', 'billing.payment.read',
-            ModuleLifecycle::permission('afree_reports'), 'reporting.report.run', 'reporting.export.run', 'reporting.dashboard.read',
+            ModuleLifecycle::permission('afree_reports'), 'reporting.report.run', 'reporting.export.run', 'reporting.dashboard.read', 'reporting.kpi.read',
         ]);
 
         DB::table('org_profils')->insert([
@@ -148,6 +148,23 @@ final class PilotageRealOperationsTest extends TestCase
         $this->assertStringContainsString('25000', $pdf->getContent());
         $this->get('/espace/afree_reports/rapports/invoices_payments?'.http_build_query($filter->toArray()))
             ->assertOk()->assertSee('25 000');
+
+        $this->putJson('/api/v1/inventory/stock/threshold', [
+            'product_id' => $product, 'warehouse_id' => $warehouse, 'alert_threshold' => '10',
+        ])->assertOk();
+        $movement = ['type' => 'issue', 'quantity' => '1', 'product_id' => $product, 'warehouse_id' => $warehouse, 'reason' => 'Recette Pilotage'];
+        foreach ([1, 2] as $replay) {
+            $this->postJson('/api/v1/inventory/movements', $movement, ['Idempotency-Key' => 'pilotage-baisse-stock'])->assertCreated();
+        }
+
+        $screen = http_build_query($filter->toArray());
+        $this->getJson('/api/v1/reporting/kpis?'.$screen)->assertOk()
+            ->assertJsonPath('data.values.invoiced_total', 50000)
+            ->assertJsonPath('data.values.paid_total', 20000)
+            ->assertJsonPath('data.values.remaining_total', 25000)
+            ->assertJsonPath('data.values.orders_count', 1)
+            ->assertJsonPath('data.values.stock_low_count', 1);
+        $this->get('/espace/afree_reports/tableau-de-bord?'.$screen)->assertOk()->assertSee('25 000');
 
         $this->travelTo(now()->addDays(40));
         $events = app(DetectOverdueInvoicesService::class)->handle($org);

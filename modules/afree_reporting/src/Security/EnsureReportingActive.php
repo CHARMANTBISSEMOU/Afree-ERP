@@ -35,7 +35,9 @@ final class EnsureReportingActive
         $userId = (int) $request->user()->id;
         $hasAccess = $this->context->permits($userId, $organizationId, ModuleLifecycle::permission($activeModuleId))
             || $this->context->permits($userId, $organizationId, ReportingGate::PERMISSION_REPORT_RUN)
-            || $this->context->permits($userId, $organizationId, ReportingGate::PERMISSION_EXPORT_RUN);
+            || $this->context->permits($userId, $organizationId, ReportingGate::PERMISSION_EXPORT_RUN)
+            || $this->context->permits($userId, $organizationId, 'reporting.dashboard.read')
+            || $this->context->permits($userId, $organizationId, 'reporting.kpi.read');
 
         abort_unless($hasAccess, 403);
 

@@ -72,6 +72,7 @@ return [
         ],
     ],
     'errors' => [
+        'invalid_currency' => 'This currency is not supported.',
         'unknown_report' => 'The requested report does not exist.',
         'invalid_timezone' => 'The provided timezone is invalid.',
         'invalid_date' => 'Date format must be YYYY-MM-DD.',

@@ -198,6 +198,10 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('sales.deliveries.index'))->assertForbidden();
             $this->grantToAdmin('sales.order.read');
         }
+        if (\Illuminate\Support\Facades\Route::has('reporting.dashboard')) {
+            $this->get(route('reporting.dashboard'))->assertForbidden();
+            $this->grantToAdmin('reporting.dashboard.read');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {

@@ -101,9 +101,10 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
 <nav aria-label="Navigation principale" class="business-nav">
 <div class="nav-group">
-<a class="nav-link overview" href="{{ route('afree.home') }}" @if(request()->routeIs('afree.home') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
-@include('afree::modules.photo-icon',['name' => isset($allowed['afree_reports']) ? 'tableau-de-bord' : 'accueil'])
-{{ isset($allowed['afree_reports'])?'Tableau de bord':'Accueil' }}</a>
+@php($canSeeReportingDashboard = isset($allowed['afree_reports']) && \Illuminate\Support\Facades\Route::has('reporting.dashboard') && $lifecycle->permitted($uid, $org, 'reporting.dashboard.read'))
+<a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs('afree.home', 'reporting.dashboard') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
+@include('afree::modules.photo-icon',['name' => $canSeeReportingDashboard ? 'tableau-de-bord' : 'accueil'])
+{{ $canSeeReportingDashboard ? 'Tableau de bord' : 'Accueil' }}</a>
 </div>
 @php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
 @php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
