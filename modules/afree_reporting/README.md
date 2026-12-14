@@ -30,6 +30,8 @@ d’événement pour les imputations faites ultérieurement.
 - `KpiReported` : événement public de remontée d'un indicateur.
 - Permission dédiée : `reporting.kpi.read`.
 
+Ce lot ne fournit pas de route HTTP KPI ni de producteur métier raccordé. Les réglages d'alertes restent documentés dans OpenAPI.
+
 ### Compatibilité
 Les contrats sont regroupés dans `src/Contracts` afin de faciliter
 l'intégration avec les autres modules Afree-ERP.

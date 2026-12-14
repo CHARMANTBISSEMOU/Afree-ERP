@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace Afree\Base;
+use Afree\Base\Contracts\Services\UserDirectory;
+use Afree\Base\Identity\EloquentUserDirectory;
 use Afree\Base\Identity\InitializeWorkspace;
 use Afree\Base\Modules\ListModules;
 use Afree\Base\Modules\ManifestRegistry;
@@ -11,6 +13,7 @@ final class BaseServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(\Afree\Base\Ui\UiExtensionRegistry::class);
+        $this->app->bind(UserDirectory::class, EloquentUserDirectory::class);
 
         $pilots = [];
         if ($this->app->environment('local', 'testing') && config('afree-module-providers.partners_pilot') === true) {

@@ -1,0 +1,81 @@
+openapi: 3.1.0
+info:
+  title: Afree-ERP Achats API
+  version: 1.0.0
+servers:
+  - url: /api/v1/purchase
+paths:
+  /orders:
+    get:
+      summary: Lister les commandes fournisseurs
+      responses:
+        '200': { description: Liste paginée }
+        '401': { description: Non authentifié }
+        '403': { description: Permission manquante }
+    post:
+      summary: Créer une commande fournisseur (brouillon)
+      responses:
+        '201': { description: Commande créée }
+        '403': { description: Permission manquante }
+        '422': { description: Données ou référence invalides }
+  /orders/{order}:
+    get:
+      summary: Afficher une commande fournisseur
+      responses:
+        '200': { description: Détail de la commande }
+        '403': { description: Permission manquante }
+        '404': { description: Commande introuvable dans l'organisation active }
+  /orders/{order}/submit:
+    post:
+      summary: Soumettre une commande fournisseur
+      responses:
+        '200': { description: Commande soumise (pending_approval ou open selon seuil) }
+        '403': { description: Permission manquante }
+        '404': { description: Commande introuvable }
+        '422': { description: Transition invalide }
+  /orders/{order}/approve:
+    post:
+      summary: Approuver une commande en attente d'approbation
+      responses:
+        '200': { description: Approbation enregistrée }
+        '403': { description: Permission manquante ou auto-approbation interdite }
+        '404': { description: Commande introuvable }
+        '422': { description: État incompatible }
+  /orders/{order}/cancel:
+    post:
+      summary: Annuler une commande fournisseur
+      responses:
+        '200': { description: Commande annulée }
+        '403': { description: Permission manquante }
+        '404': { description: Commande introuvable }
+        '422': { description: Transition interdite }
+  /orders/{order}/receipts:
+    post:
+      summary: Enregistrer une réception fournisseur (idempotente)
+      responses:
+        '200': { description: Réception rejouée par idempotence }
+        '201': { description: Réception validée }
+        '403': { description: Permission manquante }
+        '404': { description: Commande introuvable }
+        '409': { description: Conflit d'idempotence }
+        '422': { description: Dépassement du reste ou refus de StockReceiver }
+  /approval-rules:
+    get:
+      summary: Lister les règles de seuil d'approbation
+      responses:
+        '200': { description: Règles de l'organisation active }
+        '403': { description: Permission manquante }
+    post:
+      summary: Créer une règle d'approbation
+      responses:
+        '201': { description: Règle créée }
+        '403': { description: Permission manquante }
+        '422': { description: Paramètres invalides }
+  /approval-rules/{rule}:
+    patch:
+      summary: Mettre à jour une règle d'approbation
+      responses:
+        '200': { description: Règle mise à jour }
+        '403': { description: Permission manquante }
+        '404': { description: Règle introuvable }
+        '422': { description: Paramètres invalides }

@@ -2,24 +2,10 @@ openapi: 3.0.3
 
 info:
   title: Afree-ERP - Module Pilotage
-  description: API des indicateurs KPI et des réglages d'alertes.
+  description: API des réglages d'alertes.
   version: 1.0.0
 
 paths:
-  /espace/afree_reporting/kpis:
-    get:
-      summary: Consulter les indicateurs KPI
-      operationId: getReportingKpis
-      tags:
-        - Reporting
-      responses:
-        '200':
-          description: Indicateurs récupérés avec succès
-        '401':
-          description: Non authentifié
-        '403':
-          description: Accès interdit
-
   /espace/afree_reporting/notification-rules:
     get:
       summary: Consulter les règles d'alertes

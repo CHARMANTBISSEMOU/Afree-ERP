@@ -171,6 +171,14 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('reporting.alerts.index'))->assertForbidden();
             $this->grantToAdmin('reporting.alert.read');
         }
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
+            $this->get(route('billing.invoices.index'))->assertForbidden();
+            $this->grantToAdmin('billing.invoice.read');
+        }
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.create')) {
+            $this->get(route('billing.invoices.create'))->assertForbidden();
+            $this->grantToAdmin('billing.invoice.create');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
@@ -184,7 +192,11 @@ final class ModuleLifecycleTest extends TestCase
             }
         }
         $this->followingRedirects()->get('/espace/afree_org')->assertSee('/espace/afree_partners/clients',false);
-        $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Créer une facture</h1>',false);
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.create')) {
+            $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Nouvelle facture</h1>', false);
+        } else {
+            $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Créer une facture</h1>', false);
+        }
         $this->get('/modules/afree_partners/desinstaller')->assertOk()->assertSee('/modules/afree_billing/desinstaller',false)->assertSee('Tout désinstaller');
         $stamp=$this->stamp($org,'afree_partners');
         $this->post('/modules/afree_partners/desinstaller',['stamp'=>$stamp,'confirmed'=>'1'])->assertSessionHasErrors('module');
@@ -223,10 +235,21 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($org,true))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertSee('<h1>Accueil</h1>',false)->assertDontSee('50 000 FCFA');
         app(ModuleLifecycle::class)->enablePreviews($org);
+        $personnel = '/espace/afree_hr/personnel';
+        if (\Illuminate\Support\Facades\Route::has('hr.employees.index')) {
+            $personnel = route('hr.employees.index');
+            $this->get($personnel)->assertForbidden();
+            $this->grantToAdmin('hr.employee.read');
+        }
         $this->get('/accueil')->assertOk()->assertSee('<h1>Tableau de bord</h1>',false)
             ->assertSee('30 000 FCFA')->assertSee('/espace/afree_billing/creer-facture',false)
-            ->assertSee('/espace/afree_partners/clients',false)->assertSee('/espace/afree_hr/personnel',false);
-        $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Générer le PDF d’exemple')->assertSee('EX-001');
+            ->assertSee('/espace/afree_partners/clients',false)->assertSee($personnel,false);
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
+            $this->grantToAdmin('billing.invoice.read');
+            $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('<h1>Factures</h1>', false);
+        } else {
+            $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Générer le PDF d’exemple')->assertSee('EX-001');
+        }
         $pdf=$this->get('/espace/afree_billing/factures/exemple-pdf')->assertOk()->assertHeader('Content-Type','application/pdf');
         $this->assertStringStartsWith('%PDF-1.4',$pdf->getContent());
         $this->assertStringContainsString('30 000 FCFA',$pdf->getContent());
