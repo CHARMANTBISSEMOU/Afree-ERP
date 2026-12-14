@@ -1,0 +1,40 @@
+﻿{
+  "id": "afree_purchase",
+  "name": "Achats et approvisionnements",
+  "version": "1.0.0",
+  "table_prefix": "purchase_",
+  "provider": "Afree\\Purchase\\PurchaseServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_catalog": "^1.0"
+    },
+    "optional": {
+      "afree_inventory": "^1.0"
+    }
+  },
+  "permissions": [
+    "purchase.order.read",
+    "purchase.order.create",
+    "purchase.order.submit",
+    "purchase.order.approve",
+    "purchase.order.cancel",
+    "purchase.receipt.create",
+    "purchase.approval.manage"
+  ],
+  "services": [
+    "Afree\\Purchase\\Contracts\\Services\\SupplierQuery",
+    "Afree\\Purchase\\Contracts\\Services\\ProductQuery",
+    "Afree\\Purchase\\Contracts\\Services\\StockReceiver"
+  ],
+  "events": [
+    "purchase.order.created",
+    "purchase.order.submitted",
+    "purchase.order.approved",
+    "purchase.order.cancelled",
+    "purchase.receipt.posted",
+    "purchase.order.closed"
+  ],
+  "openapi": "docs/openapi.yaml"
+}
