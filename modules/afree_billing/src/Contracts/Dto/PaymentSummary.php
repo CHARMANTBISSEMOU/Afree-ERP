@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Afree\Billing\Contracts\Dto;
+
+/** Instantané immuable d'un encaissement client (montants en unités mineures exactes). */
+final readonly class PaymentSummary
+{
+    /** @param list<PaymentAllocationSummary> $allocations */
+    public function __construct(
+        public string $id,
+        public string $organizationId,
+        public string $customerId,
+        public string $customerName,
+        public ?string $customerReference,
+        public string $paymentDate,
+        public string $methodCode,
+        public string $methodLabel,
+        public int $amount,
+        public int $allocatedAmount,
+        public int $unallocatedAmount,
+        public string $currency,
+        public ?string $reference,
+        public string $idempotencyKey,
+        public string $recordedAt,
+        public array $allocations = [],
+    ) {}
+}
