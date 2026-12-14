@@ -7,6 +7,20 @@ use Illuminate\Support\Facades\Route;
 // Chaque membre edite uniquement son propre bloc.
 
 // === Membre 1 : devis ===
+Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.quote.read')->group(function (): void {
+    $controller = \Afree\Sales\Http\Controllers\QuoteController::class;
+    $guard = \Afree\Base\Security\RequireActiveOrganization::class;
+    Route::get('/devis', [$controller, 'index'])->name('quotes.index');
+    Route::get('/devis/nouveau', [$controller, 'create'])->middleware($guard.':sales.quote.create')->name('quotes.create');
+    Route::post('/devis', [$controller, 'store'])->middleware($guard.':sales.quote.create')->name('quotes.store');
+    Route::get('/devis/{quoteId}', [$controller, 'show'])->whereUuid('quoteId')->name('quotes.show');
+    Route::get('/devis/{quoteId}/modifier', [$controller, 'edit'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.edit');
+    Route::patch('/devis/{quoteId}', [$controller, 'update'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.update');
+    foreach (['send' => 'envoyer', 'accept' => 'accepter', 'reject' => 'refuser'] as $action => $path) {
+        Route::post('/devis/{quoteId}/'.$path, [$controller, $action])
+            ->whereUuid('quoteId')->middleware($guard.':sales.quote.'.$action)->name('quotes.'.$action);
+    }
+});
 
 // === fin Membre 1 ===
 
