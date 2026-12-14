@@ -195,4 +195,81 @@ final class OrderController
             return response()->json(['data' => $updated]);
         });
     }
+    // === Vues web ===
+
+    public function webIndex(Request $request)
+    {
+        $org = $this->orgId($request);
+        $orders = DB::table('sales_orders')
+            ->where('organization_id', $org)
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get();
+
+        return view('sales::orders.index', [
+            'orders' => $orders,
+            'filters' => ['status' => $request->query('status')],
+        ]);
+    }
+
+    public function webShow(Request $request, string $id)
+    {
+        $order = DB::table('sales_orders')
+            ->where('organization_id', $this->orgId($request))
+            ->where('id', $id)
+            ->first() ?? abort(404);
+
+        $order->lines = DB::table('sales_order_lines')
+            ->where('organization_id', $order->organization_id)
+            ->where('order_id', $order->id)
+            ->orderBy('position')
+            ->get();
+
+        return view('sales::orders.show', ['order' => $order]);
+    }
+
+    public function webValidate(Request $request, string $id)
+    {
+        $this->changeStatus($request, $id, OrderStatus::Validated);
+
+        return redirect()->route('sales.orders.show', $id)->with('status', 'Commande validée.');
+    }
+
+    public function webCancel(Request $request, string $id)
+    {
+        $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
+        $this->changeStatus($request, $id, OrderStatus::Cancelled, $request->input('reason'));
+
+        return redirect()->route('sales.orders.show', $id)->with('status', 'Commande annulée.');
+    }
+    public function webIndex(Request $request)
+    {
+        $org = $this->orgId($request);
+        $orders = DB::table('sales_orders')
+            ->where('organization_id', $org)
+            ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
+            ->orderByDesc('created_at')->limit(50)->get();
+        return view('sales::orders.index', ['orders' => $orders, 'filters' => ['status' => $request->query('status')]]);
+    }
+
+    public function webShow(Request $request, string $id)
+    {
+        $order = DB::table('sales_orders')->where('organization_id', $this->orgId($request))->where('id', $id)->first() ?? abort(404);
+        $order->lines = DB::table('sales_order_lines')->where('organization_id', $order->organization_id)->where('order_id', $order->id)->orderBy('position')->get();
+        return view('sales::orders.show', ['order' => $order]);
+    }
+
+    public function webValidate(Request $request, string $id)
+    {
+        $this->changeStatus($request, $id, OrderStatus::Validated);
+        return redirect()->route('sales.orders.show', $id)->with('status', 'Commande validée.');
+    }
+
+    public function webCancel(Request $request, string $id)
+    {
+        $request->validate(['reason' => ['nullable', 'string', 'max:255']]);
+        $this->changeStatus($request, $id, OrderStatus::Cancelled, $request->input('reason'));
+        return redirect()->route('sales.orders.show', $id)->with('status', 'Commande annulée.');
+    }
 }
