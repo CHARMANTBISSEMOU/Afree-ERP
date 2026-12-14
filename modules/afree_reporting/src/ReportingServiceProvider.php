@@ -4,7 +4,14 @@ declare(strict_types=1);
 
 namespace Afree\Reporting;
 
+use Afree\Billing\Contracts\Events\CreditNoteIssued;
+use Afree\Billing\Contracts\Events\InvoiceOverdue;
 use Afree\Billing\Contracts\Events\InvoiceIssued;
+use Afree\Reporting\Application\Alert\ReviewOverdueInvoices;
+use Afree\Reporting\Listeners\RecordCreditNote;
+use Afree\Reporting\Listeners\RecordInvoiceOverdue;
+use Afree\Sales\Contracts\Events\OrderValidated;
+use Illuminate\Console\Scheduling\Schedule;
 use Afree\Billing\Contracts\Events\PaymentReceived;
 use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Contracts\Events\StockMovementRecorded;
@@ -34,6 +41,7 @@ final class ReportingServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__.'/../config/reporting.php', 'reporting');
         $this->app->bind(AlertRepository::class, DatabaseAlertRepository::class);
         $this->app->bind(AlertRuleSettingRepository::class, DatabaseAlertRuleSettingRepository::class);
     }
@@ -43,6 +51,7 @@ final class ReportingServiceProvider extends ServiceProvider
         $root = dirname(__DIR__);
         $this->loadMigrationsFrom($root.'/migrations');
         $this->loadViewsFrom($root.'/resources/views', 'reporting');
+        $this->loadTranslationsFrom($root.'/resources/lang', 'reporting');
         // Stocks est facultatif : ajouter un écouteur n’installe pas le module source.
         Event::listen(StockLevelLow::class, RecordStockLevelLow::class);
 
@@ -58,6 +67,21 @@ final class ReportingServiceProvider extends ServiceProvider
             Event::listen(InvoiceIssued::class, RecordInvoiceIssued::class);
         }
 
+        foreach ([
+            OrderValidated::class => RecordOrderValidated::class,
+            CreditNoteIssued::class => RecordCreditNote::class,
+            InvoiceOverdue::class => RecordInvoiceOverdue::class,
+        ] as $event => $listener) {
+            if (class_exists($event)) {
+                Event::listen($event, $listener);
+            }
+        }
+
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->call(fn () => $this->app->make(ReviewOverdueInvoices::class)->handle())
+                ->name('reporting.review-overdue')->hourly()->withoutOverlapping();
+        });
+
         // Recette uniquement : aucun evenement reel de Facturation ne sera simule en production.
         if ($this->app->environment('testing')) {
             Event::listen(FakePaymentReceived::class, RecordPaymentReceived::class);
@@ -71,6 +95,8 @@ final class ReportingServiceProvider extends ServiceProvider
             foreach (glob($root.'/routes/web/*.php') ?: [] as $file) {
                 Route::middleware('web')->group($file);
             }
+            Route::middleware('web')->group($root.'/routes/web.php');
+            Route::middleware('web')->prefix('api/v1/reporting')->group($root.'/routes/api.php');
         }
 
         if ($this->app->runningInConsole()) {

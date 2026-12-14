@@ -145,7 +145,9 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <a href="{{ route('afree.module.page','afree_org') }}">@include('afree::modules.photo-icon',['name' => 'organisation', 'size' => 20])<span>Organisation</span></a>
 @if($canManage)<a href="{{ route('afree.modules.index') }}">@include('afree::modules.photo-icon',['name' => 'extensions', 'size' => 20])<span>Télécharger les extensions</span></a><a href="{{ route('afree.modules.installed') }}">@include('afree::modules.photo-icon',['name' => 'extensions-installees', 'size' => 20])<span>Extensions installées</span></a>@endif
 @if(isset($allowed['afree_reports']))
+@if(!\Illuminate\Support\Facades\Route::has('reporting.reports.index') || $lifecycle->permitted($uid, $org, 'reporting.report.run'))
 <a href="{{ route('afree.module.page',['afree_reports','rapports']) }}">@include('afree::modules.photo-icon',['name' => 'rapports', 'size' => 20])<span>Consulter les rapports</span></a>
+@endif
 <a href="{{ route('afree.module.page',['afree_reports','alertes']) }}">@include('afree::modules.photo-icon',['name' => 'alertes', 'size' => 20])<span>Voir les alertes</span></a>
 @endif
 </nav>

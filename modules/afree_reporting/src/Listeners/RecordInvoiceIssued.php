@@ -8,6 +8,7 @@ use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Billing\Contracts\Events\InvoiceIssued;
 use Afree\Reporting\ReportingServiceProvider;
 use Afree\Reporting\Testing\FakeInvoiceIssued;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class RecordInvoiceIssued
@@ -45,7 +46,9 @@ final class RecordInvoiceIssued
                 'invoice_id' => $event->invoiceId,
                 'amount' => $amount,
                 'currency' => $event->currency,
-                'occurred_at' => $event->occurredAt,
+                'occurred_at' => Carbon::parse($event->occurredAt)->utc()->format('Y-m-d H:i:s'),
+                'issued_on' => $event instanceof InvoiceIssued ? $event->issueDate : null,
+                'invoice_number' => $event instanceof InvoiceIssued ? $event->invoiceNumber : null,
             ]);
         });
     }
