@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Afree\Purchase;
 
+use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Contracts\Services\StockReceiptCommand;
 use Afree\Purchase\Application\EloquentPurchaseOrderQuery;
 use Afree\Purchase\Application\EloquentPurchaseOrderStatusUpdater;
 use Afree\Purchase\Application\Ports\StockReceiver;
 use Afree\Purchase\Application\Ports\UnavailableStockReceiver;
+use Afree\Purchase\Application\ReorderSuggestions;
 use Afree\Purchase\Console\SyncPurchasePermissions;
 use Afree\Purchase\Contracts\Services\PurchaseOrderQuery;
 use Afree\Purchase\Contracts\Services\PurchaseOrderStatusUpdater;
 use Afree\Purchase\Infrastructure\InventoryStockReceiver;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -40,6 +43,7 @@ final class PurchaseServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom($root.'/migrations');
         $this->loadViewsFrom($root.'/resources/views', 'purchase');
         $this->loadTranslationsFrom($root.'/resources/lang', 'purchase');
+        Event::listen(StockLevelLow::class, [ReorderSuggestions::class, 'record']);
 
         if (! $this->app->routesAreCached()) {
             Route::middleware('web')->group($root.'/routes/web.php');

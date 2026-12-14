@@ -11,7 +11,19 @@ Module 6 d'Afree-ERP : commandes fournisseurs, approbation par seuils, et récep
 
 Les informations fournisseur et article sont obtenues par les contrats publics de Partenaires et Catalogue. Achats ne copie pas leurs référentiels et ne crée pas de clés étrangères vers leurs tables. Le rattachement au stock utilise le contrat public de Stock lorsqu'il est actif. Aucun flux vers Ventes ni facture fournisseur n'est créé par ce module.
 
-Les contrats `PurchaseOrderQuery` et `PurchaseOrderStatusUpdater` fournissent une lecture DTO et les transitions contrôlées (soumettre, approuver, annuler), sans setter d'état générique. Les événements publics `PurchaseOrderCreated`, `PurchaseOrderApproved`, `GoodsReceived` et `PurchaseOrderCancelled` sont envoyés après validation de la transaction. Les options de réapprovisionnement automatique et de demandes de prix restent hors de ce parcours de livraison.
+Les contrats `PurchaseOrderQuery` et `PurchaseOrderStatusUpdater` fournissent une lecture DTO et les transitions contrôlées (soumettre, approuver, annuler). Les événements publics `PurchaseOrderCreated`, `PurchaseOrderApproved`, `GoodsReceived` et `PurchaseOrderCancelled` sont envoyés après validation de la transaction.
+
+## Réapprovisionnement
+
+Le menu **Achats → Réapprovisionnement** et `GET /api/v1/purchase/reorder-suggestions` requièrent `purchase.order.read`. Le filtre `warehouse_id` accepte un entrepôt actif de l’organisation courante. Achats mémorise les couples article-entrepôt des événements `StockLevelLow` reçus depuis l’installation de la migration, puis relit les niveaux courants via `StockQuery`. Pour un article actif, la quantité proposée est le seuil moins le disponible après réservations, dans l’unité Catalogue et seulement si l’écart est strictement positif. Exemple : un seuil de 10 avec 4 unités disponibles propose 6 unités. Le stock attendu ne réduit pas cet écart. Une ancienne alerte soulagée disparaît de la liste. Les alertes antérieures à la migration apparaissent après une nouvelle émission de Stocks, par exemple lors du réenregistrement du seuil via Stocks.
+
+Stocks inactif ou absent renvoie `503 purchase.stock_unavailable`. Une réponse `200` avec une liste vide signifie qu’aucune alerte connue ne présente d’écart positif. La consultation ne crée aucune commande.
+
+## Demandes de prix
+
+Le menu **Achats → Demandes de prix** et les lectures de `/api/v1/purchase/quote-requests` requièrent `purchase.order.read`. Créer une demande, saisir une réponse et convertir une proposition requièrent aussi `purchase.order.create`. Les sélecteurs utilisent les fournisseurs actifs de Partenaires et les articles stockables actifs du Catalogue. Les quantités sont saisies dans l’unité Catalogue. Préparez la demande, transmettez-la par votre canal habituel puis saisissez chaque réponse avec les prix unitaires HT, la taxe et, le cas échéant, la référence fournisseur. Toutes les réponses d’une demande utilisent la même devise. Un fournisseur sans réponse enregistrée reste en attente.
+
+Le bouton **Retenir et créer une commande brouillon** reprend les quantités demandées et les prix du fournisseur retenu. La commande passe ensuite par la soumission et les règles d’approbation habituelles. Répéter la conversion du même fournisseur renvoie le brouillon déjà créé. Une sélection différente après conversion reçoit un conflit. Les réponses deviennent alors consultables en lecture seule.
 
 ## Permissions déclarées
 

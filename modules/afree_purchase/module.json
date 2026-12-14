@@ -56,6 +56,22 @@
       "route": "purchase.receipts.index",
       "permission": "purchase.receipt.create",
       "order": 40
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.reorder",
+      "label": "Réapprovisionnement",
+      "route": "purchase.reorder.index",
+      "permission": "purchase.order.read",
+      "order": 50
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.quotes",
+      "label": "Demandes de prix",
+      "route": "purchase.quotes.index",
+      "permission": "purchase.order.read",
+      "order": 60
     }
   ],
   "menus": [
@@ -86,6 +102,20 @@
       "route": "purchase.receipts.index",
       "permission": "purchase.receipt.create",
       "order": 43
+    },
+    {
+      "id": "purchase.reorder",
+      "label": "Réapprovisionnement",
+      "route": "purchase.reorder.index",
+      "permission": "purchase.order.read",
+      "order": 44
+    },
+    {
+      "id": "purchase.quotes",
+      "label": "Demandes de prix",
+      "route": "purchase.quotes.index",
+      "permission": "purchase.order.read",
+      "order": 45
     }
   ],
   "services": [
