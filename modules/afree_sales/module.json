@@ -25,6 +25,9 @@
     "sales.delivery.create",
     "sales.settings.update"
   ],
+  "services": [
+    "Afree\\Sales\\Contracts\\Services\\StockBridge"
+  ],
   "ui_extensions": [
     {
       "target": "sidebar.sales",
