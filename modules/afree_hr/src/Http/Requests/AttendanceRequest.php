@@ -18,7 +18,7 @@ final class AttendanceRequest extends FormRequest
     {
         return [
             // À renforcer quand le dossier employé (M1) existera : le dossier doit exister dans l'organisation.
-            'employee_id' => ['required', 'uuid'],
+            'employee_id' => ['nullable', 'uuid'],
         ];
     }
 }

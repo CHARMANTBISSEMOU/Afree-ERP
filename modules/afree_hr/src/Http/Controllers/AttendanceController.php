@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Hr\Http\Controllers;
 
 use Afree\Hr\Application\Attendance\AttendanceService;
+use Afree\Hr\Application\Attendance\EmployeeLookup;
 use Afree\Hr\Domain\Attendance\AttendanceException;
 use Afree\Hr\Http\Requests\AttendanceRequest;
 use Afree\Hr\Infrastructure\Models\AttendanceRecordModel;
@@ -15,7 +16,11 @@ use Illuminate\Http\JsonResponse;
 
 final class AttendanceController
 {
-    public function __construct(private readonly AttendanceGate $gate, private readonly AttendanceService $service) {}
+    public function __construct(
+        private readonly AttendanceGate $gate,
+        private readonly AttendanceService $service,
+        private readonly EmployeeLookup $employees,
+    ) {}
 
     public function checkIn(AttendanceRequest $request): JsonResponse
     {
@@ -33,9 +38,23 @@ final class AttendanceController
         $organizationId = (string) $request->attributes->get('organization_id');
         abort_unless($this->gate->allows($userId, $organizationId, AttendanceGate::WRITE), 403);
 
+        $requested = $request->validated('employee_id');
+        if ($requested !== null) {
+            // Pointage pour un tiers : opération administrative, droit réellement attribué exigé.
+            abort_unless($this->gate->grants($userId, $organizationId, AttendanceGate::CORRECT), 403);
+            $employeeId = (string) $requested;
+            if (! $this->employees->existsInOrganization($employeeId, $organizationId)) {
+                return $this->problem('Dossier RH introuvable dans cette organisation.', 404, 'hr.attendance.unknown_employee');
+            }
+        } else {
+            $employeeId = $this->employees->employeeIdForUser($userId, $organizationId);
+            if ($employeeId === null) {
+                return $this->problem('Aucun dossier RH n\'est associé à ce compte.', 403, 'hr.attendance.no_employee');
+            }
+        }
+
         // L'heure vient du serveur, jamais du client.
         $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $employeeId = (string) $request->validated('employee_id');
 
         try {
             $record = $in
@@ -44,15 +63,20 @@ final class AttendanceController
         } catch (AttendanceException $e) {
             $status = $e->errorCode === 'hr.attendance.invalid_order' ? 422 : 409;
 
-            return response()->json([
-                'type' => 'about:blank',
-                'title' => $e->getMessage(),
-                'status' => $status,
-                'code' => $e->errorCode,
-            ], $status)->header('Content-Type', 'application/problem+json');
+            return $this->problem($e->getMessage(), $status, $e->errorCode);
         }
 
         return response()->json(['data' => $this->payload($record)], $in ? 201 : 200);
+    }
+
+    private function problem(string $title, int $status, string $code): JsonResponse
+    {
+        return response()->json([
+            'type' => 'about:blank',
+            'title' => $title,
+            'status' => $status,
+            'code' => $code,
+        ], $status)->header('Content-Type', 'application/problem+json');
     }
 
     /** @return array<string, mixed> */

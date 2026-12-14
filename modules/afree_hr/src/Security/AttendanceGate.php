@@ -39,6 +39,12 @@ final class AttendanceGate
         return $this->context->permits($userId, $organizationId, ModuleLifecycle::permission(HrServiceProvider::MODULE_ID));
     }
 
+    /** Droit réellement attribué, sans repli sur la permission du module (opérations administratives). */
+    public function grants(int $userId, string $organizationId, string $code): bool
+    {
+        return $this->context->permits($userId, $organizationId, $code);
+    }
+
     private function codeExists(string $code): bool
     {
         return $this->known[$code] ??= DB::table('base_permissions')->where('code', $code)->exists();
