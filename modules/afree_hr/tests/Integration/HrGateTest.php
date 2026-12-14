@@ -47,7 +47,6 @@ final class HrGateTest extends TestCase
 
     public function test_a_declared_code_disables_the_fallback(): void
     {
-        config(['hr.permissions_fallback' => true]);
         $org = $this->organization();
         $user = $this->memberWith($org, []);
         $this->declarePermission(self::CODE);

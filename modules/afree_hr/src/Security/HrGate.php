@@ -9,9 +9,19 @@ use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Hr\HrServiceProvider;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Concepts POO / PHP utilisés :
+ * - Constante de classe CODES : la liste des permissions que le module déclare, au format module.ressource.action.
+ * - Injection de dépendances : le constructeur reçoit OrganizationContext, que Laravel fournit tout seul.
+ * - Cache dans une propriété ($known) : on ne demande à la base qu'une fois si un code existe.
+ *
+ * Repli en attendant le socle : tant qu'un code n'est pas déclaré dans la table des permissions du socle,
+ * le droit d'accès général au module RH suffit. Dès que le code est déclaré, seul le droit précis compte.
+ * Le repli se coupe avec config('hr.permissions_fallback', false) = false.
+ */
 final class HrGate
 {
-    /** @var list<string> Permissions owned by the departments and teams block. */
+    /** @var list<string> Codes que le module déclare. Cette liste doit rester identique à celle de module.json. */
     public const CODES = [
         'hr.department.read', 'hr.department.create', 'hr.department.update', 'hr.department.delete',
         'hr.team.read', 'hr.team.create', 'hr.team.update', 'hr.team.delete',
@@ -29,15 +39,11 @@ final class HrGate
             return true;
         }
 
-        if (! config('hr.permissions_fallback', false) || $this->codeExists($code)) {
+        if (str_starts_with($code, 'hr.leave.') || ! config('hr.permissions_fallback', false) || $this->codeExists($code)) {
             return false;
         }
 
-        return $this->context->permits(
-            $userId,
-            $organizationId,
-            ModuleLifecycle::permission(HrServiceProvider::MODULE_ID),
-        );
+        return $this->context->permits($userId, $organizationId, ModuleLifecycle::permission(HrServiceProvider::MODULE_ID));
     }
 
     private function codeExists(string $code): bool

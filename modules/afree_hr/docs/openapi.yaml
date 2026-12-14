@@ -149,6 +149,8 @@ paths:
         '403': {description: Permission refusée ou dossier absent}
         '422': {description: Période, chevauchement ou solde invalide}
   /leaves/{leaveRequest}/approve:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       summary: Approuver une demande après vérification du périmètre
       responses:
@@ -157,6 +159,8 @@ paths:
         '404': {description: Demande absente de l'organisation}
         '422': {description: Transition ou solde invalide}
   /leaves/{leaveRequest}/reject:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       summary: Refuser une demande après vérification du périmètre
       requestBody:
@@ -174,6 +178,8 @@ paths:
         '404': {description: Demande absente de l'organisation}
         '422': {description: Transition invalide ou motif absent}
   /leaves/{leaveRequest}/history:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
     get:
       summary: Lire l'historique d'une demande autorisée
       responses:

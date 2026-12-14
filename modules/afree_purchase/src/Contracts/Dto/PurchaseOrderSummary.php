@@ -24,5 +24,8 @@ final readonly class PurchaseOrderSummary
         public string $totalTax,
         public string $totalInclTax,
         public array $lines = [],
+        public ?string $expectedDeliveryDate = null,
+        public ?string $paymentTermId = null,
+        public ?int $paymentTermDays = null,
     ) {}
 }

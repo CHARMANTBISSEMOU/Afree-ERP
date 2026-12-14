@@ -12,6 +12,7 @@ use Afree\Purchase\Domain\MoneyCalculator;
 use Afree\Purchase\Domain\PurchaseDomainException;
 use Afree\Purchase\Domain\PurchaseOrderStateMachine;
 use Afree\Purchase\Domain\PurchaseOrderStatus;
+use Afree\Purchase\Contracts\Events\GoodsReceived;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrder;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderLine;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderStatusHistory;
@@ -235,6 +236,8 @@ final class PurchaseReceiptService
                     $receiptLine->update(['stock_movement_reference' => $movementRef]);
                 }
             }
+
+            event(new GoodsReceived($organizationId, $order->id, $receipt->id, $receipt->reference, $actorId));
 
             return ['receipt' => $receipt->load('lines'), 'replayed' => false];
         });

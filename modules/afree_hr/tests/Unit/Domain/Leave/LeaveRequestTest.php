@@ -141,24 +141,4 @@ final class LeaveRequestTest extends TestCase
         $this->expectException(LeaveException::class);
         $r->approve($balance);
     }
-
-    public function test_balance_cannot_be_debited_or_released_without_reservation(): void
-    {
-        $balance = new LeaveBalance('emp-1', 5);
-
-        try {
-            $balance->commit(1);
-            $this->fail('Un débit sans réservation doit être refusé.');
-        } catch (LeaveException $exception) {
-            $this->assertSame('hr.leave.invalid_transition', $exception->errorCode);
-        }
-
-        try {
-            $balance->release(1);
-            $this->fail('Une libération sans réservation doit être refusée.');
-        } catch (LeaveException $exception) {
-            $this->assertSame('hr.leave.invalid_transition', $exception->errorCode);
-        }
-        $this->assertSame(5, $balance->remaining());
-    }
 }

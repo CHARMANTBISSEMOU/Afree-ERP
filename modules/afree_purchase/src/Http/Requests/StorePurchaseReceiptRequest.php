@@ -8,6 +8,16 @@ use Illuminate\Foundation\Http\FormRequest;
 
 final class StorePurchaseReceiptRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        $lines = $this->input('lines', []);
+        if (is_array($lines)) {
+            $lines = array_filter($lines, static fn (mixed $line): bool => ! is_array($line)
+                || (isset($line['quantity']) && trim((string) $line['quantity']) !== ''));
+            $this->merge(['lines' => array_values($lines)]);
+        }
+    }
+
     public function authorize(): bool
     {
         return true;

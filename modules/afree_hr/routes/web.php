@@ -12,6 +12,7 @@ Route::middleware(['web','auth',RequireActiveOrganization::class.':afree.modules
  Route::get('/employees/{employee}',[EmployeePageController::class,'show'])->whereUuid('employee')->name('employees.show');
  Route::get('/leaves',[LeavePageController::class,'index'])->name('leaves.index');
  Route::post('/leaves',[LeaveController::class,'store'])->name('leaves.store');
- Route::post('/leaves/{leaveRequest}/approve',[LeaveController::class,'approve'])->name('leaves.approve');
- Route::post('/leaves/{leaveRequest}/reject',[LeaveController::class,'reject'])->name('leaves.reject');
+ Route::post('/leaves/{leaveRequest}/approve',[LeaveController::class,'approve'])->whereUuid('leaveRequest')->name('leaves.approve');
+ Route::get('/leaves/{leaveRequest}/history',[LeaveController::class,'history'])->whereUuid('leaveRequest')->name('leaves.history');
+ Route::post('/leaves/{leaveRequest}/reject',[LeaveController::class,'reject'])->whereUuid('leaveRequest')->name('leaves.reject');
 });

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Afree\Hr\Http\Controllers;
 
 use Afree\Hr\Application\Attendance\EmployeeLookup;
-use Afree\Hr\Contracts\Services\LeaveScope;
+use Afree\Hr\Infrastructure\TeamEmployeeScope;
 use Afree\Hr\Infrastructure\Models\LeaveBalance;
 use Afree\Hr\Infrastructure\Models\Employee;
 use Afree\Hr\Infrastructure\Models\LeaveRequest;
@@ -18,7 +18,7 @@ final class LeavePageController
     public function __construct(
         private readonly HrGate $gate,
         private readonly EmployeeLookup $employees,
-        private readonly LeaveScope $scope,
+        private readonly TeamEmployeeScope $scope,
     ) {}
 
     public function index(Request $request)
@@ -61,6 +61,7 @@ final class LeavePageController
             'requests' => $requests,
             'managedRequests' => $managedRequests,
             'managedEmployees' => $managedEmployees,
+            'canReadHistory' => $this->gate->allows($userId, $organizationId, 'hr.leave.history'),
             'canSubmit' => $employeeId !== null
                 && $this->gate->allows($userId, $organizationId, 'hr.leave.request'),
             'types' => LeaveType::query()

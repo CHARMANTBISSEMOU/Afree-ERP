@@ -15,6 +15,7 @@ final class LeaveRequest
         private string $status = 'pending',
     ) {}
 
+    /** Reconstruit une demande déjà enregistrée (lecture en base). */
     public static function restore(
         string $employeeId,
         DateTimeImmutable $from,

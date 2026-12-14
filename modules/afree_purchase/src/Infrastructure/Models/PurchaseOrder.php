@@ -23,6 +23,9 @@ final class PurchaseOrder extends Model
         'supplier_name_snapshot',
         'status',
         'currency',
+        'expected_delivery_date',
+        'payment_term_id',
+        'payment_term_days',
         'total_excl_tax',
         'total_tax',
         'total_incl_tax',
@@ -41,6 +44,8 @@ final class PurchaseOrder extends Model
         return [
             'status' => PurchaseOrderStatus::class,
             'required_approvals' => 'integer',
+            'expected_delivery_date' => 'date',
+            'payment_term_days' => 'integer',
             'approved_by' => 'integer',
             'created_by' => 'integer',
             'updated_by' => 'integer',

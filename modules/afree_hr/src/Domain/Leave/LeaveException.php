@@ -30,11 +30,6 @@ final class LeaveException extends \DomainException
         return new self('Une demande existe déjà sur cette période.', 'hr.leave.overlapping_request');
     }
 
-    public static function decisionNoteRequired(): self
-    {
-        return new self('Un motif est obligatoire pour refuser une demande.', 'hr.leave.decision_note_required');
-    }
-
     public static function wrongEmployeeBalance(): self
     {
         return new self('Le solde de congés appartient à un autre employé.', 'hr.leave.wrong_employee_balance');

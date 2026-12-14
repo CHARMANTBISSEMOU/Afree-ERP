@@ -43,7 +43,7 @@
                 <td>{{ $managedEmployees->get($leave->employee_id)?->full_name ?? $leave->employee_id }}</td>
                 <td>{{ $leave->starts_on->format('Y-m-d') }} - {{ $leave->ends_on->format('Y-m-d') }}</td>
                 <td>{{ $leave->days }}</td>
-                <td>{{ $leave->reason }}</td>
+                <td>{{ $leave->reason }} @if ($canReadHistory)<a href="{{ route('hr.leaves.history', $leave->id) }}">{{ __('hr::hr.leaves.history') }}</a>@endif</td>
                 <td>
                     <form method="post" action="{{ route('hr.leaves.approve', $leave->id) }}" style="display:inline">
                         @csrf
@@ -80,7 +80,7 @@
                     <tr>
                         <td>{{ $leave->starts_on->format('Y-m-d') }} - {{ $leave->ends_on->format('Y-m-d') }}</td>
                         <td>{{ $leave->days }}</td>
-                        <td>{{ __('hr::hr.leaves.statuses.' . $leave->status) }}</td>
+                        <td>{{ __('hr::hr.leaves.statuses.' . $leave->status) }} @if ($canReadHistory)<a href="{{ route('hr.leaves.history', $leave->id) }}">{{ __('hr::hr.leaves.history') }}</a>@endif</td>
                     </tr>
                 @endforeach
             </tbody>

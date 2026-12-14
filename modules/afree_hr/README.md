@@ -1,7 +1,5 @@
 # Afree-ERP — Module Ressources humaines (M1)
 
-Le bloc Congés (M3), ses règles métier, son API et ses limites d'intégration sont documentés dans [docs/conges.md](docs/conges.md).
-
 M1 couvre les dossiers du personnel : employés, postes, contrats, liaison facultative avec un compte existant, pièces contractuelles privées, événements et écran de consultation.
 
 ## Périmètre livré
