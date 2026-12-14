@@ -79,7 +79,8 @@
     "Afree\\Partners\\Contracts\\Services\\CustomerQuery",
     "Afree\\Partners\\Contracts\\Services\\SupplierQuery",
     "Afree\\Partners\\Contracts\\Services\\PartnerSearch",
-    "Afree\\Partners\\Contracts\\Services\\CustomerCommand"
+    "Afree\\Partners\\Contracts\\Services\\CustomerCommand",
+    "Afree\\Partners\\Contracts\\Services\\PaymentTermQuery"
   ],
   "events": [
     "partners.customer.created",
