@@ -1,0 +1,138 @@
+openapi: 3.1.0
+info:
+  title: Afree-ERP — API Facturation (Paiements et Impayés)
+  version: 0.1.0
+  description: >
+    API REST du lot Paiements & Impayés (Mbunan — module afree_billing).
+    Toutes les routes exigent une session authentifiée, une organisation active,
+    le module afree_billing activé et les permissions billing.payment.*.
+paths:
+  /api/v1/billing/payments:
+    get:
+      summary: Lister les paiements clients de l'organisation active
+      parameters:
+        - in: query
+          name: customer_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: method_code
+          schema: { type: string, enum: [cash, bank_transfer, check, mobile_money] }
+        - in: query
+          name: unallocated_only
+          schema: { type: boolean }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200': { description: Liste des paiements clients }
+        '401': { description: Authentification requise (Problem Details) }
+        '403': { description: Permission billing.payment.read manquante }
+        '404': { description: Module afree_billing inactif }
+    post:
+      summary: Enregistrer un paiement client manuel avec imputation optionnelle
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 120 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, payment_date, method_code, amount, currency, idempotency_key]
+              properties:
+                customer_id: { type: string, format: uuid }
+                payment_date: { type: string, format: date }
+                method_code: { type: string, enum: [cash, bank_transfer, check, mobile_money] }
+                amount: { type: integer, minimum: 1 }
+                currency: { type: string, enum: [XAF, XOF, EUR, USD] }
+                reference: { type: string, nullable: true, maxLength: 120 }
+                idempotency_key: { type: string, minLength: 1, maxLength: 120 }
+                notes: { type: string, nullable: true, maxLength: 1000 }
+                allocations:
+                  type: array
+                  items:
+                    type: object
+                    required: [invoice_id, amount]
+                    properties:
+                      invoice_id: { type: string, format: uuid }
+                      amount: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Paiement enregistré et événement PaymentReceived publié après commit }
+        '200': { description: Rejeu idempotent (paiement déjà enregistré restitué sans doublon) }
+        '403': { description: Permission billing.payment.create manquante }
+        '409': { description: Dépassement de solde, facture non payable ou conflit métier }
+        '422': { description: Paramètres invalides, devise ou client incohérent }
+  /api/v1/billing/payments/{payment}:
+    get:
+      summary: Consulter le détail d'un paiement et ses imputations
+      parameters:
+        - in: path
+          name: payment
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Détail du paiement }
+        '404': { description: Paiement introuvable dans l'organisation active }
+  /api/v1/billing/payments/{payment}/allocations:
+    post:
+      summary: Imputer le reste disponible d'un paiement sur des factures ouvertes
+      parameters:
+        - in: path
+          name: payment
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [allocations]
+              properties:
+                allocations:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [invoice_id, amount]
+                    properties:
+                      invoice_id: { type: string, format: uuid }
+                      amount: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Imputation enregistrée et soldes mis à jour }
+        '409': { description: Dépassement du reste disponible, dépassement de facture ou doublon }
+        '422': { description: Client ou devise incohérent }
+  /api/v1/billing/receivables:
+    get:
+      summary: Lister les impayés ou factures en retard de l'organisation
+      parameters:
+        - in: query
+          name: customer_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: overdue_only
+          schema: { type: boolean }
+        - in: query
+          name: as_of
+          schema: { type: string, format: date }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+      responses:
+        '200': { description: Liste des factures impayées }
+  /api/v1/billing/receivables/detect-overdue:
+    post:
+      summary: Détecter les factures échues et publier InvoiceOverdue (dédupliqué)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                as_of: { type: string, format: date }
+      responses:
+        '200': { description: Nombre et liste des nouveaux événements publiés }
