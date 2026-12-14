@@ -14,6 +14,9 @@ use Afree\Purchase\Domain\MoneyCalculator;
 use Afree\Purchase\Domain\PurchaseDomainException;
 use Afree\Purchase\Domain\PurchaseOrderStateMachine;
 use Afree\Purchase\Domain\PurchaseOrderStatus;
+use Afree\Purchase\Contracts\Events\PurchaseOrderCreated;
+use Afree\Purchase\Contracts\Events\PurchaseOrderApproved;
+use Afree\Purchase\Contracts\Events\PurchaseOrderCancelled;
 use Afree\Purchase\Infrastructure\Models\ApprovalRule;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrder;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderApproval;
@@ -34,7 +37,7 @@ final class PurchaseOrderService
         private readonly UnitQuery $units,
     ) {}
 
-    public function list(string $organizationId, ?string $status = null, int $perPage = 25): LengthAwarePaginator
+    public function list(string $organizationId, ?string $status = null, int $perPage = 25, ?string $supplierId = null, ?string $from = null, ?string $to = null): LengthAwarePaginator
     {
         $query = PurchaseOrder::query()
             ->where('organization_id', $organizationId)
@@ -45,8 +48,29 @@ final class PurchaseOrderService
         if ($status !== null && $status !== 'all') {
             $query->where('status', $status);
         }
+        if ($supplierId !== null && $supplierId !== '') {
+            $query->where('supplier_id', $supplierId);
+        }
+        if ($from !== null && $from !== '') {
+            $query->whereDate('created_at', '>=', $from);
+        }
+        if ($to !== null && $to !== '') {
+            $query->whereDate('created_at', '<=', $to);
+        }
 
         return $query->paginate($perPage)->withQueryString();
+    }
+
+    public function listReceivable(string $organizationId, int $perPage = 25): LengthAwarePaginator
+    {
+        return PurchaseOrder::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('status', [PurchaseOrderStatus::Open->value, PurchaseOrderStatus::PartiallyReceived->value])
+            ->withCount('lines')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($perPage)
+            ->withQueryString();
     }
 
     public function findForOrganization(string $organizationId, string $orderId): PurchaseOrder
@@ -77,6 +101,7 @@ final class PurchaseOrderService
         string $currency,
         array $lines,
         int $actorId,
+        ?string $expectedDeliveryDate = null,
     ): PurchaseOrder {
         if ($lines === []) {
             throw new PurchaseDomainException(
@@ -107,6 +132,13 @@ final class PurchaseOrderService
                 throw new PurchaseDomainException(
                     'purchase.product_not_found',
                     'Article introuvable ou archivé dans l’organisation active.',
+                    422
+                );
+            }
+            if (! $product->isStockable()) {
+                throw new PurchaseDomainException(
+                    'purchase.product_not_stockable',
+                    'Seuls les articles stockables ou consommables peuvent être commandés dans ce parcours de réception.',
                     422
                 );
             }
@@ -147,6 +179,7 @@ final class PurchaseOrderService
             $organizationId,
             $supplier,
             $normalizedCurrency,
+            $expectedDeliveryDate,
             $totalExclTax,
             $totalTax,
             $totalInclTax,
@@ -160,6 +193,9 @@ final class PurchaseOrderService
                 'supplier_name_snapshot' => $supplier->name,
                 'status' => PurchaseOrderStatus::Draft,
                 'currency' => $normalizedCurrency,
+                'expected_delivery_date' => $expectedDeliveryDate,
+                'payment_term_id' => $supplier->paymentTermId,
+                'payment_term_days' => $supplier->paymentTermDays,
                 'total_excl_tax' => $totalExclTax,
                 'total_tax' => $totalTax,
                 'total_incl_tax' => $totalInclTax,
@@ -176,6 +212,7 @@ final class PurchaseOrderService
             }
 
             $this->recordHistory($organizationId, $order->id, null, PurchaseOrderStatus::Draft, $actorId, 'Création du brouillon');
+            event(new PurchaseOrderCreated($organizationId, $order->id, $order->reference, $actorId));
 
             return $order->load(['lines', 'statusHistory']);
         });
@@ -301,6 +338,7 @@ final class PurchaseOrderService
                     $actorId,
                     $reason ?? 'Commande approuvée'
                 );
+                event(new PurchaseOrderApproved($organizationId, $order->id, $order->reference, $actorId));
             } else {
                 $order->update([
                     'updated_by' => $actorId,
@@ -333,6 +371,7 @@ final class PurchaseOrderService
                 $actorId,
                 $reason ?? 'Commande annulée'
             );
+            event(new PurchaseOrderCancelled($organizationId, $order->id, $order->reference, $actorId));
 
             return $order->refresh()->load(['lines', 'approvals', 'statusHistory']);
         });

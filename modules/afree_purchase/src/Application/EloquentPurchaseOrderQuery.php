@@ -39,6 +39,9 @@ final class EloquentPurchaseOrderQuery implements PurchaseOrderQuery
             totalExclTax: MoneyCalculator::format((string) $order->total_excl_tax, 2),
             totalTax: MoneyCalculator::format((string) $order->total_tax, 2),
             totalInclTax: MoneyCalculator::format((string) $order->total_incl_tax, 2),
+            expectedDeliveryDate: $order->expected_delivery_date?->toDateString(),
+            paymentTermId: $order->payment_term_id,
+            paymentTermDays: $order->payment_term_days !== null ? (int) $order->payment_term_days : null,
             lines: $order->lines->map(static fn (PurchaseOrderLine $l): PurchaseOrderLineSummary => new PurchaseOrderLineSummary(
                 id: $l->id,
                 lineNumber: $l->line_number,

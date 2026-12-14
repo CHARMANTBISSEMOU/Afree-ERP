@@ -48,6 +48,72 @@ paths:
       description: Droits requis, l'ouverture du module et `partners.supplier.read`. Fiches ayant le rôle fournisseur, actives par défaut.
       parameters: *parameters
       responses: *responses
+  /clients/export:
+    get:
+      operationId: exportCustomersCsv
+      summary: Exporter les clients au format CSV
+      description: |
+        Nécessite une session authentifiée, une organisation active, le module Partenaires actif et `partners.customer.read`.
+        Applique les mêmes filtres et le même tri que `GET /clients`. La pagination (`page`, `per_page`) est ignorée : toutes les fiches correspondantes sont exportées.
+        Limite : 10 000 fiches par téléchargement ; au-delà, la réponse est 422 et les filtres doivent être affinés. Limitation : 10 téléchargements par minute et par utilisateur.
+        Le CSV est encodé en UTF-8 avec BOM et utilise le séparateur `;`. Les cellules textuelles dangereuses pour les tableurs sont neutralisées.
+      parameters:
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/state' }
+        - { $ref: '#/components/parameters/category_id' }
+        - { $ref: '#/components/parameters/sort' }
+        - { $ref: '#/components/parameters/direction' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/per_page' }
+      responses:
+        '200':
+          description: Fichier CSV des clients correspondant aux filtres.
+          headers:
+            Content-Disposition:
+              description: Nom du fichier à télécharger.
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /fournisseurs/export:
+    get:
+      operationId: exportSuppliersCsv
+      summary: Exporter les fournisseurs au format CSV
+      description: |
+        Nécessite une session authentifiée, une organisation active, le module Partenaires actif et `partners.supplier.read`.
+        Applique les mêmes filtres et le même tri que `GET /fournisseurs`. La pagination (`page`, `per_page`) est ignorée : toutes les fiches correspondantes sont exportées.
+        Limite : 10 000 fiches par téléchargement ; au-delà, la réponse est 422 et les filtres doivent être affinés. Limitation : 10 téléchargements par minute et par utilisateur.
+        Le CSV est encodé en UTF-8 avec BOM et utilise le séparateur `;`. Les cellules textuelles dangereuses pour les tableurs sont neutralisées.
+      parameters:
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/state' }
+        - { $ref: '#/components/parameters/category_id' }
+        - { $ref: '#/components/parameters/sort' }
+        - { $ref: '#/components/parameters/direction' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/per_page' }
+      responses:
+        '200':
+          description: Fichier CSV des fournisseurs correspondant aux filtres.
+          headers:
+            Content-Disposition:
+              description: Nom du fichier à télécharger.
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /import:
     post:
       operationId: importPartners

@@ -13,6 +13,7 @@
   "permissions": [
     "reporting.dashboard.read",
     "reporting.alert.read",
-    "reporting.rule.manage"
+    "reporting.rule.manage",
+    "reporting.kpi.read"
   ]
 }

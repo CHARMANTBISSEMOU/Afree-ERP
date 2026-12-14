@@ -40,6 +40,38 @@
       "route": "purchase.approval_rules.index",
       "permission": "purchase.approval.manage",
       "order": 20
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.approvals",
+      "label": "Approbations",
+      "route": "purchase.approvals.index",
+      "permission": "purchase.order.approve",
+      "order": 30
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.receipts",
+      "label": "Réceptions",
+      "route": "purchase.receipts.index",
+      "permission": "purchase.receipt.create",
+      "order": 40
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.reorder",
+      "label": "Réapprovisionnement",
+      "route": "purchase.reorder.index",
+      "permission": "purchase.order.read",
+      "order": 50
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.quotes",
+      "label": "Demandes de prix",
+      "route": "purchase.quotes.index",
+      "permission": "purchase.order.read",
+      "order": 60
     }
   ],
   "menus": [
@@ -56,16 +88,45 @@
       "route": "purchase.approval_rules.index",
       "permission": "purchase.approval.manage",
       "order": 41
+    },
+    {
+      "id": "purchase.approvals",
+      "label": "Approbations",
+      "route": "purchase.approvals.index",
+      "permission": "purchase.order.approve",
+      "order": 42
+    },
+    {
+      "id": "purchase.receipts",
+      "label": "Réceptions",
+      "route": "purchase.receipts.index",
+      "permission": "purchase.receipt.create",
+      "order": 43
+    },
+    {
+      "id": "purchase.reorder",
+      "label": "Réapprovisionnement",
+      "route": "purchase.reorder.index",
+      "permission": "purchase.order.read",
+      "order": 44
+    },
+    {
+      "id": "purchase.quotes",
+      "label": "Demandes de prix",
+      "route": "purchase.quotes.index",
+      "permission": "purchase.order.read",
+      "order": 45
     }
   ],
   "services": [
-    "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderQuery"
+    "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderQuery",
+    "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderStatusUpdater"
   ],
   "events": [
-    "purchase.order.submitted",
+    "purchase.order.created",
     "purchase.order.approved",
     "purchase.order.cancelled",
-    "purchase.receipt.validated"
+    "purchase.goods.received"
   ],
   "openapi": "docs/openapi.yaml"
 }
