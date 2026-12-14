@@ -311,6 +311,11 @@ final class UiExtensionsTest extends TestCase
 
         $this->assertSame(1, substr_count($adminNav, '/espace/afree_partners/clients'));
         $this->assertSame(1, substr_count($adminNav, '/espace/afree_partners/fournisseurs'));
+        $this->assertMatchesRegularExpression('/data-nav-section="relation-client"[^>]*>[^\n]*Relation client(?:(?!data-nav-section=).)*?data-ui-menu="partners\.customers".*?onglets\/clients\.webp/s', $adminNav);
+        $this->assertMatchesRegularExpression('/data-nav-section="achats-stocks"[^>]*>[^\n]*Achats et stocks(?:(?!data-nav-section=).)*?data-ui-menu="partners\.suppliers".*?onglets\/fournisseurs\.webp/s', $adminNav);
+        $this->assertStringNotContainsString('data-ui-menus', $adminNav);
+        $this->assertStringNotContainsString('Ajouter un client', $adminNav);
+        $this->assertStringNotContainsString('Ajouter un fournisseur', $adminNav);
 
         // 2. Compte autorisé uniquement sur Clients : 1 fois Clients, 0 fois Fournisseurs.
         $clientsHtml = $this->actingAs($customersOnly)->withSession(['organization_id' => $orgId])
