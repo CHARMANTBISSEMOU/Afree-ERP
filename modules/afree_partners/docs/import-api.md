@@ -65,3 +65,5 @@ si deux confirmations arrivent en même temps, la seconde attend, relit l'aperç
 - `src/PartnersServiceProvider.php` déclare `partners:purge-imports` (M2-A).
 - `module.json` : `"schedules": [ { "command": "partners:purge-imports", "cron": "0 * * * *" } ]` (M2-E).
 - `docs/openapi.yaml` décrit `/import`, `/import/{id}/confirm` et `/import/{id}/errors` (M2-C).
+
+Le module enregistre la purge toutes les heures dans le planificateur Laravel. En deploiement, lancer `php artisan schedule:run` chaque minute.

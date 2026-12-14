@@ -18,6 +18,8 @@ final readonly class UiMenuItem
         public ?string $permission = null,
         public int $order = 100,
         public array $children = [],
+        public ?string $section = null,
+        public ?string $icon = null,
     ) {}
 
     public function url(): ?string

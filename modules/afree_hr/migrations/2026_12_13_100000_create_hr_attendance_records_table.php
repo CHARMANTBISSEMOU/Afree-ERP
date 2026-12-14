@@ -32,7 +32,7 @@ return new class extends Migration
         // (même si deux requêtes arrivent en même temps). Index partiel : PostgreSQL et SQLite.
         DB::statement(
             'CREATE UNIQUE INDEX hr_attendance_one_open_unique '
-            . 'ON hr_attendance_records (organization_id, employee_id) WHERE check_out_at IS NULL'
+            .'ON hr_attendance_records (organization_id, employee_id) WHERE check_out_at IS NULL'
         );
 
         // SQLite ne sait pas ajouter une contrainte après coup : ces règles sont aussi

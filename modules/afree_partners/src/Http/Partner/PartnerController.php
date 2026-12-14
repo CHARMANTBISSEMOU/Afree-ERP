@@ -9,13 +9,14 @@ use Afree\Partners\Application\Partner\ArchivePartner;
 use Afree\Partners\Application\Partner\CreatePartner;
 use Afree\Partners\Application\Partner\ReactivatePartner;
 use Afree\Partners\Application\Partner\UpdatePartner;
+use Afree\Partners\Application\Referential\UserDirectoryGateway;
 use Afree\Partners\Domain\Partner\DuplicatePartner;
 use Afree\Partners\Domain\Partner\Partner;
 use Afree\Partners\Domain\Partner\PartnerRuleViolation;
+use Afree\Partners\Listeners\UnassignDeactivatedSalesRep;
 use Afree\Partners\Security\PartnersGate;
 use Afree\Partners\Security\PartnersSchema;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -70,11 +71,15 @@ final class PartnerController
 
     public function show(Request $request, string $partner): View|JsonResponse
     {
-        $model = $this->find($request, $partner);
-        abort_unless($this->gate->allowsAny($this->userId($request), $this->org($request), 'read', $model->roles()), 403);
+        $org = $this->org($request);
+        $model = $this->reconcileSalesRep($this->find($request, $partner), $org);
+        abort_unless($this->gate->allowsAny($this->userId($request), $org, 'read', $model->roles()), 403);
         if ($request->expectsJson()) {
             return (new PartnerResource($model))->response();
         }
+
+        $directory = app(UserDirectoryGateway::class);
+        $showSalesRep = $directory->isAvailable($org);
 
         return view('partners::fiche.show', [
             'partner' => $model,
@@ -82,12 +87,17 @@ final class PartnerController
             'canReadSupplier' => $model->is_supplier && $this->can($request, 'read', ['supplier']),
             'canUpdate' => ! $model->isArchived() && $this->can($request, 'update', $model->roles()),
             'canArchive' => $this->can($request, 'archive', $model->roles()),
+            'showSalesRep' => $showSalesRep,
+            'salesRep' => $showSalesRep && $model->sales_rep_user_id !== null
+                ? $directory->findActiveUser($org, $model->sales_rep_user_id)
+                : null,
         ]);
     }
 
     public function edit(Request $request, string $partner): View|Response
     {
-        $model = $this->find($request, $partner);
+        $org = $this->org($request);
+        $model = $this->reconcileSalesRep($this->find($request, $partner), $org);
         abort_unless($this->can($request, 'update', $model->roles()), 403);
         if (! PartnersSchema::canSaveContacts()) {
             return PartnersSchema::unavailable($request);
@@ -164,6 +174,29 @@ final class PartnerController
     private function find(Request $request, string $id): Partner
     {
         return Partner::query()->forOrganization($this->org($request))->findOrFail($id);
+    }
+
+    /**
+     * Tant que le socle n'émet pas encore systématiquement UserDeactivated lors de la désactivation
+     * d'un membre dans base_memberships, vérifie que le responsable affecté est toujours actif.
+     */
+    private function reconcileSalesRep(Partner $partner, string $organizationId): Partner
+    {
+        if ($partner->sales_rep_user_id === null) {
+            return $partner;
+        }
+
+        $directory = app(UserDirectoryGateway::class);
+        if (! $directory->isAvailable($organizationId)) {
+            return $partner;
+        }
+
+        if (! $directory->existsInOrganization($organizationId, $partner->sales_rep_user_id)) {
+            app(UnassignDeactivatedSalesRep::class)->unassign($organizationId, $partner->sales_rep_user_id);
+            $partner->sales_rep_user_id = null;
+        }
+
+        return $partner;
     }
 
     /** @param list<string> $roles */
