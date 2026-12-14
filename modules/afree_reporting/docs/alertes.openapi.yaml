@@ -1,0 +1,96 @@
+# Fragment OpenAPI du lot « alertes » : à fusionner dans docs/openapi.yaml du module.
+openapi: 3.0.3
+info:
+  title: Afree-ERP, Pilotage, réglages des alertes
+  version: 1.0.0
+paths:
+  /espace/afree_reporting/notification-rules:
+    get:
+      summary: Lister les réglages des règles d'alerte de l'organisation courante
+      description: Permission requise, reporting.alert.read. Les valeurs par défaut sont renvoyées pour une règle jamais réglée.
+      responses:
+        '200':
+          description: Les deux règles d'alerte.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AlertRule'
+        '401':
+          description: Utilisateur non connecté.
+        '403':
+          description: Pas membre de l'organisation, ou permission manquante.
+  /espace/afree_reporting/notification-rules/{code}:
+    put:
+      summary: Modifier une règle d'alerte
+      description: Permission requise, reporting.rule.manage. Les champs absents gardent leur valeur. Limité à 30 appels par minute.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [low_stock, overdue_invoice]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertRuleUpdate'
+      responses:
+        '200':
+          description: Réglage enregistré.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AlertRule'
+        '401':
+          description: Utilisateur non connecté.
+        '403':
+          description: Pas membre de l'organisation, ou permission manquante.
+        '404':
+          description: Code de règle inconnu.
+        '422':
+          description: Valeur invalide.
+components:
+  schemas:
+    AlertRule:
+      type: object
+      properties:
+        code:
+          type: string
+          enum: [low_stock, overdue_invoice]
+        threshold:
+          type: string
+          nullable: true
+          example: '10.000'
+          description: Seuil de stock (règle low_stock), null pour overdue_invoice.
+        grace_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+        is_active:
+          type: boolean
+        is_default:
+          type: boolean
+          description: Vrai tant que l'organisation n'a rien enregistré pour cette règle.
+    AlertRuleUpdate:
+      type: object
+      properties:
+        threshold:
+          type: number
+          nullable: true
+          minimum: 0
+        grace_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+        is_active:
+          type: boolean
