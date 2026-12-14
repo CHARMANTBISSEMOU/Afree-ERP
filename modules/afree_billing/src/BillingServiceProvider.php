@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 namespace Afree\Billing;
 
+use Afree\Billing\Console\DetectOverdueInvoices;
+use Afree\Billing\Console\SyncBillingPermissions;
+use Afree\Billing\Contracts\Services\InvoiceQuery;
+use Afree\Billing\Contracts\Services\PaymentQuery;
+use Afree\Billing\Contracts\Services\ReceivablesQuery;
+use Afree\Billing\Infrastructure\Repositories\EloquentInvoiceQuery;
+use Afree\Billing\Infrastructure\Repositories\EloquentPaymentQuery;
+use Afree\Billing\Infrastructure\Repositories\EloquentReceivablesQuery;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 final class BillingServiceProvider extends ServiceProvider
@@ -13,6 +22,9 @@ final class BillingServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(dirname(__DIR__).'/config/billing.php', 'billing');
+        $this->app->bind(InvoiceQuery::class, EloquentInvoiceQuery::class);
+        $this->app->bind(PaymentQuery::class, EloquentPaymentQuery::class);
+        $this->app->bind(ReceivablesQuery::class, EloquentReceivablesQuery::class);
     }
 
     public function boot(): void
@@ -20,6 +32,14 @@ final class BillingServiceProvider extends ServiceProvider
         $root = dirname(__DIR__);
         $this->loadMigrationsFrom($root.'/migrations');
         $this->loadViewsFrom($root.'/resources/views', 'billing');
-        $this->loadRoutesFrom($root.'/routes/web.php');
+
+        if (! $this->app->routesAreCached()) {
+            $this->loadRoutesFrom($root.'/routes/web.php');
+            Route::middleware('api')->prefix('api/v1')->group($root.'/routes/api.php');
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SyncBillingPermissions::class, DetectOverdueInvoices::class]);
+        }
     }
 }
