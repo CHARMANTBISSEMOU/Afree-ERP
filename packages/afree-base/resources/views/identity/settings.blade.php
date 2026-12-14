@@ -44,6 +44,9 @@
 <div class="buttons">
 <a class="btn secondary" href="{{ route('afree.admin.channels') }}">E-mail et Telegram</a>
 <a class="btn secondary" href="{{ route('afree.admin.roles') }}">Rôles des utilisateurs</a>
+@if(app(\Afree\Base\Identity\ResetLocalRecipe::class)->allowed(request()))
+<a class="btn secondary" href="{{ route('afree.local-recipe.confirm') }}">Recommencer la recette</a>
+@endif
 </div>
 @endif
 </div>
