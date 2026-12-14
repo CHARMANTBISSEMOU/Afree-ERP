@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Afree-ERP Ventes
   version: 0.1.0
-  description: Squelette. Chaque membre complète ses chemins (aucun n'est encore codé).
+  description: Chemins prévus. L'API n'est pas encore codée ; seuls les écrans web existent.
 servers:
   - url: /api/v1/sales
 paths:

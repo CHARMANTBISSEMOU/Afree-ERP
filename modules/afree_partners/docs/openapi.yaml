@@ -3,15 +3,17 @@ info:
   title: Afree-ERP, API Partenaires
   version: 1.0.0-draft
   description: |
-    Listes en **lecture seule** (tâche C5, PR #28) et **import CSV** (tâche D3).
-    Créer, lire une fiche, modifier, archiver et les contacts et adresses n'ont pas encore de route sous `/api/v1`.
+    Listes et export des clients et fournisseurs (C5), contacts (B2), adresses (B3), catégories et conditions
+    de paiement (B4), import CSV (D3).
+    Créer, lire une fiche, la modifier et l'archiver n'ont pas encore de route sous `/api/v1`.
 
     **Authentification provisoire (K06)** : cookie de session d'un utilisateur connecté, avec une organisation active.
-    **Envoyer `Accept: application/json`** : sans lui, un paramètre invalide renvoie une redirection 302 au lieu d'un 422.
+    **Envoyer `Accept: application/json`** : sans lui, un paramètre invalide peut renvoyer une redirection 302 au lieu d'un 422.
+    **POST, PATCH et DELETE** : ajouter l'en-tête `X-CSRF-TOKEN` de la session, sinon la réponse est 419.
 
     Écarts avec le plan v2.0 : routes `/clients` et `/fournisseurs` (plan : `/customers`, `/suppliers`),
-    15 fiches par page (plan : 25), enveloppe `data`, `links`, `meta` de Laravel,
-    erreurs sans `code` ni `correlation_id`, aucune limite de débit.
+    15 fiches par page (plan : 25), aucun `correlation_id` dans les erreurs, `code` présent seulement pour les erreurs métier.
+    Les listes de contacts, d'adresses, de catégories et de conditions ne sont pas paginées.
 servers:
   - url: /api/v1/partners
 security:
@@ -200,6 +202,372 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /{partner}/contacts:
+    parameters:
+        - { $ref: '#/components/parameters/partner' }
+    get:
+      operationId: listContacts
+      summary: Lister les contacts d'une fiche
+      description: Droit `read` sur l'un des rôles de la fiche (client ou fournisseur).
+      responses:
+        '200':
+          description: Liste complète.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Contact' } }
+                  meta:
+                    type: object
+                    properties:
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createContact
+      summary: Ajouter un contact
+      description: >-
+        Droit `update` sur tous les rôles de la fiche. Marquer un contact comme principal retire la marque précédente.
+        409 `partners.archived` si la fiche est archivée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactInput' }
+      responses:
+        '201':
+          description: Créé.
+          headers:
+            Location: { schema: { type: string }, description: Adresse de la ressource créée. }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Contact' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /{partner}/contacts/{contact}:
+    parameters:
+        - { $ref: '#/components/parameters/partner' }
+        - { $ref: '#/components/parameters/contactId' }
+    patch:
+      operationId: updateContact
+      summary: Modifier un contact
+      description: >-
+        Droit `update` sur tous les rôles de la fiche. Envoyer tous les champs obligatoires : un champ facultatif absent est vidé.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactInput' }
+      responses:
+        '200':
+          description: Modifié.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Contact' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteContact
+      summary: Retirer un contact
+      description: Droit `update` sur tous les rôles de la fiche. Suppression logique.
+      responses:
+        '204': { description: Retiré. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /{partner}/addresses:
+    parameters:
+        - { $ref: '#/components/parameters/partner' }
+    get:
+      operationId: listAddresses
+      summary: Lister les adresses d'une fiche
+      description: Droit `read` sur l'un des rôles de la fiche (client ou fournisseur).
+      responses:
+        '200':
+          description: Liste complète.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Address' } }
+                  meta:
+                    type: object
+                    properties:
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createAddress
+      summary: Ajouter une adresse
+      description: >-
+        Droit `update` sur tous les rôles de la fiche. Marquer une adresse comme par défaut pour son type retire la marque précédente.
+        409 `partners.archived` si la fiche est archivée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '201':
+          description: Créé.
+          headers:
+            Location: { schema: { type: string }, description: Adresse de la ressource créée. }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Address' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /{partner}/addresses/{address}:
+    parameters:
+        - { $ref: '#/components/parameters/partner' }
+        - { $ref: '#/components/parameters/addressId' }
+    patch:
+      operationId: updateAddress
+      summary: Modifier une adresse
+      description: >-
+        Droit `update` sur tous les rôles de la fiche. Envoyer tous les champs obligatoires : un champ facultatif absent est vidé.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddressInput' }
+      responses:
+        '200':
+          description: Modifié.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Address' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteAddress
+      summary: Retirer une adresse
+      description: Droit `update` sur tous les rôles de la fiche. Suppression logique.
+      responses:
+        '204': { description: Retiré. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /categories:
+    get:
+      operationId: listCategories
+      summary: Lister les catégories
+      description: Droit `partners.settings.manage`, ou droit de lecture des clients ou des fournisseurs. Les inactives sont comprises.
+      responses:
+        '200':
+          description: Liste complète.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Category' } }
+                  meta:
+                    type: object
+                    properties:
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createCategory
+      summary: Ajouter une catégorie
+      description: Droit `partners.settings.manage`. 409 si nom déjà utilisé (`partners.duplicate_category`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '201':
+          description: Créée.
+          headers:
+            Location: { schema: { type: string }, description: Adresse de la ressource créée. }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Category' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /categories/{category}:
+    parameters:
+        - { $ref: '#/components/parameters/categoryId' }
+    patch:
+      operationId: updateCategory
+      summary: Modifier une catégorie
+      description: >-
+        Droit `partners.settings.manage`. 409 si nom déjà utilisé (`partners.duplicate_category`). Sans `is_active`, la valeur actuelle est gardée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryInput' }
+      responses:
+        '200':
+          description: Modifiée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/Category' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /payment-terms:
+    get:
+      operationId: listPaymentTerms
+      summary: Lister les conditions de paiement
+      description: Droit `partners.settings.manage`, ou droit de lecture des clients ou des fournisseurs. Les inactives sont comprises.
+      responses:
+        '200':
+          description: Liste complète.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/PaymentTerm' } }
+                  meta:
+                    type: object
+                    properties:
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createPaymentTerm
+      summary: Ajouter une condition de paiement
+      description: Droit `partners.settings.manage`. 409 si code déjà utilisé (`partners.duplicate_payment_term`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentTermInput' }
+      responses:
+        '201':
+          description: Créée.
+          headers:
+            Location: { schema: { type: string }, description: Adresse de la ressource créée. }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/PaymentTerm' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /payment-terms/{paymentTerm}:
+    parameters:
+        - { $ref: '#/components/parameters/paymentTermId' }
+    patch:
+      operationId: updatePaymentTerm
+      summary: Modifier une condition de paiement
+      description: >-
+        Droit `partners.settings.manage`. 409 si code déjà utilisé (`partners.duplicate_payment_term`). Sans `is_active`, la valeur actuelle est gardée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentTermInput' }
+      responses:
+        '200':
+          description: Modifiée.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data: { $ref: '#/components/schemas/PaymentTerm' }
+                  meta: { type: [object, array] }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '419': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     session:
@@ -208,6 +576,16 @@ components:
       name: laravel-session
       description: Nom réel du cookie selon la configuration de l'application.
   parameters:
+    partner:
+      { name: partner, in: path, required: true, schema: { type: string, format: uuid } }
+    contactId:
+      { name: contact, in: path, required: true, schema: { type: string, format: uuid } }
+    addressId:
+      { name: address, in: path, required: true, schema: { type: string, format: uuid } }
+    categoryId:
+      { name: category, in: path, required: true, schema: { type: string, format: uuid } }
+    paymentTermId:
+      { name: paymentTerm, in: path, required: true, schema: { type: string, format: uuid } }
     q:
       name: q
       in: query
@@ -247,7 +625,8 @@ components:
       description: >-
         401 non connecté ; 403 pas d'organisation active, droit manquant ou import d'un autre utilisateur ; 404 module non actif
         pour l'organisation ou ressource inconnue ; 409 aperçu déjà importé ; 410 fichier d'import purgé (plus de 24 heures) ;
-        422 paramètre ou fichier invalide ; 429 trop de requêtes.
+        409 aussi pour une fiche archivée ou un doublon de catégorie ou de condition ; 419 jeton CSRF absent ;
+        422 paramètre, champ ou fichier invalide ; 429 trop de requêtes.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -314,6 +693,7 @@ components:
         type: { type: string, examples: ['about:blank'] }
         title: { type: string }
         status: { type: integer }
+        code: { type: string, description: 'Erreurs métier seulement.', examples: [partners.archived] }
         errors:
           type: object
           additionalProperties:
@@ -358,3 +738,87 @@ components:
         field: { type: string, examples: [email] }
         code: { type: string, examples: [invalid, required, too_long, duplicate_tax_id, possible_duplicate, forbidden, column_count] }
         context: { type: [string, 'null'], description: 'Valeur utile : référence du doublon trouvé, rôle refusé.' }
+    Contact:
+      type: object
+      required: [id, partner_id, full_name, job_title, email, phone, is_primary, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        partner_id: { type: string, format: uuid }
+        full_name: { type: string, maxLength: 190 }
+        job_title: { type: [string, 'null'], maxLength: 120 }
+        email: { type: [string, 'null'], format: email, maxLength: 190 }
+        phone: { type: [string, 'null'], maxLength: 40 }
+        is_primary: { type: boolean }
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    ContactInput:
+      type: object
+      required: [full_name]
+      properties:
+        full_name: { type: string, maxLength: 190 }
+        job_title: { type: [string, 'null'], maxLength: 120 }
+        email: { type: [string, 'null'], format: email, maxLength: 190 }
+        phone: { type: [string, 'null'], maxLength: 40 }
+        is_primary: { type: boolean }
+    Address:
+      type: object
+      required: [id, partner_id, type, line1, line2, city, region, postal_code, country, is_default, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        partner_id: { type: string, format: uuid }
+        type: { type: string, enum: [billing, shipping] }
+        line1: { type: string, maxLength: 190 }
+        line2: { type: [string, 'null'], maxLength: 190 }
+        city: { type: string, maxLength: 120 }
+        region: { type: [string, 'null'], maxLength: 120 }
+        postal_code: { type: [string, 'null'], maxLength: 20 }
+        country: { type: string, pattern: '^[A-Za-z]{2}$' }
+        is_default: { type: boolean }
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    AddressInput:
+      type: object
+      required: [type, line1, city, country]
+      properties:
+        type: { type: string, enum: [billing, shipping] }
+        line1: { type: string, maxLength: 190 }
+        line2: { type: [string, 'null'], maxLength: 190 }
+        city: { type: string, maxLength: 120 }
+        region: { type: [string, 'null'], maxLength: 120 }
+        postal_code: { type: [string, 'null'], maxLength: 20 }
+        country: { type: string, pattern: '^[A-Za-z]{2}$' }
+        is_default: { type: boolean }
+    Category:
+      type: object
+      required: [id, name, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 120 }
+        is_active: { type: boolean }
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    CategoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 120 }
+        is_active: { type: boolean }
+    PaymentTerm:
+      type: object
+      required: [id, code, label, days, is_active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, maxLength: 32, pattern: '^[A-Za-z0-9_-]+$' }
+        label: { type: string, maxLength: 120 }
+        days: { type: integer, minimum: 0, maximum: 3650 }
+        is_active: { type: boolean }
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    PaymentTermInput:
+      type: object
+      required: [code, label, days]
+      properties:
+        code: { type: string, maxLength: 32, pattern: '^[A-Za-z0-9_-]+$' }
+        label: { type: string, maxLength: 120 }
+        days: { type: integer, minimum: 0, maximum: 3650 }
+        is_active: { type: boolean }

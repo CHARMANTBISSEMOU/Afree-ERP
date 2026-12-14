@@ -37,12 +37,17 @@
     "hr.team.delete",
     "hr.team_member.read",
     "hr.team_member.add",
-    "hr.team_member.remove"
+    "hr.team_member.remove",
+    "hr.leave.read",
+    "hr.leave.request",
+    "hr.leave.approve",
+    "hr.leave.history"
   ],
   "services": [
     "Afree\\Hr\\Contracts\\Services\\EmployeeAccountResolver",
     "Afree\\Hr\\Contracts\\Services\\EmployeeQuery",
-    "Afree\\Hr\\Contracts\\Services\\DepartmentQuery"
+    "Afree\\Hr\\Contracts\\Services\\DepartmentQuery",
+    "Afree\\Hr\\Contracts\\Services\\LeaveCalendarQuery"
   ],
   "events": [
     "hr.employee.created",
@@ -62,6 +67,14 @@
       "icon": "personnel",
       "permission": "hr.employee.read",
       "order": 30
+    },
+    {
+      "id": "hr-leaves",
+      "label": "Congés",
+      "route": "hr.leaves.index",
+      "section": "equipe",
+      "permission": "hr.leave.read",
+      "order": 40
     }
   ]
 }

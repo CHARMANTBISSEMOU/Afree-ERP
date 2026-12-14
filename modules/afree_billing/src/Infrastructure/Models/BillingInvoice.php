@@ -29,6 +29,7 @@ final class BillingInvoice extends Model
             'subtotal_amount' => 'integer',
             'tax_amount' => 'integer',
             'total_amount' => 'integer',
+            'issuer_snapshot' => 'array',
             'issue_date' => 'date:Y-m-d',
             'due_date' => 'date:Y-m-d',
             'issued_at' => 'datetime',

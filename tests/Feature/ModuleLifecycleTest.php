@@ -179,6 +179,13 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('billing.invoices.create'))->assertForbidden();
             $this->grantToAdmin('billing.invoice.create');
         }
+        if (\Illuminate\Support\Facades\Route::has('reporting.reports.index')) {
+            $url = route('reporting.reports.index');
+            $this->get($url)->assertForbidden();
+            $this->get('/accueil')->assertOk()->assertDontSee('Consulter les rapports');
+            $this->grantToAdmin('reporting.report.run');
+            $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports');
+        }
         if (\Illuminate\Support\Facades\Route::has('billing.payments.index')) {
             $this->get(route('billing.payments.index'))->assertForbidden();
             $this->grantToAdmin('billing.payment.read');
@@ -291,6 +298,9 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/accueil')->assertOk()->assertSee('Raccourcis de l’espace')->assertSee($admin->name)
             ->assertSee('Profil')->assertSee('Se déconnecter')->assertSee('Télécharger les extensions')->assertDontSee('Voir les alertes');
         app(ModuleLifecycle::class)->enablePreviews($org);
+        if (\Illuminate\Support\Facades\Route::has('reporting.reports.index')) {
+            $this->grantToAdmin('reporting.report.run');
+        }
         $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports')->assertSee('Voir les alertes');
         $this->actingAs($this->member($org))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertDontSee('Télécharger les extensions')->assertDontSee('Voir les alertes');

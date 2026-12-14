@@ -74,6 +74,11 @@ final class SubmitLeaveRequest
                 'updated_at' => now(),
             ]);
 
+            LeaveHistory::record(
+                $actor, $id, $input->employeeId, $input->leaveTypeId, (int) $input->from->format('Y'),
+                'requested', null, $request->status(), $balance, $input->reason,
+            );
+
             return $id;
         });
     }
