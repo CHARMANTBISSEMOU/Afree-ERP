@@ -72,12 +72,14 @@ final class BillingPaymentIntegrationTest extends TestCase
 
         $this->pay($org, $customer, 'single-pilotage', 3000, [['invoice_id' => $first, 'amount' => 2000]]);
         $this->pay($org, $customer, 'unallocated-pilotage', 1000, []);
+        $this->pay($org, $customer, 'fully-allocated-pilotage', 1200, [['invoice_id' => $first, 'amount' => 1200]]);
+        $this->assertDatabaseHas('reporting_fact_payments', ['invoice_id' => $first, 'amount' => 1200]);
         $this->assertDatabaseHas('reporting_fact_payments', ['invoice_id' => null, 'amount' => 3000]);
         $this->assertDatabaseHas('reporting_fact_payments', ['invoice_id' => null, 'amount' => 1000]);
-        $this->assertDatabaseCount('reporting_fact_payments', 3);
-        $this->assertDatabaseCount('reporting_fact_payment_allocations', 3);
-        self::assertSame(19000, (int) DB::table('reporting_fact_payments')->sum('amount'));
-        self::assertSame(8000, (int) DB::table('reporting_fact_payment_allocations')->where('invoice_id', $first)->sum('amount'));
+        $this->assertDatabaseCount('reporting_fact_payments', 4);
+        $this->assertDatabaseCount('reporting_fact_payment_allocations', 4);
+        self::assertSame(20200, (int) DB::table('reporting_fact_payments')->sum('amount'));
+        self::assertSame(9200, (int) DB::table('reporting_fact_payment_allocations')->where('invoice_id', $first)->sum('amount'));
     }
 
     private function activate(string $org, string $module): void
