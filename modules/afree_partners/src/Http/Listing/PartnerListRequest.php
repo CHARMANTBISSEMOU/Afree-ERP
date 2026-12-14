@@ -7,6 +7,14 @@ namespace Afree\Partners\Http\Listing;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Valide les filtres et paramètres de pagination avant de lancer une liste de partenaires.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Héritage : étend `FormRequest` de Laravel et redéfinit `authorize()` et `rules()`.
+ * - Encapsulation : `filters()` ne transmet au cas d'usage que les valeurs validées.
+ * - Les règles `Rule::in()` bornent les valeurs à une liste autorisée.
+ */
 final class PartnerListRequest extends FormRequest
 {
     public function authorize(): bool

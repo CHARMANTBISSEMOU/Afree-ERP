@@ -14,7 +14,11 @@ use Afree\Partners\Testing\InMemoryPartnerStore;
 use Afree\Partners\Testing\InMemoryPaymentTermQuery;
 use PHPUnit\Framework\TestCase;
 
-/** Faux de recherche, de conditions de paiement et de création. */
+/**
+ * Vérifie les faux en mémoire de recherche, de conditions de paiement et de création client.
+ *
+ * Concepts POO : hérite du `TestCase` PHPUnit ; les faux coopèrent par composition autour de `InMemoryPartnerStore`.
+ */
 final class InMemoryCommandTest extends TestCase
 {
     private InMemoryPartnerStore $store;

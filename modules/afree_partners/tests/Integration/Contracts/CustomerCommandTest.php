@@ -15,7 +15,11 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Tâche E3 : contrat CustomerCommand (création, doublons, transaction de l'appelant). */
+/**
+ * Tâche E3 : intégration de `CustomerCommand` avec la base (création, doublons et transaction appelante).
+ *
+ * Concepts POO : hérite du socle PHPUnit/Laravel via `TestCase` et utilise `RefreshDatabase` comme trait.
+ */
 final class CustomerCommandTest extends TestCase
 {
     use RefreshDatabase;
