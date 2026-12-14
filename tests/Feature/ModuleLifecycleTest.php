@@ -36,7 +36,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->post('/modules/'.$id.'/installer')->assertRedirect('/modules/'.$id.'/prete')->assertSessionHasNoErrors();
         $this->get('/modules/'.$id.'/prete')->assertOk()->assertSee('Ouvrir l’extension')->assertSee('Fermer');
     }
-    private function grantCatalogToAdmin(string ...$codes): void
+    private function grantToAdmin(string ...$codes): void
     {
         $role = DB::table('base_roles')->where('code', 'admin')->value('id');
         foreach ($codes as $code) {
@@ -72,11 +72,11 @@ final class ModuleLifecycleTest extends TestCase
             $this->get('/accueil')->assertOk()->assertDontSee('/espace/afree_catalog/produits', false);
             $this->get('/espace/afree_catalog/produits')->assertForbidden();
             $this->get('/espace/afree_catalog/nouveau-produit')->assertForbidden();
-            $this->grantCatalogToAdmin('catalog.product.read');
+            $this->grantToAdmin('catalog.product.read');
             $this->get('/accueil')->assertOk()->assertSee('/espace/afree_catalog/produits', false);
             $this->get('/espace/afree_catalog/produits')->assertOk()->assertSee('<h1>Produits</h1>', false);
             $this->get('/espace/afree_catalog/nouveau-produit')->assertForbidden();
-            $this->grantCatalogToAdmin('catalog.product.create');
+            $this->grantToAdmin('catalog.product.create');
             $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Nouveau produit</h1>', false);
         } else {
             $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Ajouter un produit</h1>', false);
@@ -142,7 +142,11 @@ final class ModuleLifecycleTest extends TestCase
         $entries=app(ModuleLifecycle::class)->entries($org);
         $this->assertCount(10,$entries);
         if (\Illuminate\Support\Facades\Route::has('catalog.products.index')) {
-            $this->grantCatalogToAdmin('catalog.product.read', 'catalog.product.create', 'catalog.price.update', 'catalog.category.manage', 'catalog.unit.manage', 'catalog.taxrate.manage');
+            $this->grantToAdmin('catalog.product.read', 'catalog.product.create', 'catalog.price.update', 'catalog.category.manage', 'catalog.unit.manage', 'catalog.taxrate.manage');
+        }
+        if (\Illuminate\Support\Facades\Route::has('reporting.alerts.index')) {
+            $this->get(route('reporting.alerts.index'))->assertForbidden();
+            $this->grantToAdmin('reporting.alert.read');
         }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
