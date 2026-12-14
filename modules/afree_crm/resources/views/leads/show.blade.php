@@ -10,6 +10,7 @@
     @if($canReadOpportunities)<a class="btn secondary" href="{{ route('crm.opportunities.index', ['prospect' => $lead->id]) }}">{{ __('crm::crm.opportunities.index_title') }}</a>@endif
     @if($canUpdate)<a class="btn" href="{{ route('crm.leads.edit', $lead->id) }}">{{ __('crm::crm.leads.edit_action') }}</a>@endif
     @if($canConvert && $lead->converted_partner_id === null && $lead->status === 'qualified')<a class="btn" href="{{ route('crm.leads.conversion', $lead->id) }}">{{ __('crm::crm.conversion.action') }}</a>@endif
+    @if(($canScheduleFollowup ?? false) && $lead->email && $lead->status !== 'disqualified')<a class="btn secondary" href="{{ route('crm.followups.create', $lead->id) }}">Programmer une relance e-mail</a>@endif
     </div>
 </header>
 @if($customerUrl)
