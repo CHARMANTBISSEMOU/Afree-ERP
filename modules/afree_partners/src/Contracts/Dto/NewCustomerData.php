@@ -11,6 +11,11 @@ use InvalidArgumentException;
  *
  * requestId identifie la demande : l'appelant le choisit et renvoie la même valeur à chaque nouvel essai.
  * Exemple pour le CRM : « crm:prospect:42:conversion ».
+ *
+ * Concepts POO / PHP utilisés :
+ * - DTO immuable (`final readonly`) : une seule valeur validée circule entre le CRM et le contrat public.
+ * - Encapsulation : le constructeur valide les données et lève `InvalidArgumentException` si elles sont incohérentes.
+ * - Types explicites et valeurs par défaut : rendent visibles les champs obligatoires et facultatifs du contrat.
  */
 final readonly class NewCustomerData
 {

@@ -69,6 +69,15 @@ final class ModuleLifecycle
         }
         return $filtered;
     }
+
+    /** @return list<string> */
+    public function activeModuleIds(string $org): array
+    {
+        $active = $this->states($org)->where('state', 'active')->pluck('module_id')->all();
+        $active[] = 'afree_org';
+
+        return array_values(array_unique(array_map('strval', $active)));
+    }
     public static function permission(string $id): string { return $id==='afree_org' ? 'afree.home.read' : 'afree.modules.'.$id.'.read'; }
 
     public function enablePreviews(string $org): void
