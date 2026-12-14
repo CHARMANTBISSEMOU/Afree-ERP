@@ -21,6 +21,9 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureCrmActive::cl
         Route::post('/', [LeadController::class, 'store'])->middleware('throttle:30,1')->name('store');
         Route::get('/{lead}', [LeadController::class, 'show'])->whereUuid('lead')->name('show');
         Route::get('/{lead}/modifier', [LeadController::class, 'edit'])->whereUuid('lead')->name('edit');
+        Route::patch('/{lead}/opposition-email', [LeadController::class, 'updateEmailOpposition'])
+            ->middleware(RequireActiveOrganization::class.':crm.lead.update')
+            ->whereUuid('lead')->name('email-opposition');
         Route::patch('/{lead}', [LeadController::class, 'update'])->whereUuid('lead')->middleware('throttle:30,1')->name('update');
         Route::get('/{lead}/conversion', [LeadConversionController::class, 'create'])->whereUuid('lead')->name('conversion');
         Route::post('/{lead}/conversion', [LeadConversionController::class, 'store'])->whereUuid('lead')->middleware('throttle:30,1')->name('convert');

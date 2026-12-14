@@ -9,15 +9,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Programme une relance e-mail unique pour un prospect de l'organisation active.
- *
- * - Stocke toujours l'échéance en UTC.
- * - Exige un prospect actif (non disqualifié) avec une adresse e-mail valide.
- * - Utilise une clé d'envoi unique (`send_key`) par organisation pour empêcher les doublons.
- */
 final class ScheduleEmailFollowup
 {
+    /** @return array{id: string, created: bool} */
     public function handle(
         string $organizationId,
         string $leadId,
@@ -25,58 +19,65 @@ final class ScheduleEmailFollowup
         string $subject,
         string $body,
         Carbon $scheduledAtUtc,
-        ?string $sendKey = null,
-    ): string {
-        $lead = DB::table('crm_leads')
-            ->where('organization_id', $organizationId)
-            ->where('id', $leadId)
-            ->first(['id', 'email', 'status']);
+        string $sendKey,
+    ): array {
+        $scheduledAt = $scheduledAtUtc->copy()->utc()->format('Y-m-d H:i:s');
+        $subject = trim($subject);
+        $body = trim($body);
+        $existing = DB::table('crm_scheduled_followups')
+            ->where('organization_id', $organizationId)->where('send_key', $sendKey);
 
-        if ($lead === null) {
-            throw new DomainException('Prospect introuvable dans cette organisation.');
+        if (($row = $existing->first()) !== null) {
+            return $this->replay($row, $leadId, $actorUserId, $subject, $body, $scheduledAt);
         }
 
-        if ($lead->status === 'disqualified') {
-            throw new DomainException('Impossible de programmer une relance pour un prospect disqualifié.');
+        $leadQuery = DB::table('crm_leads')->where('organization_id', $organizationId)->where('id', $leadId);
+        $lead = $leadQuery->first(['email', 'status', 'email_followup_opted_out']);
+        if ($lead === null || $lead->status === 'disqualified') {
+            throw new DomainException('Prospect introuvable ou disqualifié.');
         }
-
-        $email = is_string($lead->email) ? trim($lead->email) : '';
-        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        if ($lead->email_followup_opted_out) {
+            throw new DomainException('Ce prospect s’oppose aux relances e-mail.');
+        }
+        $email = trim((string) $lead->email);
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new DomainException('Une adresse e-mail valide sur la fiche prospect est requise.');
         }
 
-        $key = $sendKey !== null && trim($sendKey) !== ''
-            ? trim($sendKey)
-            : 'crm:followup:'.$leadId.':'.Str::uuid();
-
-        $existing = DB::table('crm_scheduled_followups')
-            ->where('organization_id', $organizationId)
-            ->where('send_key', $key)
-            ->value('id');
-
-        if (is_string($existing)) {
-            return $existing;
+        $id = (string) Str::uuid();
+        $now = Carbon::now('UTC')->format('Y-m-d H:i:s');
+        // The unique organization/key index arbitrates concurrent requests. The source
+        // query also rechecks eligibility at insertion, without updating a prior request.
+        // PostgreSQL otherwise resolves standalone SELECT parameters as text.
+        $columns = DB::connection()->getDriverName() === 'pgsql'
+            ? 'CAST(? AS uuid), organization_id, id, CAST(? AS bigint), ?, ?, ?, CAST(? AS timestamp), ?, ?, CAST(? AS timestamp), CAST(? AS timestamp)'
+            : '?, organization_id, id, ?, ?, ?, ?, ?, ?, ?, ?, ?';
+        $inserted = DB::table('crm_scheduled_followups')->insertOrIgnoreUsing(
+            ['id', 'organization_id', 'lead_id', 'created_by', 'recipient_email', 'subject', 'body',
+                'scheduled_at', 'status', 'send_key', 'created_at', 'updated_at'],
+            $leadQuery->where('email_followup_opted_out', false)
+                ->where('status', '!=', 'disqualified')->where('email', $lead->email)
+                ->selectRaw($columns,
+                    [$id, $actorUserId, $email, $subject, $body, $scheduledAt, 'scheduled', $sendKey, $now, $now]),
+        );
+        if ($inserted === 1) {
+            return ['id' => $id, 'created' => true];
+        }
+        if (($row = $existing->first()) !== null) {
+            return $this->replay($row, $leadId, $actorUserId, $subject, $body, $scheduledAt);
         }
 
-        $id = (string) Str::uuid();
-        $now = Carbon::now('UTC');
+        throw new DomainException('La fiche du prospect a changé. Vérifiez l’adresse et l’opposition avant de réessayer.');
+    }
 
-        DB::table('crm_scheduled_followups')->insert([
-            'id' => $id,
-            'organization_id' => $organizationId,
-            'lead_id' => $leadId,
-            'created_by' => $actorUserId,
-            'recipient_email' => $email,
-            'subject' => trim($subject),
-            'body' => trim($body),
-            'scheduled_at' => $scheduledAtUtc->copy()->setTimezone('UTC'),
-            'status' => 'scheduled',
-            'send_key' => $key,
-            'attempts' => 0,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+    /** @return array{id: string, created: bool} */
+    private function replay(object $row, string $leadId, int $actor, string $subject, string $body, string $scheduledAt): array
+    {
+        if ($row->lead_id !== $leadId || (int) $row->created_by !== $actor
+            || $row->subject !== $subject || $row->body !== $body || $row->scheduled_at !== $scheduledAt) {
+            throw new FollowupKeyConflict('Cette clé est déjà utilisée pour une autre programmation.');
+        }
 
-        return $id;
+        return ['id' => (string) $row->id, 'created' => false];
     }
 }

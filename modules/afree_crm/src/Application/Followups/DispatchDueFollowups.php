@@ -100,6 +100,13 @@ final class DispatchDueFollowups
                 return 'failed';
             }
 
+            if (DB::table('crm_leads')->where('organization_id', $followup->organization_id)
+                ->where('id', $followup->lead_id)->where('email_followup_opted_out', true)->exists()) {
+                $this->markFailed($followupId, 'Le prospect s’oppose aux relances e-mail.');
+
+                return 'failed';
+            }
+
             $sent = Mail::mailer($settings['mailer'])->raw((string) $followup->body, function (Message $message) use ($followup, $settings): void {
                 $message->from($settings['from']);
                 $message->getHeaders()->remove('Reply-To');

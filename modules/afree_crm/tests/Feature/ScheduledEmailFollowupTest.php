@@ -52,6 +52,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Relance 100 cahiers',
             'body' => 'Bonjour, revenons vers vous pour votre demande de 100 cahiers.',
             'confirmed' => '1',
+            'send_key' => (string) Str::uuid(),
         ])->assertRedirect('/espace/afree_crm/relances');
 
         $mailer = Mail::mailer('array')->getSymfonyTransport();
@@ -102,6 +103,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Relance à annuler',
             'body' => 'Ce message ne doit jamais partir.',
             'confirmed' => true,
+            'send_key' => (string) Str::uuid(),
         ])->assertCreated();
 
         $followupId = (string) $response->json('data.id');
@@ -140,6 +142,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Relance',
             'body' => 'Message',
             'confirmed' => true,
+            'send_key' => (string) Str::uuid(),
         ])->assertCreated();
 
         $followupId = (string) $response->json('data.id');
@@ -175,6 +178,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Relance test erreur',
             'body' => 'Contenu confidentiel',
             'confirmed' => true,
+            'send_key' => (string) Str::uuid(),
         ])->assertCreated();
 
         $followupId = (string) $response->json('data.id');
@@ -212,6 +216,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Interdit',
             'body' => 'Interdit',
             'confirmed' => true,
+            'send_key' => (string) Str::uuid(),
         ])->assertForbidden();
 
         // Un utilisateur habilité de A ne peut pas programmer sur un prospect de B.
@@ -223,6 +228,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Inter-org',
             'body' => 'Inter-org',
             'confirmed' => true,
+            'send_key' => (string) Str::uuid(),
         ])->assertNotFound();
 
         // Une relance créée dans A ne peut pas être annulée par B.
@@ -231,6 +237,7 @@ final class ScheduledEmailFollowupTest extends TestCase
             'subject' => 'Relance A',
             'body' => 'Texte A',
             'confirmed' => true,
+            'send_key' => (string) Str::uuid(),
         ])->assertCreated();
         $followupA = (string) $created->json('data.id');
 
@@ -238,6 +245,84 @@ final class ScheduledEmailFollowupTest extends TestCase
         $this->actingAs($schedulerB)->withSession(['organization_id' => $orgB]);
         $this->postJson("/api/v1/crm/followups/{$followupA}/cancel")->assertNotFound();
         $this->getJson('/api/v1/crm/followups')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+
+    public function test_web_double_click_and_api_replay_create_one_followup_and_conflicting_payload_is_rejected(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization();
+        $lead = $this->createLead($org, 'ecole@example.test');
+        $user = $this->memberWith($org, ['crm.lead.read', 'crm.followup.read', 'crm.followup.schedule']);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+
+        $web = "/espace/afree_crm/prospects/{$lead}/relances";
+        $form = $this->get("$web/nouvelle")->assertOk();
+        $form->assertViewHas('sendKey');
+        $key = $form->viewData('sendKey');
+        $form->assertSee('name="send_key" value="'.$key.'"', false);
+        $api = "/api/v1/crm/leads/{$lead}/followups";
+        $payload = [
+            'scheduled_at' => '2026-12-14 12:00:00', 'timezone' => 'UTC',
+            'subject' => 'Relance', 'body' => 'Message', 'confirmed' => '1', 'send_key' => $key,
+        ];
+
+        $this->post($web, $payload)->assertRedirect('/espace/afree_crm/relances');
+        $id = DB::table('crm_scheduled_followups')->where('lead_id', $lead)->value('id');
+        $this->post($web, $payload)->assertRedirect('/espace/afree_crm/relances')
+            ->assertSessionHas('module_status', 'Relance e-mail déjà enregistrée.');
+        $this->postJson($api, $payload)->assertOk()->assertJsonPath('data.id', $id);
+        $this->postJson($api, array_replace($payload, ['body' => 'Autre message']))
+            ->assertConflict()->assertJsonPath('code', 'crm.followup.key_conflict');
+        $this->assertSame(1, DB::table('crm_scheduled_followups')->where('lead_id', $lead)->count());
+        $this->assertSame('Message', DB::table('crm_scheduled_followups')->where('id', $id)->value('body'));
+    }
+
+    public function test_opposition_cancels_pending_followups_and_blocks_form_and_api(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization();
+        $lead = $this->createLead($org, 'ecole@example.test');
+        $user = $this->memberWith($org, ['crm.lead.read', 'crm.lead.update', 'crm.followup.schedule']);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+        $this->configureTransport($org);
+        $web = "/espace/afree_crm/prospects/{$lead}";
+        $api = "/api/v1/crm/leads/{$lead}/followups";
+        $payload = [
+            'scheduled_at' => '2026-12-14 12:00:00', 'timezone' => 'UTC',
+            'subject' => 'Relance', 'body' => 'Message', 'confirmed' => '1', 'send_key' => (string) Str::uuid(),
+        ];
+        $id = $this->postJson($api, $payload)->assertCreated()->json('data.id');
+        $this->patch("$web/opposition-email", ['email_followup_opted_out' => '1'])->assertRedirect($web);
+        $this->assertDatabaseHas('crm_scheduled_followups', ['id' => $id, 'status' => 'cancelled']);
+        $this->get("$web/relances/nouvelle")->assertOk()->assertSee('s’oppose')->assertDontSee('name="send_key"', false);
+        $this->postJson($api, array_replace($payload, ['send_key' => (string) Str::uuid()]))
+            ->assertUnprocessable()->assertJsonPath('code', 'crm.followup.invalid');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-14 12:00:00', 'UTC'));
+        Artisan::call('crm:dispatch-followups');
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
+    }
+
+    public function test_dispatch_rechecks_opposition_even_if_followup_is_still_scheduled(): void
+    {
+        $org = $this->organization();
+        $lead = $this->createLead($org, 'ecole@example.test');
+        $user = $this->memberWith($org, ['crm.followup.schedule']);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+        $this->configureTransport($org);
+        $id = $this->postJson("/api/v1/crm/leads/{$lead}/followups", [
+            'scheduled_at' => '2026-12-14 12:00:00', 'timezone' => 'UTC',
+            'subject' => 'Relance', 'body' => 'Message', 'confirmed' => '1', 'send_key' => (string) Str::uuid(),
+        ])->assertCreated()->json('data.id');
+        DB::table('crm_leads')->where('id', $lead)->update(['email_followup_opted_out' => true]);
+
+        Carbon::setTestNow(Carbon::parse('2026-12-14 12:00:00', 'UTC'));
+        Artisan::call('crm:dispatch-followups');
+        $this->assertDatabaseHas('crm_scheduled_followups', [
+            'id' => $id, 'status' => 'failed', 'last_error' => 'Le prospect s’oppose aux relances e-mail.',
+        ]);
+        $this->assertCount(0, Mail::mailer('array')->getSymfonyTransport()->messages());
     }
 
     private function configureTransport(string $organization): void

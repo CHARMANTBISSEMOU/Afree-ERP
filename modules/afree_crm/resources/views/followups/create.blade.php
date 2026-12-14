@@ -10,13 +10,18 @@
     </div>
 @endif
 
-@if(! $lead->email)
+@if($lead->email_followup_opted_out)
+    <p class="alert">Ce prospect s’oppose aux relances e-mail.</p>
+@elseif($lead->status === 'disqualified')
+    <p class="alert">Ce prospect est disqualifié. Vous ne pouvez pas programmer de relance.</p>
+@elseif(! $lead->email)
     <p class="alert">Ce prospect n’a pas encore d’adresse e-mail validée. Complétez sa fiche avant de programmer une relance.</p>
 @else
     <div class="paper">
-        <p><strong>Destinataire approuvé :</strong> {{ $lead->email }}</p>
+        <p><strong>Adresse du destinataire :</strong> {{ $lead->email }}</p>
         <form method="post" action="{{ route('crm.followups.store', $lead->id) }}">
             @csrf
+            <input type="hidden" name="send_key" value="{{ is_string(old('send_key')) && ! $errors->has('send_key') ? old('send_key') : $sendKey }}">
             <label for="scheduled_at">Date et heure d’envoi</label>
             <input id="scheduled_at" type="datetime-local" name="scheduled_at" value="{{ old('scheduled_at', $defaultScheduledAt) }}" required>
 
@@ -28,7 +33,7 @@
 
             <label class="checkline">
                 <input type="checkbox" name="confirmed" value="1" @checked(old('confirmed')) required>
-                Je confirme la programmation de cet e-mail (aucun envoi avant l’échéance).
+                Je confirme que ce prospect peut être contacté par e-mail et que cette relance est appropriée.
             </label>
 
             <div class="buttons">

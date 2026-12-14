@@ -26,7 +26,7 @@ final class ScheduleFollowupRequest extends FormRequest
             'scheduled_at' => ['required', 'date'],
             'timezone' => ['nullable', 'timezone:all'],
             'confirmed' => ['required', 'accepted'],
-            'send_key' => ['nullable', 'string', 'max:100'],
+            'send_key' => ['required', 'string', 'max:100', 'regex:/\A[A-Za-z0-9._:-]+\z/'],
         ];
     }
 

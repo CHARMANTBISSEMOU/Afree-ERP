@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 final class FollowupController
@@ -21,7 +22,7 @@ final class FollowupController
     public const STATUSES = [
         'scheduled' => 'Programmée',
         'processing' => 'En cours',
-        'sent' => 'Envoyée',
+        'sent' => 'Acceptée par le transport',
         'cancelled' => 'Annulée',
         'failed' => 'En échec',
     ];
@@ -58,12 +59,13 @@ final class FollowupController
         $row = DB::table('crm_leads')
             ->where('organization_id', $organizationId)
             ->where('id', $lead)
-            ->first(['id', 'name', 'email', 'status']);
+            ->first(['id', 'name', 'email', 'status', 'email_followup_opted_out']);
 
         abort_if($row === null, 404);
 
         return view('crm::followups.create', [
             'lead' => $row,
+            'sendKey' => (string) Str::uuid(),
             'defaultScheduledAt' => Carbon::now()->addHour()->format('Y-m-d\TH:i'),
         ]);
     }
@@ -71,25 +73,29 @@ final class FollowupController
     public function store(ScheduleFollowupRequest $request, ScheduleEmailFollowup $scheduler, string $lead): RedirectResponse
     {
         $organizationId = $this->organizationId($request);
+        abort_unless(DB::table('crm_leads')->where('organization_id', $organizationId)->where('id', $lead)->exists(), 404);
         $data = $request->validated();
         $tz = is_string($data['timezone'] ?? null) ? $data['timezone'] : config('app.timezone', 'UTC');
         $scheduledAtUtc = Carbon::parse((string) $data['scheduled_at'], $tz)->setTimezone('UTC');
 
         try {
-            $scheduler->handle(
+            $result = $scheduler->handle(
                 organizationId: $organizationId,
                 leadId: $lead,
                 actorUserId: (int) $request->user()->id,
                 subject: (string) $data['subject'],
                 body: (string) $data['body'],
                 scheduledAtUtc: $scheduledAtUtc,
-                sendKey: is_string($data['send_key'] ?? null) ? $data['send_key'] : null,
+                sendKey: $data['send_key'],
             );
+        } catch (\Afree\Crm\Application\Followups\FollowupKeyConflict $e) {
+            return back()->withInput()->withErrors(['send_key' => $e->getMessage().' Confirmez à nouveau pour programmer une nouvelle relance.']);
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['scheduled_at' => $e->getMessage()]);
         }
 
-        return redirect()->route('crm.followups.index')->with('module_status', 'Relance e-mail programmée.');
+        return redirect()->route('crm.followups.index')->with('module_status',
+            $result['created'] ? 'Relance e-mail programmée.' : 'Relance e-mail déjà enregistrée.');
     }
 
     public function cancel(Request $request, CrmGate $gate, CancelScheduledFollowup $canceller, string $followup): RedirectResponse
@@ -139,24 +145,26 @@ final class FollowupController
         $scheduledAtUtc = Carbon::parse((string) $data['scheduled_at'], $tz)->setTimezone('UTC');
 
         try {
-            $followupId = $scheduler->handle(
+            $result = $scheduler->handle(
                 organizationId: $organizationId,
                 leadId: $id,
                 actorUserId: (int) $request->user()->id,
                 subject: (string) $data['subject'],
                 body: (string) $data['body'],
                 scheduledAtUtc: $scheduledAtUtc,
-                sendKey: is_string($data['send_key'] ?? null) ? $data['send_key'] : null,
+                sendKey: $data['send_key'],
             );
         } catch (DomainException $e) {
-            return response()->json(['code' => 'crm.followup.invalid', 'message' => $e->getMessage()], 422);
+            $status = $e instanceof \Afree\Crm\Application\Followups\FollowupKeyConflict ? 409 : 422;
+            return response()->json(['code' => $status === 409 ? 'crm.followup.key_conflict' : 'crm.followup.invalid',
+                'message' => $e->getMessage()], $status);
         }
 
-        $row = DB::table('crm_scheduled_followups')->where('id', $followupId)->first([
+        $row = DB::table('crm_scheduled_followups')->where('organization_id', $organizationId)->where('id', $result['id'])->first([
             'id', 'lead_id', 'subject', 'scheduled_at', 'status', 'send_key',
         ]);
 
-        return response()->json(['data' => $row], 201);
+        return response()->json(['data' => $row], $result['created'] ? 201 : 200);
     }
 
     public function apiCancel(Request $request, CrmGate $gate, CancelScheduledFollowup $canceller, string $id): JsonResponse

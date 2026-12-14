@@ -110,10 +110,26 @@ paths:
     post:
       operationId: scheduleLeadFollowup
       summary: Programmer une relance e-mail pour un prospect
-      description: Droit requis `crm.followup.schedule`. Exige une adresse e-mail valide sur le prospect et une confirmation explicite (`confirmed=true`). L'échéance est stockée en UTC.
+      description: Droit requis `crm.followup.schedule`. Exige une adresse e-mail valide, sans opposition du prospect, et une confirmation explicite (`confirmed=true`). L'échéance est stockée en UTC. Réutiliser la même clé uniquement pour rejouer la même programmation.
       parameters: [ { $ref: '#/components/parameters/id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, body, scheduled_at, confirmed, send_key]
+              properties:
+                subject: { type: string, maxLength: 190 }
+                body: { type: string, maxLength: 5000 }
+                scheduled_at: { type: string, example: '2026-12-14T12:00:00' }
+                timezone: { type: string, example: 'Africa/Douala' }
+                confirmed: { type: boolean, enum: [true] }
+                send_key: { type: string, maxLength: 100, pattern: '^[A-Za-z0-9._:-]+$' }
       responses:
+        '200': { description: Rejeu identique ; la programmation existante est renvoyée. }
         '201': { description: Relance programmée. }
+        '409': { description: Clé déjà utilisée pour une programmation différente. }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }

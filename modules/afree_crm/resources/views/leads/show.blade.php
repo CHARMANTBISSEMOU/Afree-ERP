@@ -10,7 +10,7 @@
     @if($canReadOpportunities)<a class="btn secondary" href="{{ route('crm.opportunities.index', ['prospect' => $lead->id]) }}">{{ __('crm::crm.opportunities.index_title') }}</a>@endif
     @if($canUpdate)<a class="btn" href="{{ route('crm.leads.edit', $lead->id) }}">{{ __('crm::crm.leads.edit_action') }}</a>@endif
     @if($canConvert && $lead->converted_partner_id === null && $lead->status === 'qualified')<a class="btn" href="{{ route('crm.leads.conversion', $lead->id) }}">{{ __('crm::crm.conversion.action') }}</a>@endif
-    @if(($canScheduleFollowup ?? false) && $lead->email && $lead->status !== 'disqualified')<a class="btn secondary" href="{{ route('crm.followups.create', $lead->id) }}">Programmer une relance e-mail</a>@endif
+    @if(($canScheduleFollowup ?? false) && $lead->email && ! $lead->email_followup_opted_out && $lead->status !== 'disqualified')<a class="btn secondary" href="{{ route('crm.followups.create', $lead->id) }}">Programmer une relance e-mail</a>@endif
     </div>
 </header>
 @if($customerUrl)
@@ -24,10 +24,21 @@
     <dt>{{ __('crm::crm.leads.source') }}</dt><dd>{{ $lead->source ?: '—' }}</dd>
     <dt>{{ __('crm::crm.leads.owner') }}</dt><dd>{{ $ownerName ?: __('crm::crm.common.unassigned') }}</dd>
     <dt>{{ __('crm::crm.leads.created_at') }}</dt><dd>{{ $lead->created_at ? \Illuminate\Support\Carbon::parse($lead->created_at)->format('d/m/Y H:i') : '—' }}</dd>
-</dl></section>
+</dl>
+    @if($canUpdateEmailOpposition)
+        <form method="post" action="{{ route('crm.leads.email-opposition', $lead->id) }}">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="email_followup_opted_out" value="{{ $lead->email_followup_opted_out ? '0' : '1' }}">
+            <button type="submit" class="secondary">{{ $lead->email_followup_opted_out ? 'Lever l’opposition' : 'Enregistrer l’opposition' }}</button>
+        </form>
+    @endif
+</section>
 <section class="crm-show-card"><h2>{{ __('crm::crm.leads.contact_section') }}</h2><dl class="crm-facts">
     <dt>{{ __('crm::crm.leads.email') }}</dt><dd>{{ $lead->email ?: '—' }}</dd>
     <dt>{{ __('crm::crm.leads.phone') }}</dt><dd>{{ $lead->phone ?: '—' }}</dd>
+    <dt>Opposition aux relances e-mail</dt>
+    <dd>{{ $lead->email_followup_opted_out ? 'Opposition enregistrée' : 'Aucune opposition enregistrée' }}</dd>
     <dt>{{ __('crm::crm.leads.whatsapp_phone') }}</dt><dd>{{ $lead->whatsapp_phone ?: '—' }}</dd>
 </dl><div class="crm-contact-actions">
     @if($lead->phone)<a class="btn secondary" href="tel:{{ preg_replace('/[^+0-9]/', '', $lead->phone) }}">{{ __('crm::crm.leads.call_action') }}</a>@endif

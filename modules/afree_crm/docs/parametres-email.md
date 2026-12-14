@@ -10,3 +10,9 @@ L'interface enregistre uniquement l'identifiant du profil et les adresses. Les p
 ## Recette avec une boîte de test
 
 À effectuer sur un environnement isolé du trafic réel avec un seul profil autorisé et une boîte de test approuvée. Créer un prospect fictif portant cette adresse, programmer une relance et vérifier qu'elle est reçue une seule fois à l'échéance, avec l'expéditeur et l'adresse de réponse attendus. Vérifier l'absence de second envoi au rejeu, puis programmer et annuler une deuxième relance. Vérifier aussi le cas d'un profil retiré. Cette recette réelle reste à effectuer.
+
+## Opposition et rejeu
+
+Sur la fiche d’un prospect, un utilisateur ayant le droit de modifier la fiche peut enregistrer son opposition aux relances e-mail. Cela annule les relances encore programmées, empêche toute nouvelle programmation et bloque le traitement si l’opposition est enregistrée avant la remise au transport. Un message déjà pris en charge par le transport ne peut pas être rappelé. Lever l’opposition ne réactive pas les relances annulées.
+
+Le formulaire conserve sa clé d’envoi lors d’un double clic. Via l’API, fournissez une `send_key` et réutilisez-la uniquement pour rejouer exactement la même demande : le rejeu renvoie la relance existante (200), et une demande différente avec la même clé est refusée (409). Une nouvelle programmation nécessite une nouvelle clé.
