@@ -8,6 +8,7 @@ use Afree\Inventory\Contracts\Dto\StockReservation;
 use Afree\Inventory\Contracts\Events\StockMovementRecorded;
 use Afree\Inventory\Contracts\Events\StockReservationReleased;
 use Afree\Inventory\Contracts\Events\StockReserved;
+use Afree\Inventory\Contracts\Services\PartialStockReservationGateway;
 use Afree\Inventory\Contracts\Services\StockReservationGateway;
 use Afree\Inventory\Domain\InventoryDomainException;
 use Afree\Inventory\Domain\InventoryException;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class InventoryReservationService implements StockReservationGateway
+final class InventoryReservationService implements StockReservationGateway, PartialStockReservationGateway
 {
     public function __construct(
         private readonly CatalogProductValidator $products,
@@ -123,7 +124,7 @@ final class InventoryReservationService implements StockReservationGateway
                 }
 
                 $level = $this->lockReservationLevel($organizationId, $reservation);
-                $quantity = Quantity::fromDatabase((string) $reservation->quantity);
+                $quantity = $this->remainingQuantity($reservation);
                 $reserved = Quantity::fromDatabase((string) $level->reserved_qty);
                 if ($reserved->milliUnits < $quantity->milliUnits) {
                     throw new InventoryException('inventory.reservation_balance_inconsistent', 'Le compteur réservé ne correspond pas à la réservation.', 409);
@@ -177,62 +178,128 @@ final class InventoryReservationService implements StockReservationGateway
                     throw new InventoryException('inventory.reservation_not_committable', 'Cette réservation a été libérée et ne peut pas être expédiée.', 409);
                 }
 
-                $level = $this->lockReservationLevel($organizationId, $reservation);
-                $quantity = Quantity::fromDatabase((string) $reservation->quantity);
-                $physical = Quantity::fromDatabase((string) $level->physical_qty);
-                $reserved = Quantity::fromDatabase((string) $level->reserved_qty);
-                if ($reserved->milliUnits < $quantity->milliUnits || $physical->milliUnits < $quantity->milliUnits) {
-                    throw new InventoryException('inventory.reservation_balance_inconsistent', 'Le stock physique ou réservé ne couvre pas cette réservation.', 409);
-                }
-
-                $physicalAfter = $physical->subtract($quantity);
-                $reservedAfter = Quantity::fromMilliUnits($reserved->milliUnits - $quantity->milliUnits);
-                $now = now();
-                DB::table('inventory_stock_levels')
-                    ->where('organization_id', $organizationId)
-                    ->where('id', $level->id)
-                    ->update([
-                        'physical_qty' => $physicalAfter->toDatabase(),
-                        'reserved_qty' => $reservedAfter->toDatabase(),
-                        'updated_at' => $now,
-                    ]);
-                DB::table('inventory_reservations')
-                    ->where('organization_id', $organizationId)
-                    ->where('id', $reservationId)
-                    ->update(['status' => 'committed', 'updated_at' => $now]);
-
-                $movementKey = 'reservation-commit:'.$reservationId;
-                $movement = StockMovement::create([
-                    'organization_id' => $organizationId,
-                    'product_id' => $reservation->product_id,
-                    'warehouse_id' => $reservation->warehouse_id,
-                    'type' => 'issue',
-                    'quantity' => $quantity->toDatabase(),
-                    'reason' => 'Expédition confirmée depuis la réservation '.$reservationId,
-                    'source_reference' => $reservation->source_reference,
-                    'idempotency_key' => $movementKey,
-                    'request_hash' => $requestHash,
-                    'transfer_group_id' => null,
-                    'status' => 'validated',
-                    'created_by' => $userId,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-
-                $updated = $this->reservation($organizationId, $reservationId);
-
-                return [$updated, new StockMovementRecorded(
-                    $organizationId,
-                    $movement->id,
-                    $reservation->product_id,
-                    $reservation->warehouse_id,
-                    'issue',
-                    $quantity->toDatabase(),
-                    $reservation->source_reference,
-                )];
+                return $this->recordShipment(
+                    $organizationId, $reservation, $this->remainingQuantity($reservation),
+                    'reservation-commit:'.$reservationId, $requestHash, $userId,
+                );
             },
         );
     }
+
+    public function commitPartial(
+        string $organizationId,
+        string $reservationId,
+        string $quantity,
+        string $idempotencyKey,
+        ?int $userId = null,
+    ): string {
+        $this->requireUuid($organizationId, 'inventory.organization_invalid');
+        $this->requireUuid($reservationId, 'inventory.reservation_not_found');
+        $key = $this->normalizeIdempotencyKey($idempotencyKey);
+        $normalized = $this->parseQuantity($quantity, Quantity::SCALE)->toDatabase();
+        $movementKey = 'reservation-partial:'.hash('sha256', $key);
+
+        $this->executeIdempotently(
+            $organizationId,
+            $key,
+            ['commit', $reservationId, 'partial', $normalized],
+            function (string $requestHash) use ($organizationId, $reservationId, $normalized, $movementKey, $userId): array {
+                $reservation = $this->lockReservation($organizationId, $reservationId);
+                if ($reservation->status !== 'reserved') {
+                    throw new InventoryException('inventory.reservation_not_committable', 'Cette réservation ne peut plus être expédiée.', 409);
+                }
+                ['allowedDecimals' => $allowedDecimals] = $this->products->requireActiveStockable($organizationId, $reservation->product_id);
+                $quantity = $this->parseQuantity($normalized, $allowedDecimals);
+
+                return $this->recordShipment($organizationId, $reservation, $quantity, $movementKey, $requestHash, $userId);
+            },
+        );
+
+        $movementId = DB::table('inventory_movements')
+            ->where('organization_id', $organizationId)
+            ->where('idempotency_key', $movementKey)
+            ->value('id');
+
+        if (!is_string($movementId)) {
+            throw new InventoryDomainException('inventory.shipment_movement_missing', 'Le mouvement de sortie associé est introuvable.');
+        }
+
+        return $movementId;
+    }
+
+    private function remainingQuantity(object $reservation): Quantity
+    {
+        return Quantity::fromDatabase((string) $reservation->quantity)
+            ->subtract(Quantity::fromDatabase((string) $reservation->fulfilled_quantity));
+    }
+
+    /** @return array{StockReservation, StockMovementRecorded} */
+    private function recordShipment(
+        string $organizationId,
+        object $reservation,
+        Quantity $quantity,
+        string $movementKey,
+        string $requestHash,
+        ?int $userId,
+    ): array {
+        $remaining = $this->remainingQuantity($reservation);
+        if (!$quantity->isPositive() || $remaining->isLessThan($quantity)) {
+            throw new InventoryException('inventory.quantity_exceeds_reservation', 'La quantité à expédier dépasse le reliquat réservé.', 409);
+        }
+
+        $level = $this->lockReservationLevel($organizationId, $reservation);
+        $physical = Quantity::fromDatabase((string) $level->physical_qty);
+        $reserved = Quantity::fromDatabase((string) $level->reserved_qty);
+        if ($reserved->isLessThan($remaining) || $physical->isLessThan($remaining)) {
+            throw new InventoryException('inventory.reservation_balance_inconsistent', 'Le stock physique ou réservé ne couvre pas cette réservation.', 409);
+        }
+
+        $now = now();
+        DB::table('inventory_stock_levels')
+            ->where('organization_id', $organizationId)
+            ->where('id', $level->id)
+            ->update([
+                'physical_qty' => $physical->subtract($quantity)->toDatabase(),
+                'reserved_qty' => $reserved->subtract($quantity)->toDatabase(),
+                'updated_at' => $now,
+            ]);
+        DB::table('inventory_reservations')
+            ->where('organization_id', $organizationId)
+            ->where('id', $reservation->id)
+            ->update([
+                'fulfilled_quantity' => Quantity::fromDatabase((string) $reservation->fulfilled_quantity)->add($quantity)->toDatabase(),
+                'status' => $remaining->milliUnits === $quantity->milliUnits ? 'committed' : 'reserved',
+                'updated_at' => $now,
+            ]);
+
+        $movement = StockMovement::create([
+            'organization_id' => $organizationId,
+            'product_id' => $reservation->product_id,
+            'warehouse_id' => $reservation->warehouse_id,
+            'type' => 'issue',
+            'quantity' => $quantity->toDatabase(),
+            'reason' => 'Expédition confirmée depuis la réservation '.$reservation->id,
+            'source_reference' => $reservation->source_reference,
+            'idempotency_key' => $movementKey,
+            'request_hash' => $requestHash,
+            'transfer_group_id' => null,
+            'status' => 'validated',
+            'created_by' => $userId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return [$this->reservation($organizationId, $reservation->id), new StockMovementRecorded(
+            $organizationId,
+            $movement->id,
+            $reservation->product_id,
+            $reservation->warehouse_id,
+            'issue',
+            $quantity->toDatabase(),
+            $reservation->source_reference,
+        )];
+    }
+
 
     /**
      * @param list<string> $payload
@@ -284,7 +351,11 @@ final class InventoryReservationService implements StockReservationGateway
         }
 
         if ($event !== null) {
-            event($event);
+            if ($payload[0] === 'commit' && ($payload[2] ?? null) === 'partial' && DB::transactionLevel() > 0) {
+                DB::afterCommit(static fn () => event($event));
+            } else {
+                event($event);
+            }
         }
 
         return $reservation;

@@ -2,9 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Préfixe /espace/afree_sales déjà appliqué (auth, entreprise active, module actif).
+// Prefixe /espace/afree_sales deja applique (auth, entreprise active, module actif).
 // Ajouter le droit sur chaque route : ->middleware(RequireActiveOrganization::class.':sales.quote.read')
-// Chacun n'édite QUE son bloc.
+// Chaque membre edite uniquement son propre bloc.
 
 // === Membre 1 : devis ===
 
@@ -20,4 +20,25 @@ use Illuminate\Support\Facades\Route;
 
 // === Membre 4 : livraisons ===
 
+use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Sales\Http\Controllers\DeliveryController;
+
+Route::middleware(RequireActiveOrganization::class.':sales.order.read')->group(function (): void {
+    Route::get('/livraisons', [DeliveryController::class, 'index'])
+        ->name('deliveries.index');
+
+    Route::get('/livraisons/{deliveryId}', [DeliveryController::class, 'show'])
+        ->whereUuid('deliveryId')
+        ->name('deliveries.show');
+});
+
+Route::middleware(RequireActiveOrganization::class.':sales.delivery.create')->group(function (): void {
+    Route::get('/commandes/{orderId}/livraisons/create', [DeliveryController::class, 'create'])
+        ->whereUuid('orderId')
+        ->name('deliveries.create');
+
+    Route::post('/commandes/{orderId}/livraisons', [DeliveryController::class, 'store'])
+        ->whereUuid('orderId')
+        ->name('deliveries.store');
+});
 // === fin Membre 4 ===

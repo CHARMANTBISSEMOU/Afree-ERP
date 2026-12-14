@@ -22,6 +22,7 @@ final class SalesServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->app->singleton(\Afree\Sales\Contracts\Services\OrderQuery::class, \Afree\Sales\Infrastructure\Repositories\DatabaseOrderQuery::class);
         $this->mergeConfigFrom(__DIR__.'/../config/sales.php', 'sales');
 
         $this->app->singleton(StockBridge::class, function ($app): StockBridge {
