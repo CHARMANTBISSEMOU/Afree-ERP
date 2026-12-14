@@ -36,7 +36,8 @@ final class LeavePageController
 
         $requests = LeaveRequest::query()
             ->where('organization_id', $organizationId)
-            ->where('employee_id', $employeeId ?? '')
+            // A team lead may have no employee file: an empty list is not an invalid UUID.
+            ->whereIn('employee_id', $employeeId === null ? [] : [$employeeId])
             ->latest()
             ->paginate(20);
 
