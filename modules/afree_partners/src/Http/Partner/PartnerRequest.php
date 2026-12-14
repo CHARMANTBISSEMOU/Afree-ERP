@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Partners\Http\Partner;
 
 use Afree\Partners\Application\Partner\PartnerInput;
+use Afree\Partners\Application\Referential\UserDirectoryGateway;
 use Afree\Partners\Domain\Partner\PartnerKind;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,6 +35,7 @@ abstract class PartnerRequest extends FormRequest
             'phone' => ['nullable', 'string', 'max:40', 'regex:/^[0-9+().\s-]{6,40}$/'],
             'website' => ['nullable', 'string', 'url:http,https', 'max:190'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'sales_rep_user_id' => ['nullable', 'integer', 'min:1'],
             'customer_billing_email' => ['exclude_unless:is_customer,true,1', 'nullable', 'string', 'email', 'max:190'],
             'supplier_order_email' => ['exclude_unless:is_supplier,true,1', 'nullable', 'string', 'email', 'max:190'],
         ];
@@ -45,6 +47,14 @@ abstract class PartnerRequest extends FormRequest
         return [function (Validator $validator): void {
             if (! $this->boolean('is_customer') && ! $this->boolean('is_supplier')) {
                 $validator->errors()->add('roles', __('partners::partners.errors.role_required'));
+            }
+
+            if ($this->filled('sales_rep_user_id') && ! $validator->errors()->has('sales_rep_user_id')) {
+                $directory = app(UserDirectoryGateway::class);
+                $orgId = $this->organizationId();
+                if ($directory->isAvailable($orgId) && ! $directory->existsInOrganization($orgId, (int) $this->input('sales_rep_user_id'))) {
+                    $validator->errors()->add('sales_rep_user_id', __('partners::sales_rep.errors.invalid'));
+                }
             }
         }];
     }
@@ -59,7 +69,12 @@ abstract class PartnerRequest extends FormRequest
 
     public function toInput(): PartnerInput
     {
-        return PartnerInput::fromArray($this->validated());
+        $data = $this->validated();
+        if (! app(UserDirectoryGateway::class)->isAvailable($this->organizationId())) {
+            unset($data['sales_rep_user_id']);
+        }
+
+        return PartnerInput::fromArray($data);
     }
 
     /** @return list<string> rôles demandés dans la saisie */

@@ -30,6 +30,7 @@ final class ManifestRegistry
                     }
                 }
             }
+            (new ManifestValidator())->assertValid($m);
             $prefixes[$prefix]=true;
             $manifests[$id]=$m;
         }
@@ -38,16 +39,6 @@ final class ManifestRegistry
     }
     public function installationOrder(array $manifests): array
     {
-        $visited=[]; $order=[];
-        $visit=function(string $id) use (&$visit,&$visited,&$order,$manifests):void {
-            if (($visited[$id]??0)===1) { throw new DomainException('Cycle de dépendances : '.$id); }
-            if (($visited[$id]??0)===2 || $id==='afree_base') { return; }
-            if (!isset($manifests[$id])) { throw new DomainException('Dépendance obligatoire absente : '.$id); }
-            $visited[$id]=1;
-            foreach ($manifests[$id]['dependencies']['required']??[] as $dep=>$_) { $visit($dep); }
-            $visited[$id]=2; $order[]=$id;
-        };
-        foreach (array_keys($manifests) as $id) { $visit($id); }
-        return $order;
+        return (new DependencyResolver())->order($manifests);
     }
 }

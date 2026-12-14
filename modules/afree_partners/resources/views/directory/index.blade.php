@@ -1,3 +1,4 @@
+{{-- Annuaire web partagé clients/fournisseurs : onglets, filtres GET, tableau de fiches et pagination. --}}
 @extends('afree::layouts.app')
 @php
     $supplier = $role === 'supplier';
@@ -22,18 +23,33 @@
         @if($permissions['supplier']['read'])<a @if($supplier) aria-current="page" @endif href="{{ route('partners.suppliers.index') }}">@includeIf('afree::modules.photo-icon',['name' => 'fournisseurs', 'size' => 31])<span>Fournisseurs</span></a>@endif
     </nav>
     @if(session('module_status'))<p class="pt-notice" role="status">{{ session('module_status') }}</p>@endif
+    {{-- Le formulaire GET conserve les filtres dans l'URL pour pouvoir partager ou recharger la recherche. --}}
     <div class="pt-panel">
-        <form class="pt-filters" data-afree-focus action="{{ route($route.'index') }}" method="get">
-            <div><label for="pt-q">Rechercher un {{ $singular }}</label><input type="search" id="pt-q" name="q" value="{{ $q }}" maxlength="120" placeholder="Nom, référence, e-mail ou NIU"></div>
+        <form class="pt-filters" data-afree-focus action="{{ route($route.'index') }}" method="get" aria-label="Filtres de la liste {{ $title }}">
+            <div><label for="pt-q">Rechercher un {{ $singular }}</label><input type="search" id="pt-q" name="q" value="{{ $q }}" maxlength="120" placeholder="Nom, référence, e-mail, téléphone ou NIU" autocomplete="off"></div>
             <div><label for="pt-state">État</label><select id="pt-state" name="state">
                 <option value="active" @selected($state === 'active')>Actifs</option><option value="archived" @selected($state === 'archived')>Archivés</option><option value="all" @selected($state === 'all')>Tous</option>
             </select></div>
+            @if($categories->isNotEmpty())<div><label for="pt-category">Catégorie</label><select id="pt-category" name="category_id">
+                <option value="">Toutes les catégories</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>@endforeach
+            </select></div>@endif
+            <div><label for="pt-sort">Trier par</label><select id="pt-sort" name="sort">
+                <option value="name" @selected($sort === 'name')>Nom</option><option value="reference" @selected($sort === 'reference')>Référence</option>
+                <option value="status" @selected($sort === 'status')>État</option><option value="created_at" @selected($sort === 'created_at')>Date de création</option>
+            </select></div>
+            <div><label for="pt-direction">Ordre</label><select id="pt-direction" name="direction">
+                <option value="asc" @selected($direction === 'asc')>Croissant</option><option value="desc" @selected($direction === 'desc')>Décroissant</option>
+            </select></div>
+            <div><label for="pt-per-page">Fiches par page</label><select id="pt-per-page" name="per_page">
+                @foreach([15, 30, 50, 100] as $limit)<option value="{{ $limit }}" @selected((int) $perPage === $limit)>{{ $limit }}</option>@endforeach
+            </select></div>
             <button type="submit" class="pt-search-action" data-afree-action>Rechercher</button>
-            @if($q !== '' || $state !== 'active')<a class="btn secondary" href="{{ route($route.'index') }}">Réinitialiser</a>@endif
+            @if($q !== '' || $state !== 'active' || $categoryId !== '' || $sort !== 'name' || $direction !== 'asc' || (int) $perPage !== 15)<a class="btn secondary" href="{{ route($route.'index') }}">Réinitialiser</a>@endif
         </form>
+        <a class="btn secondary pt-export" aria-label="Exporter la liste filtrée des {{ $title }} au format CSV" href="{{ route($route.'export', request()->only(['q', 'state', 'status', 'category_id', 'sort', 'direction'])) }}">Exporter en CSV</a>
         @if($partners->isNotEmpty())
-            <p class="pt-count">{{ $partners->total() }} {{ $partners->total() === 1 ? 'fiche' : 'fiches' }}</p>
-            <div class="pt-table"><table><thead><tr><th scope="col">Nom et référence</th><th scope="col">Coordonnées</th><th scope="col">État</th><th scope="col"><span class="pt-sr">Action</span></th></tr></thead>
+            <p class="pt-count" aria-live="polite" role="status">{{ $partners->total() }} {{ $partners->total() === 1 ? 'fiche' : 'fiches' }}</p>
+            <div class="pt-table"><table><caption class="pt-sr">Liste paginée des {{ $title }}</caption><thead><tr><th scope="col">Nom et référence</th><th scope="col">Coordonnées</th><th scope="col">État</th><th scope="col"><span class="pt-sr">Action</span></th></tr></thead>
             <tbody>@foreach($partners as $partner)
                 <tr><td><a class="pt-name" href="{{ route('partners.show', $partner->id) }}">{{ $partner->name }}</a><small>{{ $partner->reference }} · {{ __('partners::partners.kind.'.$partner->kind->value) }}</small></td>
                 <td>{{ $partner->email ?? $partner->phone ?? 'Non renseignées' }} @if($partner->email && $partner->phone)<small>{{ $partner->phone }}</small>@endif</td>
@@ -46,7 +62,7 @@
                 @if($partners->nextPageUrl())<a href="{{ $partners->nextPageUrl() }}">Suivante →</a>@endif
             </nav>@endif
         @else
-            <div class="pt-empty">
+            <div class="pt-empty" role="status" aria-live="polite">
                 <strong>{{ $q !== '' ? 'Aucun résultat pour cette recherche' : ($state === 'archived' ? 'Aucune fiche archivée' : 'Aucun '.$singular.($state === 'active' ? ' actif' : '').' pour le moment') }}</strong>
                 <p>{{ $q !== '' || $state === 'archived' ? 'Essayez un autre nom, une référence ou un autre état.' : 'Ajoutez une fiche pour la retrouver ici.' }}</p>
                 @if($q === '' && $state !== 'archived' && $permissions[$role]['create'])<a class="btn" href="{{ route($route.'create') }}">Ajouter un {{ $singular }}</a>@endif

@@ -1,0 +1,360 @@
+openapi: 3.1.0
+info:
+  title: Afree-ERP, API Partenaires
+  version: 1.0.0-draft
+  description: |
+    Listes en **lecture seule** (tâche C5, PR #28) et **import CSV** (tâche D3).
+    Créer, lire une fiche, modifier, archiver et les contacts et adresses n'ont pas encore de route sous `/api/v1`.
+
+    **Authentification provisoire (K06)** : cookie de session d'un utilisateur connecté, avec une organisation active.
+    **Envoyer `Accept: application/json`** : sans lui, un paramètre invalide renvoie une redirection 302 au lieu d'un 422.
+
+    Écarts avec le plan v2.0 : routes `/clients` et `/fournisseurs` (plan : `/customers`, `/suppliers`),
+    15 fiches par page (plan : 25), enveloppe `data`, `links`, `meta` de Laravel,
+    erreurs sans `code` ni `correlation_id`, aucune limite de débit.
+servers:
+  - url: /api/v1/partners
+security:
+  - session: []
+paths:
+  /clients:
+    get:
+      operationId: listCustomers
+      summary: Lister les clients
+      description: Droits requis, l'ouverture du module et `partners.customer.read`. Fiches ayant le rôle client, actives par défaut.
+      parameters: &parameters
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/state' }
+        - { $ref: '#/components/parameters/category_id' }
+        - { $ref: '#/components/parameters/sort' }
+        - { $ref: '#/components/parameters/direction' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/per_page' }
+      responses: &responses
+        '200':
+          description: Page de résultats.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /fournisseurs:
+    get:
+      operationId: listSuppliers
+      summary: Lister les fournisseurs
+      description: Droits requis, l'ouverture du module et `partners.supplier.read`. Fiches ayant le rôle fournisseur, actives par défaut.
+      parameters: *parameters
+      responses: *responses
+  /clients/export:
+    get:
+      operationId: exportCustomersCsv
+      summary: Exporter les clients au format CSV
+      description: |
+        Nécessite une session authentifiée, une organisation active, le module Partenaires actif et `partners.customer.read`.
+        Applique les mêmes filtres et le même tri que `GET /clients`. La pagination (`page`, `per_page`) est ignorée : toutes les fiches correspondantes sont exportées.
+        Limite : 10 000 fiches par téléchargement ; au-delà, la réponse est 422 et les filtres doivent être affinés. Limitation : 10 téléchargements par minute et par utilisateur.
+        Le CSV est encodé en UTF-8 avec BOM et utilise le séparateur `;`. Les cellules textuelles dangereuses pour les tableurs sont neutralisées.
+      parameters:
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/state' }
+        - { $ref: '#/components/parameters/category_id' }
+        - { $ref: '#/components/parameters/sort' }
+        - { $ref: '#/components/parameters/direction' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/per_page' }
+      responses:
+        '200':
+          description: Fichier CSV des clients correspondant aux filtres.
+          headers:
+            Content-Disposition:
+              description: Nom du fichier à télécharger.
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /fournisseurs/export:
+    get:
+      operationId: exportSuppliersCsv
+      summary: Exporter les fournisseurs au format CSV
+      description: |
+        Nécessite une session authentifiée, une organisation active, le module Partenaires actif et `partners.supplier.read`.
+        Applique les mêmes filtres et le même tri que `GET /fournisseurs`. La pagination (`page`, `per_page`) est ignorée : toutes les fiches correspondantes sont exportées.
+        Limite : 10 000 fiches par téléchargement ; au-delà, la réponse est 422 et les filtres doivent être affinés. Limitation : 10 téléchargements par minute et par utilisateur.
+        Le CSV est encodé en UTF-8 avec BOM et utilise le séparateur `;`. Les cellules textuelles dangereuses pour les tableurs sont neutralisées.
+      parameters:
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/status' }
+        - { $ref: '#/components/parameters/state' }
+        - { $ref: '#/components/parameters/category_id' }
+        - { $ref: '#/components/parameters/sort' }
+        - { $ref: '#/components/parameters/direction' }
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/per_page' }
+      responses:
+        '200':
+          description: Fichier CSV des fournisseurs correspondant aux filtres.
+          headers:
+            Content-Disposition:
+              description: Nom du fichier à télécharger.
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /import:
+    post:
+      operationId: importPartners
+      summary: Envoyer un fichier CSV (aperçu ou import)
+      description: |
+        Droits requis : l'ouverture du module, `partners.import.run`, et `partners.customer.create` et/ou `partners.supplier.create`
+        pour les lignes de ce rôle (une ligne dont le rôle n'est pas autorisé est refusée, code `forbidden`).
+        Format du fichier : `import-csv.md`. Traitement des lignes : `import-report.md`. Limite : 20 requêtes par minute.
+        Avec `dry_run=1` rien n'est enregistré (réponse 200, `created` veut dire « serait créée »). Sinon les fiches valides
+        sont créées (réponse 201). Le fichier et le fichier d'erreurs sont gardés en privé 24 heures.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: 'Fichier .csv, 2 Mo et 1 000 lignes au plus.' }
+                dry_run: { type: boolean, default: false, description: 'Aperçu seulement.' }
+                allow_possible_duplicates: { type: boolean, default: false, description: 'Créer aussi les lignes qui ressemblent à une fiche existante.' }
+      responses:
+        '200':
+          description: Aperçu (`dry_run=1`), rien n'est enregistré.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResponse' }
+        '201':
+          description: Import terminé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /import/{id}/confirm:
+    post:
+      operationId: confirmPartnersImport
+      summary: Importer un aperçu
+      description: |
+        Relit le fichier gardé d'un aperçu et crée les fiches. Réservé à l'auteur de l'aperçu (403 pour un autre utilisateur,
+        404 pour une autre organisation). 409 si l'aperçu a déjà été importé, 410 si le fichier a été purgé (plus de 24 heures).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                allow_possible_duplicates: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Import terminé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportResponse' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /import/{id}/errors:
+    get:
+      operationId: downloadPartnersImportErrors
+      summary: Télécharger le fichier d'erreurs
+      description: |
+        CSV (UTF-8 avec BOM, séparateur `;`) des lignes mises de côté ou refusées, avec le motif dans la langue de l'utilisateur.
+        Réservé à l'auteur de l'import. Les cellules qui commencent par `=`, `+`, `-` ou `@` sont neutralisées pour Excel.
+        404 s'il n'y a aucune ligne à signaler ou si l'import est inconnu.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Fichier CSV des lignes à corriger.
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: laravel-session
+      description: Nom réel du cookie selon la configuration de l'application.
+  parameters:
+    q:
+      name: q
+      in: query
+      description: Recherche partielle sans casse sur nom, nom commercial, référence, NIU, e-mail et téléphone.
+      schema: { type: string, maxLength: 120 }
+    status:
+      name: status
+      in: query
+      schema: { type: string, enum: [active, archived, all], default: active }
+    state:
+      name: state
+      in: query
+      description: Autre nom de `status`, ignoré si `status` est fourni.
+      schema: { type: string, enum: [active, archived, all] }
+    category_id:
+      name: category_id
+      in: query
+      schema: { type: string, format: uuid }
+    sort:
+      name: sort
+      in: query
+      schema: { type: string, enum: [name, reference, status, created_at], default: name }
+    direction:
+      name: direction
+      in: query
+      schema: { type: string, enum: [asc, desc], default: asc }
+    page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    per_page:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 15 }
+  responses:
+    Problem:
+      description: >-
+        401 non connecté ; 403 pas d'organisation active, droit manquant ou import d'un autre utilisateur ; 404 module non actif
+        pour l'organisation ou ressource inconnue ; 409 aperçu déjà importé ; 410 fichier d'import purgé (plus de 24 heures) ;
+        422 paramètre ou fichier invalide ; 429 trop de requêtes.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Partner:
+      type: object
+      required: [id, reference, kind, name, trade_name, is_customer, is_supplier, tax_id, email, phone, website, category_id, payment_term_id, notes, status, archived_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string, examples: [CLI-2027-0001] }
+        kind: { type: string, enum: [company, individual] }
+        name: { type: string }
+        trade_name: { type: [string, 'null'] }
+        is_customer: { type: boolean }
+        is_supplier: { type: boolean }
+        tax_id: { type: [string, 'null'] }
+        email: { type: [string, 'null'] }
+        phone: { type: [string, 'null'] }
+        website: { type: [string, 'null'] }
+        category_id: { type: [string, 'null'], format: uuid }
+        payment_term_id: { type: [string, 'null'], format: uuid }
+        notes: { type: [string, 'null'] }
+        status: { type: string, enum: [active, archived] }
+        archived_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    PartnerPage:
+      type: object
+      required: [data, links, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Partner' }
+        links:
+          type: object
+          properties:
+            first: { type: [string, 'null'] }
+            last: { type: [string, 'null'] }
+            prev: { type: [string, 'null'] }
+            next: { type: [string, 'null'] }
+        meta:
+          type: object
+          properties:
+            current_page: { type: integer }
+            from: { type: [integer, 'null'] }
+            last_page: { type: integer }
+            path: { type: string }
+            per_page: { type: integer }
+            to: { type: [integer, 'null'] }
+            total: { type: integer }
+            links:
+              type: array
+              items:
+                type: object
+                properties:
+                  url: { type: [string, 'null'] }
+                  label: { type: string }
+                  page: { type: [integer, 'null'] }
+                  active: { type: boolean }
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, examples: ['about:blank'] }
+        title: { type: string }
+        status: { type: integer }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+    ImportResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ImportReport' }
+    ImportReport:
+      type: object
+      required: [id, file_name, status, dry_run, total_rows, created_rows, skipped_rows, failed_rows, errors_url, rows]
+      properties:
+        id: { type: string, format: uuid }
+        file_name: { type: string }
+        status: { type: string, enum: [previewed, completed] }
+        dry_run: { type: boolean }
+        total_rows: { type: integer }
+        created_rows: { type: integer, description: 'Dans un aperçu : lignes qui seraient créées.' }
+        skipped_rows: { type: integer, description: 'Lignes mises de côté (doublon possible).' }
+        failed_rows: { type: integer, description: 'Lignes refusées (erreur).' }
+        errors_url: { type: [string, 'null'], description: 'Null quand toutes les lignes sont créées.' }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/ImportRow' }
+    ImportRow:
+      type: object
+      required: [line, name, status, reference, errors]
+      properties:
+        line: { type: integer, description: "Numéro de ligne du fichier (l'en-tête est la ligne 1)." }
+        name: { type: string }
+        status: { type: string, enum: [created, skipped, failed] }
+        reference: { type: [string, 'null'], description: 'Référence de la fiche créée (null pour un aperçu).' }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/ImportRowError' }
+    ImportRowError:
+      type: object
+      required: [field, code, context]
+      properties:
+        field: { type: string, examples: [email] }
+        code: { type: string, examples: [invalid, required, too_long, duplicate_tax_id, possible_duplicate, forbidden, column_count] }
+        context: { type: [string, 'null'], description: 'Valeur utile : référence du doublon trouvé, rôle refusé.' }

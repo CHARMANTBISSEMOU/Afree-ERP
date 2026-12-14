@@ -9,9 +9,9 @@ use Afree\Partners\Security\EnsurePartnersActive;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Fiche partenaire (ADR 0003). Chargé par PartnersServiceProvider::boot() dans le groupe « web ».
- * Les listes « clients » et « fournisseurs » (tâche C2 de M2-C) restent servies par l'aperçu du socle
- * tant qu'elles ne sont pas déclarées ici.
+ * Fichier d'entrée des pages web M02 : annuaires et fiches partenaires.
+ * Le groupe applique authentification, organisation active et activation du module ;
+ * ses URLs réelles prennent priorité sur l'aperçu générique du socle (ADR 0003).
  */
 Route::middleware([
     'auth',

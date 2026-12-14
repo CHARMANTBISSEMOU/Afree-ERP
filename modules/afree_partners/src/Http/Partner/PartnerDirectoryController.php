@@ -4,18 +4,28 @@ declare(strict_types=1);
 
 namespace Afree\Partners\Http\Partner;
 
-use Afree\Partners\Domain\Partner\Partner;
+use Afree\Partners\Application\Listing\PartnerListing;
+use Afree\Partners\Http\Listing\PartnerListRequest;
 use Afree\Partners\Security\PartnersGate;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
+/**
+ * Prépare les données de l'annuaire web d'un rôle client ou fournisseur.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Contrôleur invocable : Laravel appelle `__invoke()` pour cette route.
+ * - Injection de dépendances par méthode : Laravel fournit la requête, le listing et le contrôle d'accès.
+ * - Responsabilité de présentation : prépare les données de la vue, tandis que `PartnerListing` construit la requête.
+ */
 final class PartnerDirectoryController
 {
-    public function __invoke(Request $request, PartnersGate $gate, string $role): View
+    public function __invoke(PartnerListRequest $request, PartnerListing $listing, PartnersGate $gate, string $role): View
     {
         $organizationId = (string) $request->attributes->get('organization_id');
         $userId = (int) $request->user()->id;
+        abort_unless(in_array($role, PartnersGate::ROLES, true), 404);
         $permissions = [];
         foreach (['customer', 'supplier'] as $type) {
             foreach (['read', 'create'] as $action) {
@@ -24,27 +34,27 @@ final class PartnerDirectoryController
         }
         abort_unless($permissions[$role]['read'], 403);
 
-        $q = is_string($request->query('q')) ? mb_substr(trim($request->query('q')), 0, 120) : '';
-        $requestedState = $request->query('state', 'active');
-        $state = in_array($requestedState, ['active', 'archived', 'all'], true) ? $requestedState : 'active';
-        $query = Partner::query()->forOrganization($organizationId)
-            ->where($role === 'supplier' ? 'is_supplier' : 'is_customer', true)
-            ->when($state !== 'all', fn (Builder $builder) => $builder->where('status', $state))
-            ->when($q !== '', static function (Builder $builder) use ($q): void {
-                $pattern = '%'.strtr(mb_strtolower($q), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-                $builder->where(function (Builder $matching) use ($pattern): void {
-                    foreach (['name', 'trade_name', 'reference', 'tax_id', 'email'] as $column) {
-                        $matching->orWhereRaw("LOWER({$column}) LIKE ? ESCAPE '!'", [$pattern]);
-                    }
-                });
-            });
+        $filters = $request->filters();
+        $q = (string) ($filters['q'] ?? '');
+        $state = $filters['state'] ?? $filters['status'] ?? 'active';
+        $filters['status'] = $state;
+        $partners = $listing->paginate($organizationId, $role, $filters);
+        $categories = Schema::hasTable('partners_categories')
+            ? DB::table('partners_categories')->where('organization_id', $organizationId)
+                ->whereNull('deleted_at')->where('is_active', true)->orderBy('name')->get(['id', 'name'])
+            : collect();
 
         return view('partners::directory.index', [
-            'partners' => $query->orderBy('name')->orderBy('id')->paginate(15)->appends(['q' => $q, 'state' => $state]),
+            'partners' => $partners,
+            'categories' => $categories,
             'permissions' => $permissions,
             'role' => $role,
             'q' => $q,
             'state' => $state,
+            'sort' => $filters['sort'] ?? 'name',
+            'direction' => $filters['direction'] ?? 'asc',
+            'perPage' => $filters['per_page'] ?? 15,
+            'categoryId' => $filters['category_id'] ?? '',
         ]);
     }
 }

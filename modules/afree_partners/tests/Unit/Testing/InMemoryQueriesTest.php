@@ -13,7 +13,11 @@ use Afree\Partners\Testing\InMemorySupplierQuery;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\TestCase;
 
-/** Faux de lecture des clients et fournisseurs. */
+/**
+ * Vérifie les faux en mémoire de lecture client/fournisseur et leurs règles d'organisation et de statut.
+ *
+ * Concepts POO : hérite du `TestCase` PHPUnit ; les deux adaptateurs partagent le même stockage par composition.
+ */
 final class InMemoryQueriesTest extends TestCase
 {
     private InMemoryPartnerStore $store;

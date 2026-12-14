@@ -4,6 +4,13 @@ namespace Afree\Base\Modules;
 
 final class WorkspaceNavigation
 {
+    public const SECTIONS = [
+        'relation-client' => 'Relation client',
+        'ventes-finances' => 'Ventes et finances',
+        'achats-stocks' => 'Achats et stocks',
+        'equipe' => 'Équipe',
+    ];
+
     private const GROUPS = [
         'Relation client'=>[
             ['afree_partners','clients','Clients','PA'],['afree_crm','prospects','Prospects','CR'],

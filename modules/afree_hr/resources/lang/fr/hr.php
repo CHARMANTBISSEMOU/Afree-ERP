@@ -1,0 +1,5 @@
+<?php
+
+declare(strict_types=1);
+
+return json_decode('{"employees": {"title": "Personnel", "intro": "Consultez les dossiers du personnel de votre organisation.", "list": "Liste du personnel", "search": "Rechercher par nom, matricule ou e-mail", "all_statuses": "Tous les statuts", "all_positions": "Tous les postes", "number": "Matricule", "name": "Nom complet", "position": "Poste", "email": "E-mail", "status": "Statut", "empty": "Aucun employé trouvé.", "profile": "Informations du dossier", "phone": "Téléphone", "hire_date": "Date d’embauche", "termination_date": "Date de sortie"}, "status": {"active": "Actif", "terminated": "Sorti des effectifs"}, "common": {"filter": "Filtrer", "reset": "Réinitialiser", "open": "Ouvrir"}, "contracts": {"title": "Contrats", "empty": "Aucun contrat enregistré.", "download": "Télécharger le document", "status": {"draft": "Brouillon", "active": "Actif", "ended": "Terminé", "cancelled": "Annulé"}}, "audit": {"title": "Historique des accès sensibles"}}', true, 512, JSON_THROW_ON_ERROR);
