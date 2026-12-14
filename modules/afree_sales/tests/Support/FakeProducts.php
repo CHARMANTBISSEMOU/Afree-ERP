@@ -32,6 +32,12 @@ final class FakeProducts implements ProductQuery
 
     public function findActiveBySku(string $organizationId, string $sku): ?ProductSummary
     {
+        foreach ($this->items as $key => $p) {
+            if (str_starts_with($key, $organizationId.'/') && $p->sku === $sku && ! $p->archived) {
+                return $p;
+            }
+        }
+
         return null;
     }
 
