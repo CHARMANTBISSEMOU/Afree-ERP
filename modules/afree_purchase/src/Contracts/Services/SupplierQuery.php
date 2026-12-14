@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -8,10 +8,10 @@ use Afree\Purchase\Contracts\Dto\SupplierRecord;
 
 interface SupplierQuery
 {
-    public function findById(string $organizationId, string $supplierId): ?SupplierRecord;
+    public function findById(string , string ): ?SupplierRecord;
 
     /**
      * @return list<SupplierRecord>
      */
-    public function search(string $organizationId, ?string $query = null, bool $includeArchived = false): array;
+    public function search(string , ?string  = null, bool  = false): array;
 }

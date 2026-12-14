@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -16,19 +16,19 @@ final class PurchaseServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__ . '/../config/purchase.php', 'afree_purchase');
+        ->mergeConfigFrom(__DIR__ . '/../config/purchase.php', 'afree_purchase');
 
-        $this->app->singleton(SupplierQuery::class, FakeSupplierQuery::class);
-        $this->app->singleton(ProductQuery::class, FakeProductQuery::class);
-        $this->app->singleton(StockReceiver::class, FakeStockReceiver::class);
+        ->app->singleton(SupplierQuery::class, FakeSupplierQuery::class);
+        ->app->singleton(ProductQuery::class, FakeProductQuery::class);
+        ->app->singleton(StockReceiver::class, FakeStockReceiver::class);
     }
 
     public function boot(): void
     {
-        $this->loadMigrationsFrom(__DIR__ . '/../migrations');
+        ->loadMigrationsFrom(__DIR__ . '/../migrations');
 
-        if ($this->app->runningInConsole()) {
-            $this->publishes([
+        if (->app->runningInConsole()) {
+            ->publishes([
                 __DIR__ . '/../config/purchase.php' => config_path('afree_purchase.php'),
             ], 'afree-purchase-config');
         }

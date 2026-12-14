@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -12,39 +12,39 @@ final class FakeSupplierQuery implements SupplierQuery
     /**
      * @var array<string, array<string, SupplierRecord>>
      */
-    private array $suppliersByOrg = [];
+    private array  = [];
 
-    public function seed(string $organizationId, SupplierRecord $supplier): void
+    public function seed(string , SupplierRecord ): void
     {
-        $this->suppliersByOrg[$organizationId][$supplier->id] = $supplier;
+        ->suppliersByOrg[][->id] = ;
     }
 
-    public function findById(string $organizationId, string $supplierId): ?SupplierRecord
+    public function findById(string , string ): ?SupplierRecord
     {
-        return $this->suppliersByOrg[$organizationId][$supplierId] ?? null;
+        return ->suppliersByOrg[][] ?? null;
     }
 
-    public function search(string $organizationId, ?string $query = null, bool $includeArchived = false): array
+    public function search(string , ?string  = null, bool  = false): array
     {
-        $items = array_values($this->suppliersByOrg[$organizationId] ?? []);
-        $needle = $query !== null ? mb_strtolower(trim($query)) : '';
+         = array_values(->suppliersByOrg[] ?? []);
+         =  !== null ? mb_strtolower(trim()) : '';
 
-        $filtered = array_filter(
-            $items,
-            static function (SupplierRecord $supplier) use ($includeArchived, $needle): bool {
-                if (!$includeArchived && $supplier->isArchived) {
+         = array_filter(
+            ,
+            static function (SupplierRecord ) use (, ): bool {
+                if (! && ->isArchived) {
                     return false;
                 }
 
-                if ($needle === '') {
+                if ( === '') {
                     return true;
                 }
 
-                return str_contains(mb_strtolower($supplier->label), $needle)
-                    || str_contains(mb_strtolower($supplier->id), $needle);
+                return str_contains(mb_strtolower(->label), )
+                    || str_contains(mb_strtolower(->id), );
             }
         );
 
-        return array_values($filtered);
+        return array_values();
     }
 }

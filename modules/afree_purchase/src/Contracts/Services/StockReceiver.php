@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -9,5 +9,5 @@ use Afree\Purchase\Contracts\Dto\StockReceiptResult;
 
 interface StockReceiver
 {
-    public function receive(string $organizationId, StockReceiptItemInput $input): StockReceiptResult;
+    public function receive(string , StockReceiptItemInput ): StockReceiptResult;
 }

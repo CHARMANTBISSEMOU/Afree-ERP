@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -12,32 +12,32 @@ final class FakeProductQuery implements ProductQuery
     /**
      * @var array<string, array<string, ProductRecord>>
      */
-    private array $productsByOrg = [];
+    private array  = [];
 
-    public function seed(string $organizationId, ProductRecord $product): void
+    public function seed(string , ProductRecord ): void
     {
-        $this->productsByOrg[$organizationId][$product->id] = $product;
+        ->productsByOrg[][->id] = ;
     }
 
-    public function findById(string $organizationId, string $productId): ?ProductRecord
+    public function findById(string , string ): ?ProductRecord
     {
-        return $this->productsByOrg[$organizationId][$productId] ?? null;
+        return ->productsByOrg[][] ?? null;
     }
 
-    public function search(string $organizationId, ?string $query = null): array
+    public function search(string , ?string  = null): array
     {
-        $items = array_values($this->productsByOrg[$organizationId] ?? []);
-        $needle = $query !== null ? mb_strtolower(trim($query)) : '';
+         = array_values(->productsByOrg[] ?? []);
+         =  !== null ? mb_strtolower(trim()) : '';
 
-        if ($needle === '') {
-            return $items;
+        if ( === '') {
+            return ;
         }
 
         return array_values(array_filter(
-            $items,
-            static fn (ProductRecord $product): bool => str_contains(mb_strtolower($product->sku), $needle)
-                || str_contains(mb_strtolower($product->label), $needle)
-                || str_contains(mb_strtolower($product->id), $needle)
+            ,
+            static fn (ProductRecord ): bool => str_contains(mb_strtolower(->sku), )
+                || str_contains(mb_strtolower(->label), )
+                || str_contains(mb_strtolower(->id), )
         ));
     }
 }

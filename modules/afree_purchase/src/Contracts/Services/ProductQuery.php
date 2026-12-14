@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -8,10 +8,10 @@ use Afree\Purchase\Contracts\Dto\ProductRecord;
 
 interface ProductQuery
 {
-    public function findById(string $organizationId, string $productId): ?ProductRecord;
+    public function findById(string , string ): ?ProductRecord;
 
     /**
      * @return list<ProductRecord>
      */
-    public function search(string $organizationId, ?string $query = null): array;
+    public function search(string , ?string  = null): array;
 }

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 declare(strict_types=1);
 
@@ -13,27 +13,27 @@ final class FakeStockReceiver implements StockReceiver
     /**
      * @var array<string, StockReceiptResult>
      */
-    private array $processedByKey = [];
+    private array  = [];
 
     /**
      * @var array<string, bool>
      */
-    private array $rejectedKeys = [];
+    private array  = [];
 
-    public function rejectNextKey(string $organizationId, string $idempotencyKey): void
+    public function rejectNextKey(string , string ): void
     {
-        $this->rejectedKeys[$organizationId . '::' . $idempotencyKey] = true;
+        ->rejectedKeys[ . '::' . ] = true;
     }
 
-    public function receive(string $organizationId, StockReceiptItemInput $input): StockReceiptResult
+    public function receive(string , StockReceiptItemInput ): StockReceiptResult
     {
-        $compositeKey = $organizationId . '::' . $input->idempotencyKey;
+         =  . '::' . ->idempotencyKey;
 
-        if (isset($this->processedByKey[$compositeKey])) {
-            return $this->processedByKey[$compositeKey];
+        if (isset(->processedByKey[])) {
+            return ->processedByKey[];
         }
 
-        if (isset($this->rejectedKeys[$compositeKey])) {
+        if (isset(->rejectedKeys[])) {
             return new StockReceiptResult(
                 accepted: false,
                 movementReference: '',
@@ -41,14 +41,14 @@ final class FakeStockReceiver implements StockReceiver
             );
         }
 
-        $result = new StockReceiptResult(
+         = new StockReceiptResult(
             accepted: true,
-            movementReference: 'STK-FAKE-' . substr(hash('sha256', $compositeKey), 0, 12),
-            message: 'Accepted into warehouse ' . $input->warehouseId . '.',
+            movementReference: 'STK-FAKE-' . substr(hash('sha256', ), 0, 12),
+            message: 'Accepted into warehouse ' . ->warehouseId . '.',
         );
 
-        $this->processedByKey[$compositeKey] = $result;
+        ->processedByKey[] = ;
 
-        return $result;
+        return ;
     }
 }
