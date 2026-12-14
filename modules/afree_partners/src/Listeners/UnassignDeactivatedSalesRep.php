@@ -9,20 +9,40 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Listener idempotent réagissant à la désactivation d'un utilisateur (UserDeactivated)
- * afin de détacher le responsable commercial des partenaires concernés (tâche B5, issue #91).
+ * afin de retirer ses affectations comme responsable commercial dans l'organisation concernée (tâche B5).
  *
  * Concepts POO / PHP utilisés :
  * - Idempotence : rejouer deux fois l'événement produit exactement le même état final sans erreur.
- * - Découplage : accepte tout objet événement portant organizationId et userId sans dépendre d'une classe interne d'Organisation.
+ * - Tolérance de format : accepte un objet événement ou un tableau associatif (camelCase ou snake_case)
+ *   émis par le socle ou par le module Organisation.
  */
 final class UnassignDeactivatedSalesRep
 {
-    public function handle(object $event): int
-    {
-        $organizationId = $event->organizationId ?? null;
-        $userId = $event->userId ?? null;
+    /** @var list<string> Événements écoutés dès qu'ils sont émis par le socle ou Organisation. */
+    public const EVENTS = [
+        'Afree\\Organisation\\Contracts\\Events\\UserDeactivated',
+        'Afree\\Org\\Contracts\\Events\\UserDeactivated',
+        'Afree\\Base\\Contracts\\Events\\UserDeactivated',
+        'org.user.deactivated',
+        'base.user.deactivated',
+    ];
 
-        if (! is_string($organizationId) || $organizationId === '' || ! is_int($userId)) {
+    /** @param object|array<string, mixed> $event */
+    public function handle(object|array $event): int
+    {
+        if (is_array($event)) {
+            $organizationId = $event['organizationId'] ?? $event['organization_id'] ?? null;
+            $rawUserId = $event['userId'] ?? $event['user_id'] ?? null;
+        } else {
+            $organizationId = $event->organizationId ?? $event->organization_id ?? null;
+            $rawUserId = $event->userId ?? $event->user_id ?? null;
+        }
+
+        $userId = is_int($rawUserId)
+            ? $rawUserId
+            : (is_string($rawUserId) && ctype_digit($rawUserId) ? (int) $rawUserId : null);
+
+        if (! is_string($organizationId) || $organizationId === '' || $userId === null) {
             return 0;
         }
 

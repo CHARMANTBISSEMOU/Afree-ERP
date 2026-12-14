@@ -53,6 +53,9 @@ final class PartnerWriter
                 $partner->{$field} = $input->roleContactEmails[$field];
             }
         }
+        if ($input->salesRepProvided) {
+            $partner->sales_rep_user_id = $input->salesRepUserId;
+        }
         $partner->updated_by = $actor->userId;
     }
 }

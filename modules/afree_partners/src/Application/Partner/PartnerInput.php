@@ -29,12 +29,17 @@ final readonly class PartnerInput
         public ?string $website = null,
         public ?string $notes = null,
         public array $roleContactEmails = [],
+        public ?int $salesRepUserId = null,
+        public bool $salesRepProvided = false,
     ) {}
 
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
         $text = static fn (string $key): ?string => isset($data[$key]) && trim((string) $data[$key]) !== '' ? trim((string) $data[$key]) : null;
+        $hasSalesRep = array_key_exists('sales_rep_user_id', $data);
+        $rawSalesRep = $data['sales_rep_user_id'] ?? null;
+        $salesRepId = $rawSalesRep !== null && $rawSalesRep !== '' ? (int) $rawSalesRep : null;
 
         return new self(
             kind: PartnerKind::from((string) $data['kind']),
@@ -49,6 +54,8 @@ final readonly class PartnerInput
             notes: $text('notes'),
             roleContactEmails: array_map(static fn ($email) => is_string($email) ? mb_strtolower(trim($email)) : null,
                 array_intersect_key($data, array_flip(['customer_billing_email', 'supplier_order_email']))),
+            salesRepUserId: $salesRepId,
+            salesRepProvided: $hasSalesRep,
         );
     }
 

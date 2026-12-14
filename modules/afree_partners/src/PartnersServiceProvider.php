@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Partners;
 
 use Afree\Partners\Application\Commands\CreateCustomer;
+use Afree\Partners\Application\Referential\UserDirectoryGateway;
 use Afree\Partners\Console\SyncPartnerPermissions;
 use Afree\Partners\Contracts\Services\CustomerCommand;
 use Afree\Partners\Contracts\Services\CustomerQuery;
@@ -13,6 +14,10 @@ use Afree\Partners\Contracts\Services\SupplierQuery;
 use Afree\Partners\Infrastructure\Queries\EloquentCustomerQuery;
 use Afree\Partners\Infrastructure\Queries\EloquentPartnerSearch;
 use Afree\Partners\Infrastructure\Queries\EloquentSupplierQuery;
+use Afree\Partners\Infrastructure\Referential\BaseUserDirectory;
+use Afree\Partners\Infrastructure\Referential\NullUserDirectory;
+use Afree\Partners\Listeners\UnassignDeactivatedSalesRep;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -37,6 +42,15 @@ final class PartnersServiceProvider extends ServiceProvider
         $this->app->bind(CustomerQuery::class, EloquentCustomerQuery::class);
         $this->app->bind(SupplierQuery::class, EloquentSupplierQuery::class);
         $this->app->bind(PartnerSearch::class, EloquentPartnerSearch::class);
+
+        if (! $this->app->bound(UserDirectoryGateway::class)) {
+            $this->app->bind(
+                UserDirectoryGateway::class,
+                static fn ($app): UserDirectoryGateway => (bool) $app['config']->get('partners.user_directory_fallback', true)
+                    ? new BaseUserDirectory
+                    : new NullUserDirectory
+            );
+        }
     }
 
     public function boot(): void
@@ -45,6 +59,8 @@ final class PartnersServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom($root.'/migrations');
         $this->loadViewsFrom($root.'/resources/views', 'partners');
         $this->loadTranslationsFrom($root.'/resources/lang', 'partners');
+
+        Event::listen(UnassignDeactivatedSalesRep::EVENTS, [UnassignDeactivatedSalesRep::class, 'handle']);
 
         // Chargées dans boot() : ces routes sont enregistrées avant celles de routes/web.php
         // et passent donc avant la route générique d'aperçu /espace/{module}/{tab?} (ADR 0003).
