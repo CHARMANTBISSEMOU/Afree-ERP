@@ -19,7 +19,7 @@ return new class extends Migration {
             $table->string('idempotency_key', 128);
             $table->string('status', 32)->default('validated');
             $table->timestampTz('received_at');
-            $table->uuid('created_by')->nullable();
+            $table->unsignedBigInteger('created_by')->nullable();
             $table->timestampsTz();
 
             $table->foreign('purchase_order_id')
@@ -33,9 +33,11 @@ return new class extends Migration {
             $table->index(['organization_id', 'warehouse_id']);
         });
 
-        DB::statement(
-            "ALTER TABLE purchase_receipts ADD CONSTRAINT purchase_receipts_status_chk CHECK (status IN ('draft', 'validated', 'cancelled'))"
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                "ALTER TABLE purchase_receipts ADD CONSTRAINT purchase_receipts_status_chk CHECK (status IN ('draft', 'validated', 'cancelled'))"
+            );
+        }
 
         Schema::create('purchase_receipt_lines', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -65,9 +67,11 @@ return new class extends Migration {
             $table->index(['organization_id', 'purchase_order_line_id']);
         });
 
-        DB::statement(
-            'ALTER TABLE purchase_receipt_lines ADD CONSTRAINT purchase_receipt_lines_qty_chk CHECK (quantity > 0)'
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'ALTER TABLE purchase_receipt_lines ADD CONSTRAINT purchase_receipt_lines_qty_chk CHECK (quantity > 0)'
+            );
+        }
     }
 
     public function down(): void

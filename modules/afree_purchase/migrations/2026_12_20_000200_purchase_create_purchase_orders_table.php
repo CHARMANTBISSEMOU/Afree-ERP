@@ -22,26 +22,30 @@ return new class extends Migration {
             $table->decimal('total_tax', 14, 2)->default('0.00');
             $table->decimal('total_incl_tax', 14, 2)->default('0.00');
             $table->decimal('approval_threshold_snapshot', 14, 2)->nullable();
+            $table->unsignedSmallInteger('required_approvals')->default(0);
             $table->timestampTz('submitted_at')->nullable();
-            $table->uuid('approved_by')->nullable();
+            $table->unsignedBigInteger('approved_by')->nullable();
             $table->timestampTz('approved_at')->nullable();
             $table->timestampTz('cancelled_at')->nullable();
-            $table->uuid('created_by')->nullable();
-            $table->uuid('updated_by')->nullable();
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestampsTz();
 
+            $table->unique(['organization_id', 'id']);
             $table->unique(['organization_id', 'reference']);
             $table->index(['organization_id', 'status']);
             $table->index(['organization_id', 'supplier_id']);
             $table->index(['organization_id', 'created_by']);
         });
 
-        DB::statement(
-            "ALTER TABLE purchase_orders ADD CONSTRAINT purchase_orders_status_chk CHECK (status IN ('draft', 'submitted', 'pending_approval', 'open', 'partially_received', 'received', 'cancelled'))"
-        );
-        DB::statement(
-            'ALTER TABLE purchase_orders ADD CONSTRAINT purchase_orders_totals_chk CHECK (total_excl_tax >= 0 AND total_tax >= 0 AND total_incl_tax >= 0)'
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                "ALTER TABLE purchase_orders ADD CONSTRAINT purchase_orders_status_chk CHECK (status IN ('draft', 'submitted', 'pending_approval', 'open', 'partially_received', 'received', 'cancelled'))"
+            );
+            DB::statement(
+                'ALTER TABLE purchase_orders ADD CONSTRAINT purchase_orders_totals_chk CHECK (total_excl_tax >= 0 AND total_tax >= 0 AND total_incl_tax >= 0)'
+            );
+        }
     }
 
     public function down(): void

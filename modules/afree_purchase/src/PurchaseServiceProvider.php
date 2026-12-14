@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Afree\Purchase;
+
+use Afree\Purchase\Application\EloquentPurchaseOrderQuery;
+use Afree\Purchase\Application\Ports\StockReceiver;
+use Afree\Purchase\Application\Ports\UnavailableStockReceiver;
+use Afree\Purchase\Console\SyncPurchasePermissions;
+use Afree\Purchase\Contracts\Services\PurchaseOrderQuery;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Provider Laravel du module Achats (M06).
+ */
+final class PurchaseServiceProvider extends ServiceProvider
+{
+    public const MODULE_ID = 'afree_purchase';
+
+    public function register(): void
+    {
+        $this->mergeConfigFrom(__DIR__.'/../config/purchase.php', 'purchase');
+
+        $this->app->bind(PurchaseOrderQuery::class, EloquentPurchaseOrderQuery::class);
+        $this->app->bind(StockReceiver::class, UnavailableStockReceiver::class);
+    }
+
+    public function boot(): void
+    {
+        $root = dirname(__DIR__);
+        $this->loadMigrationsFrom($root.'/migrations');
+        $this->loadViewsFrom($root.'/resources/views', 'purchase');
+        $this->loadTranslationsFrom($root.'/resources/lang', 'purchase');
+
+        if (! $this->app->routesAreCached()) {
+            Route::middleware('web')->group($root.'/routes/web.php');
+            Route::middleware('web')->prefix('api/v1/purchase')->group($root.'/routes/api.php');
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SyncPurchasePermissions::class]);
+        }
+    }
+}

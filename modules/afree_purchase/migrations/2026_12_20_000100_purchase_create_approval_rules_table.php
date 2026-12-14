@@ -21,12 +21,15 @@ return new class extends Migration {
             $table->boolean('is_active')->default(true);
             $table->timestampsTz();
 
+            $table->unique(['organization_id', 'id']);
             $table->index(['organization_id', 'is_active']);
         });
 
-        DB::statement(
-            'ALTER TABLE purchase_approval_rules ADD CONSTRAINT purchase_approval_rules_amounts_chk CHECK (min_amount >= 0 AND (max_amount IS NULL OR max_amount >= min_amount))'
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'ALTER TABLE purchase_approval_rules ADD CONSTRAINT purchase_approval_rules_amounts_chk CHECK (min_amount >= 0 AND (max_amount IS NULL OR max_amount >= min_amount))'
+            );
+        }
     }
 
     public function down(): void

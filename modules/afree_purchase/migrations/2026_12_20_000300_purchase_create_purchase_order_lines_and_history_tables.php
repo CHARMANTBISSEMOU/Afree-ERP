@@ -33,13 +33,16 @@ return new class extends Migration {
                 ->on('purchase_orders')
                 ->onDelete('cascade');
 
+            $table->unique(['organization_id', 'id']);
             $table->index(['organization_id', 'purchase_order_id']);
             $table->index(['organization_id', 'product_id']);
         });
 
-        DB::statement(
-            'ALTER TABLE purchase_order_lines ADD CONSTRAINT purchase_order_lines_qty_price_chk CHECK (ordered_qty > 0 AND received_qty >= 0 AND remaining_qty >= 0 AND received_qty <= ordered_qty AND negotiated_unit_price >= 0 AND line_total_excl_tax >= 0 AND line_total_incl_tax >= 0)'
-        );
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'ALTER TABLE purchase_order_lines ADD CONSTRAINT purchase_order_lines_qty_price_chk CHECK (ordered_qty > 0 AND received_qty >= 0 AND remaining_qty >= 0 AND received_qty <= ordered_qty AND negotiated_unit_price >= 0 AND line_total_excl_tax >= 0 AND line_total_incl_tax >= 0)'
+            );
+        }
 
         Schema::create('purchase_order_status_history', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -47,7 +50,7 @@ return new class extends Migration {
             $table->uuid('purchase_order_id');
             $table->string('from_status', 32)->nullable();
             $table->string('to_status', 32);
-            $table->uuid('actor_id')->nullable();
+            $table->unsignedBigInteger('actor_id')->nullable();
             $table->string('reason', 255)->nullable();
             $table->timestampTz('created_at')->useCurrent();
 
