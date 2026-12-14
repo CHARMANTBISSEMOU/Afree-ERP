@@ -1,0 +1,23 @@
+# Afree Billing — factures
+
+Le module `afree_billing` gère les brouillons de facture, leur émission et la consultation des factures émises. Les montants sont conservés en unités mineures entières. Une facture émise est immuable; une correction comptable doit passer par un avoir.
+
+## Dépendances et intégration
+
+- Requis : `afree_base`, `afree_partners`, `afree_sales`.
+- Le profil émetteur est lu via le contrat public `Afree\Organisation\Contracts\Services\OrganizationProfileQuery` lorsque `afree_org` est installé. Le module ne lit pas les tables d’un autre module.
+- L’accès est isolé par organisation et contrôlé par `billing.invoice.read`, `billing.invoice.create`, `billing.invoice.issue` et `billing.invoice.cancel`.
+- Les routes web sont sous `/espace/afree_billing`; l’API versionnée sous `/api/v1/billing`.
+
+## Flux disponible
+
+1. Créer une facture brouillon manuelle depuis un client actif.
+2. Émettre le brouillon : le numéro et les dates d’émission sont attribués par le service d’émission.
+3. Consulter la facture et télécharger son PDF. Le profil Organisation doit être renseigné pour imprimer l’identité de l’émetteur.
+4. Annuler seulement un brouillon, avec motif. Une facture émise ne peut pas être modifiée ou annulée.
+
+La génération depuis les commandes livrées, les paiements et les avoirs relèvent des branches dédiées du groupe 8 et ne sont pas inclus dans ce périmètre.
+
+## Vérifications
+
+Les tests de fonctionnalités du module couvrent les tables, les écrans, la création manuelle et l’émission. Exécuter la suite dans l’environnement Laravel du dépôt avec `php artisan test` après installation des dépendances.
