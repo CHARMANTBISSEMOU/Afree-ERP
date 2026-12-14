@@ -1,28 +1,48 @@
 # Ventes (`afree_sales`)
 
-Module 5 : devis, commandes clients et bons de livraison. État : **squelette, contrats et doublures** (temps 1). Aucun écran ni table métier pour l'instant.
+Module 5 : devis, commandes clients et bons de livraison.
 
-## Pour les Membres 1 à 4
+## Parcours disponibles (écrans web, `/espace/afree_sales`)
 
-- Routes : votre bloc dans `routes/web.php` et `routes/api.php`. Traductions : votre fichier dans `resources/lang/{fr,en}`.
-- Clients (groupe 2) : `Afree\Partners\Contracts\Services` (`CustomerQuery`, `PartnerSearch`). Nouveau document : `requireActive`. Faux : `Afree\Partners\Testing`.
-- Articles, prix, taxes, unités (groupe 3) : `Afree\Catalog\Contracts\Services`. `PriceResolver::resolve(org, produit, quantité, date, ?client)` renvoie `?ApplicablePrice` (prix HT, taxe, TTC, taux, devise). Faux : `Afree\Catalog\Tests\CatalogContractDouble`.
-- Stock (groupe 4, pas encore dans `main`) : `src/Application/Ports/StockReservationGateway`, **provisoire**. Faux : `tests/Doubles`. Rien n'est lié en production : afficher un blocage, jamais un faux succès.
-- `QuoteQuery`, `OrderQuery`, `OrderStatusUpdater` : à implémenter par les Membres 1 et 2 et à lier dans le provider (demande au Membre 5).
-- Montants, quantités et taux : chaînes décimales, jamais de float.
-- Changer `src/Contracts`, `composer.json`, le provider ou la config : demander au Membre 5.
+| Écran | Actions | Droits |
+|---|---|---|
+| Devis | créer, modifier, envoyer, accepter, refuser | `sales.quote.read`, `create`, `update`, `send`, `accept`, `reject` |
+| Commandes | convertir un devis accepté, consulter, valider | `sales.order.read`, `create`, `validate` |
+| Livraisons | livrer en tout ou partie, consulter | `sales.order.read`, `sales.delivery.create` |
+
+Chaque route exige aussi un module actif et le droit d’accès au module. Une fiche d’une autre entreprise est introuvable.
+
+## Transitions
+
+- Devis : brouillon → envoyé → accepté ou refusé. Un devis dépassant sa date de validité est expiré. La modification est refusée après acceptation.
+- Commande : brouillon → validée → partiellement livrée → livrée.
+- `cancelled` est prévu par la machine à états, mais **aucune action d’annulation n’est disponible**.
+
+## Opérations répétées
+
+- Accepter un devis déjà accepté ne change rien.
+- Convertir deux fois le même devis renvoie la même commande.
+- Valider une commande déjà validée ou livrée ne réserve rien de plus.
+- Une livraison rejouée avec la même clé est reconnue ; la même clé avec d’autres données est refusée.
+
+## Stock
+
+La validation d’un article stockable exige le module `afree_inventory` actif. En cas de stock insuffisant, la commande reste en brouillon. Une ligne de service ne réserve rien.
 
 ## Dépendances
 
-`afree_base`, `afree_partners`, `afree_catalog`. Le module de stock sera ajouté quand il aura son `module.json`.
+Obligatoires : `afree_base`, `afree_partners`, `afree_catalog`. Pour les articles stockables : `afree_inventory`.
 
-## Commandes
+## Installation et tests
 
 ```bash
 php artisan sales:permissions
 APP_ENV=testing php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_sales/tests
 ```
 
-## À compléter au temps 2
+## Pas encore disponible
 
-Transitions autorisées, opérations répétées, annulation d'une commande partiellement livrée (avec les Membres 2, 3 et 4), données fictives, tests d'intégration des scénarios 1 à 5.
+- Annulation d’une commande, libération du stock associée et événement `OrderCancelled`.
+- API `/api/v1/sales` (les chemins de `docs/openapi.yaml` sont prévus, non codés).
+- Implémentations de `QuoteQuery` et `OrderStatusUpdater`.
+- Données fictives.
