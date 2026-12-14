@@ -55,7 +55,7 @@ $env:DB_CONNECTION = 'pgsql'
 $env:DB_HOST = '127.0.0.1'
 $env:DB_PORT = '55432'
 $env:DB_DATABASE = 'afree_m03_test_florent'
-$env:DB_USERNAME = 'postgres'
+$env:DB_USERNAME = 'afree'
 $env:DB_PASSWORD = 'mot-de-passe-local-de-test'
 php artisan test
 ```
