@@ -30,6 +30,7 @@ final class RecordPaymentReceivedTest extends TestCase
     public function test_a_failed_fact_leaves_no_trace(): void
     {
         $event = $this->payment(500);
+        Schema::drop('reporting_fact_payment_allocations');
         Schema::drop('reporting_fact_payments');
 
         try {
