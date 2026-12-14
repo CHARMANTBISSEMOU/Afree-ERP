@@ -102,14 +102,14 @@ final class ModuleLifecycleTest extends TestCase
             ->assertDontSee(route('catalog.products.index'), false);
         $this->get('/espace/afree_catalog/produits')->assertForbidden();
 
-        $this->grantCatalogToAdmin('catalog.product.read');
+        $this->grantToAdmin('catalog.product.read');
         $this->get('/espace/afree_catalog')->assertOk()
             ->assertSee(route('catalog.products.index'), false)
             ->assertDontSee(route('catalog.special-prices.index'), false);
         $this->get('/espace/afree_catalog/produits')->assertOk();
         $this->get('/espace/afree_catalog/tarifs-speciaux')->assertForbidden();
 
-        $this->grantCatalogToAdmin('catalog.price.update');
+        $this->grantToAdmin('catalog.price.update');
         $this->get('/espace/afree_catalog')->assertOk()
             ->assertSee(route('catalog.special-prices.index'), false);
     }
