@@ -86,19 +86,23 @@ final class LeaveApiTest extends TestCase
 
     private function createTeamTables(): void
     {
-        Schema::create('hr_teams', function ($table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('organization_id');
-            $table->unsignedBigInteger('lead_user_id')->nullable();
-            $table->timestamps();
-        });
-        Schema::create('hr_team_members', function ($table): void {
-            $table->uuid('id')->primary();
-            $table->uuid('organization_id');
-            $table->uuid('team_id');
-            $table->unsignedBigInteger('user_id');
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('hr_teams')) {
+            Schema::create('hr_teams', function ($table): void {
+                $table->uuid('id')->primary();
+                $table->uuid('organization_id');
+                $table->unsignedBigInteger('lead_user_id')->nullable();
+                $table->timestamps();
+            });
+        }
+        if (! Schema::hasTable('hr_team_members')) {
+            Schema::create('hr_team_members', function ($table): void {
+                $table->uuid('id')->primary();
+                $table->uuid('organization_id');
+                $table->uuid('team_id');
+                $table->unsignedBigInteger('user_id');
+                $table->timestamps();
+            });
+        }
     }
 
     public function test_employee_can_submit_own_request_but_not_for_another_employee(): void
