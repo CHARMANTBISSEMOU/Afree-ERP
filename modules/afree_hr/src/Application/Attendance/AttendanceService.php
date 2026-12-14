@@ -135,6 +135,28 @@ final class AttendanceService
             ->get();
     }
 
+    /**
+     * Historique des corrections d'un pointage, de la plus ancienne à la plus récente.
+     *
+     * @return Collection<int, AttendanceCorrectionModel>
+     */
+    public function corrections(string $organizationId, string $recordId): Collection
+    {
+        $exists = AttendanceRecordModel::query()
+            ->where('organization_id', $organizationId)
+            ->where('id', $recordId)
+            ->exists();
+        if (! $exists) {
+            throw AttendanceException::notFound();
+        }
+
+        return AttendanceCorrectionModel::query()
+            ->where('organization_id', $organizationId)
+            ->where('attendance_record_id', $recordId)
+            ->orderBy('created_at')
+            ->get();
+    }
+
     private function findOpen(string $organizationId, string $employeeId): ?AttendanceRecordModel
     {
         return AttendanceRecordModel::query()
