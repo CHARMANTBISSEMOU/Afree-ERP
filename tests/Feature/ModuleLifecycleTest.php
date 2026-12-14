@@ -98,7 +98,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->install('afree_catalog');
 
         $this->get('/espace/afree_catalog')->assertOk()
-            ->assertSee('Demandez les droits Catalogue correspondants')
+            ->assertSee('Demandez les droits Catalogue à l’administrateur de votre entreprise.')
             ->assertDontSee(route('catalog.products.index'), false);
         $this->get('/espace/afree_catalog/produits')->assertForbidden();
 

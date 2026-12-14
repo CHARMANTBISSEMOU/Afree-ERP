@@ -19,7 +19,7 @@
 </div>
 <div class="paper">
 @if(!empty($catalogBlocked))
-<p class="notice" role="status">Le Catalogue est actif, mais certaines fonctions ne sont pas accessibles avec votre rôle. Demandez les droits Catalogue correspondants à la personne qui administre Afree-ERP.</p>
+<p class="notice" role="status">Le Catalogue est actif, mais certaines fonctions ne sont pas accessibles avec votre rôle. Demandez les droits Catalogue à l’administrateur de votre entreprise.</p>
 @endif
 @if(!$activeTab)
 <div class="grid">@foreach($tools as $slug=>$tool)<a class="tile" href="{{ $tool['url'] }}"><h2>{{ $tool['label'] }}</h2><span class="more">Ouvrir →</span></a>@endforeach</div>
