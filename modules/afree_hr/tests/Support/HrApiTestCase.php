@@ -7,12 +7,14 @@ namespace Afree\Hr\Tests\Support;
 use Afree\Hr\Application\EventPublisher;
 use Afree\Hr\Application\UserDirectory;
 use Afree\Hr\Contracts\Services\DepartmentQuery;
+use Afree\Hr\Contracts\Services\TeamQuery;
 use Afree\Hr\Domain\DepartmentRepository;
 use Afree\Hr\Domain\TeamMemberRepository;
 use Afree\Hr\Domain\TeamRepository;
 use Afree\Hr\Infrastructure\Adapters\OrganizationContextUserDirectory;
 use Afree\Hr\Infrastructure\Events\LaravelEventPublisher;
 use Afree\Hr\Infrastructure\Queries\EloquentDepartmentQuery;
+use Afree\Hr\Infrastructure\Queries\EloquentTeamQuery;
 use Afree\Hr\Infrastructure\Repositories\EloquentDepartmentRepository;
 use Afree\Hr\Infrastructure\Repositories\EloquentTeamMemberRepository;
 use Afree\Hr\Infrastructure\Repositories\EloquentTeamRepository;
@@ -44,6 +46,7 @@ abstract class HrApiTestCase extends TestCase
         $this->app->bind(TeamRepository::class, EloquentTeamRepository::class);
         $this->app->bind(TeamMemberRepository::class, EloquentTeamMemberRepository::class);
         $this->app->bind(DepartmentQuery::class, EloquentDepartmentQuery::class);
+        $this->app->bind(TeamQuery::class, EloquentTeamQuery::class);
         $this->app->bind(EventPublisher::class, LaravelEventPublisher::class);
         $this->app->bind(UserDirectory::class, OrganizationContextUserDirectory::class);
     }
