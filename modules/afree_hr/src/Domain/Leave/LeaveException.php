@@ -30,6 +30,11 @@ final class LeaveException extends \DomainException
         return new self('Une demande existe déjà sur cette période.', 'hr.leave.overlapping_request');
     }
 
+    public static function wrongEmployeeBalance(): self
+    {
+        return new self('Le solde de congés appartient à un autre employé.', 'hr.leave.wrong_employee_balance');
+    }
+
     public static function invalidTransition(string $from, string $to): self
     {
         return new self("Passage impossible de $from à $to.", 'hr.leave.invalid_transition');

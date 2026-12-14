@@ -28,8 +28,9 @@ return new class extends Migration
             $t->unsignedBigInteger('updated_by')->nullable();
             $t->timestamps();
 
-            $t->foreign('leave_type_id', 'hr_leave_requests_type_fk')
-                ->references('id')->on('hr_leave_types')->restrictOnDelete();
+            $t->foreign(['organization_id', 'leave_type_id'], 'hr_leave_requests_type_fk')
+                ->references(['organization_id', 'id'])->on('hr_leave_types')->restrictOnDelete();
+            $t->index(['organization_id', 'leave_type_id'], 'hr_leave_requests_org_type_index');
             $t->index(['organization_id', 'status'], 'hr_leave_requests_org_status_index');
             $t->index(['organization_id', 'employee_id', 'starts_on'], 'hr_leave_requests_org_employee_start_index');
         });

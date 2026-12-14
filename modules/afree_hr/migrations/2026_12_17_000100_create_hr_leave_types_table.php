@@ -25,6 +25,7 @@ return new class extends Migration
             $t->unsignedBigInteger('updated_by')->nullable();
             $t->timestamps();
 
+            $t->unique(['organization_id', 'id'], 'hr_leave_types_org_id_unique');
             $t->unique(['organization_id', 'code'], 'hr_leave_types_org_code_unique');
             $t->index(['organization_id', 'status'], 'hr_leave_types_org_status_index');
         });

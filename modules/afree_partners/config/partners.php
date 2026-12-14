@@ -11,6 +11,13 @@ return [
      */
     'permissions_fallback' => (bool) env('PARTNERS_PERMISSIONS_FALLBACK', true),
 
+    /*
+     * Repli de l'annuaire utilisateurs (tâche B5) : tant que le module Organisation n'expose pas
+     * de contrat public UserDirectory, les membres actifs de l'entreprise sont lus via le socle
+     * (base_memberships + base_users). Mettre à false bascule sur NullUserDirectory (champ masqué).
+     */
+    'user_directory_fallback' => (bool) env('PARTNERS_USER_DIRECTORY_FALLBACK', true),
+
     // Préfixes des références lisibles (CLI-2027-0001, FRN-2027-0001).
     'reference_prefixes' => [
         'customer' => 'CLI',

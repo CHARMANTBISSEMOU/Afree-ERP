@@ -34,12 +34,13 @@ final class LeaveRequest
         LeaveBalance $balance,
         array $existing,
     ): self {
+        $balance->requireEmployee($employeeId);
         $days = WorkingDays::between($from, $to);
         if ($days === 0) {
             throw LeaveException::noWorkingDays();
         }
         foreach ($existing as $other) {
-            if ($other->isActive() && $other->overlaps($from, $to)) {
+            if ($other->employeeId === $employeeId && $other->isActive() && $other->overlaps($from, $to)) {
                 throw LeaveException::overlapping();
             }
         }
@@ -50,6 +51,7 @@ final class LeaveRequest
     public function approve(LeaveBalance $balance): void
     {
         $this->requirePending('approved');
+        $balance->requireEmployee($this->employeeId);
         $balance->commit($this->days);
         $this->status = 'approved';
     }
@@ -57,6 +59,7 @@ final class LeaveRequest
     public function reject(LeaveBalance $balance): void
     {
         $this->requirePending('rejected');
+        $balance->requireEmployee($this->employeeId);
         $balance->release($this->days);
         $this->status = 'rejected';
     }

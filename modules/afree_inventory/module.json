@@ -1,0 +1,63 @@
+{
+  "id": "afree_inventory",
+  "name": "Stocks",
+  "version": "1.0.0",
+  "table_prefix": "inventory_",
+  "provider": "Afree\\Inventory\\InventoryServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_catalog": "^1.0"
+    }
+  },
+  "permissions": [
+    "inventory.stock.read",
+    "inventory.movement.create",
+    "inventory.reservation.manage",
+    "inventory.adjustment.create",
+    "inventory.adjustment.validate",
+    "inventory.warehouse.manage"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.inventory",
+      "id": "inventory.stock",
+      "label": "Niveaux de stock",
+      "route": "inventory.stock.index",
+      "permission": "inventory.stock.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.inventory",
+      "id": "inventory.warehouses",
+      "label": "Entrepôts",
+      "route": "inventory.warehouses.index",
+      "permission": "inventory.stock.read",
+      "order": 50
+    }
+  ],
+  "menus": [
+    {
+      "id": "inventory.stock",
+      "label": "Niveaux de stock",
+      "route": "inventory.stock.index",
+      "permission": "inventory.stock.read",
+      "order": 10
+    },
+    {
+      "id": "inventory.warehouses",
+      "label": "Entrepôts",
+      "route": "inventory.warehouses.index",
+      "permission": "inventory.stock.read",
+      "order": 50
+    }
+  ],
+  "services": [
+    "Afree\\Inventory\\Contracts\\Services\\StockQuery",
+    "Afree\\Inventory\\Contracts\\Services\\StockReceiptCommand"
+  ],
+  "events": [
+    "inventory.stock.level_low"
+  ],
+  "openapi": "docs/openapi.yaml"
+}

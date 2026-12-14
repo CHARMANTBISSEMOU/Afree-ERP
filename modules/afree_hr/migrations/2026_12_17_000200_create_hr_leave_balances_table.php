@@ -24,8 +24,9 @@ return new class extends Migration
             $t->unsignedBigInteger('updated_by')->nullable();
             $t->timestamps();
 
-            $t->foreign('leave_type_id', 'hr_leave_balances_type_fk')
-                ->references('id')->on('hr_leave_types')->restrictOnDelete();
+            $t->foreign(['organization_id', 'leave_type_id'], 'hr_leave_balances_type_fk')
+                ->references(['organization_id', 'id'])->on('hr_leave_types')->restrictOnDelete();
+            $t->index(['organization_id', 'leave_type_id'], 'hr_leave_balances_org_type_index');
             $t->unique(['organization_id', 'employee_id', 'leave_type_id', 'year'], 'hr_leave_balances_unique');
             $t->index(['organization_id', 'employee_id'], 'hr_leave_balances_org_employee_index');
         });

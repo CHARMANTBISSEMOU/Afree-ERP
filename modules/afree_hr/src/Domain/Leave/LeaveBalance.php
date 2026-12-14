@@ -26,6 +26,13 @@ final class LeaveBalance
         return $this->available - $this->pending;
     }
 
+    public function requireEmployee(string $employeeId): void
+    {
+        if ($this->employeeId !== $employeeId) {
+            throw LeaveException::wrongEmployeeBalance();
+        }
+    }
+
     public function reserve(int $days): void
     {
         if ($days > $this->remaining()) {
