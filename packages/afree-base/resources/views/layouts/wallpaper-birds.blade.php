@@ -40,4 +40,4 @@
     </span>
 </template>
 </div>
-<script src="{{ asset('js/afree-birds.js') }}?v=8" defer></script>
+<script src="{{ asset('js/afree-birds.js') }}?v=10" defer></script>

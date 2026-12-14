@@ -14,14 +14,17 @@ final class FirstStartTest extends TestCase
     public function test_fresh_database_accepts_one_admin_and_then_shows_normal_login(): void
     {
         $this->get('/connexion')->assertRedirect('/premier-demarrage');
-        $this->get('/premier-demarrage')->assertOk()->assertSee('Créer mon compte administrateur');
-        $data = ['workspace'=>'papeterie', 'name'=>'Admin de vérification', 'email'=>'premier@example.test',
+        $this->get('/premier-demarrage')->assertOk()->assertSee('Créer mon compte administrateur')
+            ->assertSee('data-bird-scene', false)
+            ->assertDontSee('data-bird-toggle', false);
+        $data = ['workspace'=>'Papeterie-CeNTRe-2', 'name'=>'Admin de vérification', 'email'=>'premier@example.test',
             'password'=>'mot-de-passe-fictif-97', 'password_confirmation'=>'mot-de-passe-fictif-97'];
         $this->post('/premier-demarrage', [...$data, 'password_confirmation'=>'incorrect'])
             ->assertSessionHasErrors('password');
         $this->assertDatabaseCount('base_users', 0);
         $this->post('/premier-demarrage', $data)->assertRedirect('/accueil');
         $this->assertAuthenticated();
+        $this->assertDatabaseHas('base_organizations', ['key' => 'papeterie-centre-2']);
         $user = User::whereEmail('premier@example.test')->firstOrFail();
         $this->assertTrue(Hash::check($data['password'], $user->password));
         $this->get('/accueil')->assertOk();
@@ -29,6 +32,7 @@ final class FirstStartTest extends TestCase
         $this->get('/modules')->assertOk();
         $this->post('/deconnexion')->assertRedirect('/connexion');
         $this->get('/connexion')->assertOk()->assertSee('Se connecter');
+        $this->get('/connexion')->assertOk()->assertSee('data-bird-toggle', false);
         $this->get('/premier-demarrage')->assertNotFound();
         $this->post('/premier-demarrage', [...$data, 'email'=>'deuxieme@example.test'])->assertNotFound();
         $this->assertDatabaseCount('base_users', 1);
@@ -44,14 +48,14 @@ final class FirstStartTest extends TestCase
             'password' => 'court',
             'password_confirmation' => 'different',
         ])->assertRedirect('/premier-demarrage')->assertSessionHasErrors([
-            'workspace' => 'L’identifiant de l’entreprise doit contenir de 2 à 61 caractères, commencer par une lettre minuscule et ne contenir que des lettres minuscules, des chiffres ou des tirets. Exemple : papeterie-centre.',
+            'workspace' => 'Choisissez un identifiant de 2 à 61 caractères. Commencez par une lettre et utilisez uniquement des lettres, des chiffres ou des tirets. Exemple : Papeterie-Centre.',
             'name' => 'Saisissez votre nom.',
             'email' => 'Saisissez une adresse e-mail valide, par exemple nom@exemple.com.',
             'password' => 'Le mot de passe doit contenir au moins 12 caractères.',
         ]);
 
         $this->get('/premier-demarrage')->assertOk()
-            ->assertSee('Exemple : papeterie-centre.')
+            ->assertSee('Exemple : Papeterie-Centre.')
             ->assertDontSee('validation.regex');
         $this->assertDatabaseCount('base_users', 0);
     }

@@ -34,7 +34,7 @@ final class FirstStartController
     {
         abort_unless($this->isLocal($request) && $this->isEmpty(), 404);
         $data = $request->validate([
-            'workspace' => ['required', 'string', 'regex:/^[a-z][a-z0-9-]{1,60}$/'],
+            'workspace' => ['required', 'string', 'regex:/\A[A-Za-z][A-Za-z0-9-]{1,60}\z/'],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'min:12', 'confirmed', function ($attribute, $value, $fail) {
@@ -45,7 +45,7 @@ final class FirstStartController
         ], [
             'workspace.required' => 'Saisissez un identifiant pour votre entreprise.',
             'workspace.string' => 'Saisissez l’identifiant de votre entreprise sous forme de texte.',
-            'workspace.regex' => 'L’identifiant de l’entreprise doit contenir de 2 à 61 caractères, commencer par une lettre minuscule et ne contenir que des lettres minuscules, des chiffres ou des tirets. Exemple : papeterie-centre.',
+            'workspace.regex' => 'Choisissez un identifiant de 2 à 61 caractères. Commencez par une lettre et utilisez uniquement des lettres, des chiffres ou des tirets. Exemple : Papeterie-Centre.',
             'name.required' => 'Saisissez votre nom.',
             'name.string' => 'Saisissez votre nom sous forme de texte.',
             'name.max' => 'Le nom ne doit pas dépasser 120 caractères.',
@@ -67,7 +67,7 @@ final class FirstStartController
 
             $organization = (string) Str::uuid();
             DB::table('base_organizations')->insert([
-                'id' => $organization, 'key' => $data['workspace'], 'created_at' => now(), 'updated_at' => now(),
+                'id' => $organization, 'key' => strtolower($data['workspace']), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $user = User::create([
                 'name' => $data['name'], 'email' => strtolower($data['email']), 'password' => $data['password'],
