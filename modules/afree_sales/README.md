@@ -9,6 +9,7 @@ Module 5 : devis, commandes clients et bons de livraison. État : **squelette, c
 - Articles, prix, taxes, unités (groupe 3) : `Afree\Catalog\Contracts\Services`. `PriceResolver::resolve(org, produit, quantité, date, ?client)` renvoie `?ApplicablePrice` (prix HT, taxe, TTC, taux, devise). Faux : `Afree\Catalog\Tests\CatalogContractDouble`.
 - Stock (groupe 4, pas encore dans `main`) : `src/Application/Ports/StockReservationGateway`, **provisoire**. Faux : `tests/Doubles`. Rien n'est lié en production : afficher un blocage, jamais un faux succès.
 - `QuoteQuery`, `OrderQuery`, `OrderStatusUpdater` : à implémenter par les Membres 1 et 2 et à lier dans le provider (demande au Membre 5).
+- Facturation (`afree_billing`) lit les commandes avec `OrderQuery` et renvoie le statut `Invoiced` via `OrderStatusUpdater`. Elle ne facture qu'une commande entièrement livrée. Ventes publie `OrderDelivered` et `OrderCancelled` après commit.
 - Montants, quantités et taux : chaînes décimales, jamais de float.
 - Changer `src/Contracts`, `composer.json`, le provider ou la config : demander au Membre 5.
 

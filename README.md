@@ -7,7 +7,7 @@ Une papeterie peut, par exemple, commander des ramettes à un fournisseur, les r
 ## Où en est le projet ?
 
 - **Disponible pour essai local** : le [socle et son guide de démarrage](docs/demarrage-socle.md), la fiche métier Organisation et les modules Partenaires, Catalogue, CRM et Ressources humaines présents dans le dépôt.
-- **À intégrer** : les modules Stocks, Ventes, Achats, Facturation et Pilotage. Le catalogue de démonstration et ses chiffres restent fictifs ; les envois réels d’e-mails et de messages Telegram ne sont pas raccordés.
+- **À intégrer** : les modules Stocks, Ventes, Achats et Pilotage. Facturation possède un service d’intégration pour les commandes entièrement livrées, mais attend encore l’implémentation réelle de Ventes et ses écrans. Le catalogue de démonstration et ses chiffres restent fictifs ; les envois réels d’e-mails et de messages Telegram ne sont pas raccordés.
 - **Captures d’écran** : à ajouter après validation de l’interface, avec des données fictives uniquement.
 
 ## Lancer le socle sur votre PC

@@ -6,7 +6,7 @@ Ce document décrit la recette du socle et du module Organisation, hors validati
 
 Les modules réels présents sont le socle `packages/afree-base`, Organisation `modules/afree_org`, Partenaires `modules/afree_partners`, Catalogue `modules/afree_catalog`, CRM `modules/afree_crm` et RH `modules/afree_hr`. Les cartes dans `packages/afree-base/demo-catalog` sont des aperçus et ne remplacent pas les modules métier réels.
 
-Les modules réels Stocks, Ventes, Achats, Facturation et Pilotage ne sont pas présents dans ce dépôt. Le parcours commercial complet et les contrôles qui dépendent de ces modules restent donc bloqués jusqu'à leur intégration. Ne consignez pas un parcours de démonstration comme une recette de ces modules.
+Stocks, Ventes, Achats et Pilotage ne sont pas présents dans ce dépôt. Facturation (`modules/afree_billing`) fournit le contrat et le service d'émission depuis une commande livrée, mais Ventes n'a pas encore d'implémentation de commandes ni de `OrderQuery` / `OrderStatusUpdater` liés. Le parcours commercial complet et les contrôles qui dépendent de ces éléments restent bloqués. Ne consignez pas un parcours de démonstration comme une recette de ces modules.
 
 ## Environnements à vérifier
 

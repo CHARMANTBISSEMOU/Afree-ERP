@@ -6,7 +6,7 @@
 | ProductQuery, PriceResolver, TaxRateQuery, UnitQuery | Groupe 3 | Publié dans main | Membre 1 |
 | StockReservationGateway | Groupe 4 | À envoyer (notre proposition) | Membres 3 et 4 |
 | Droits, dépendance Stock, menu | Groupe 1 | À envoyer | Tous |
-| Facturation, livraison partielle | Groupe 8 | À envoyer | Membre 4 |
+| Facturation, livraison partielle | Groupe 8 | Publié dans `modules/afree_billing` | Membre 4 |
 | OpportunityOutcomeRecorder (facultatif) | Groupe 7 | Publié, ne pas brancher sans accord | Membre 1 |
 | QuoteQuery, OrderQuery, événements | Équipe Ventes | À relire | Membres 1 à 4 |
 
@@ -18,4 +18,4 @@
 
 **Groupe 1** : « Merci de confirmer les droits pour convertir un devis, modifier une commande et lire les bons (`config/sales.php`), et d'ajouter Commandes et Livraisons au menu latéral. »
 
-**Groupe 8** : « Facture-t-on chaque livraison partielle, ou la commande entièrement livrée ? »
+Facturation attend l'état `Delivered` (commande entièrement livrée) avant d'émettre une facture. Elle lit la commande avec `OrderQuery`, renvoie `BillingStatus::Invoiced` avec `OrderStatusUpdater`, et publie `InvoiceIssued` après commit. L'événement `OrderCancelled` de Ventes permet aux consommateurs de connaître l'annulation ; une commande annulée n'est pas facturable.

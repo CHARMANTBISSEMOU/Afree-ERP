@@ -25,6 +25,14 @@
     "sales.delivery.create",
     "sales.settings.update"
   ],
+  "services": [
+    "Afree\\Sales\\Contracts\\Services\\OrderQuery",
+    "Afree\\Sales\\Contracts\\Services\\OrderStatusUpdater"
+  ],
+  "events": [
+    "sales.order.delivered",
+    "sales.order.cancelled"
+  ],
   "ui_extensions": [
     {
       "target": "sidebar.sales",
