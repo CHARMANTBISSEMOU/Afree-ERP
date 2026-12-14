@@ -66,8 +66,14 @@ final class StartLocalWorkspace extends Command
         if ($ini = php_ini_loaded_file()) {
             array_push($command, '-c', $ini);
         }
-        array_push($command, '-S', "127.0.0.1:$port", '-t', 'public', 'public/index.php');
-        $server = new Process($command, base_path(), null, null, null);
+        // The Laravel router lets PHP serve existing static files directly.
+        $router = base_path('vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php');
+        if (!is_file($router)) {
+            $this->error('Le serveur Laravel est incomplet. Exécutez composer install, puis réessayez.');
+            return self::FAILURE;
+        }
+        array_push($command, '-S', "127.0.0.1:$port", $router);
+        $server = new Process($command, public_path(), null, null, null);
         return $server->run(fn ($type, $chunk) => $this->output->write($chunk));
     }
 

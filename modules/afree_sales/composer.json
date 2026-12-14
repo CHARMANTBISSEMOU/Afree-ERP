@@ -1,6 +1,6 @@
 {
     "name": "afree/sales",
-    "description": "Afree-ERP, module 5 : devis, commandes clients et bons de livraison.",
+    "description": "Afree-ERP, module 5 : devis, commandes et livraisons.",
     "type": "library",
     "license": "MIT",
     "require": {
@@ -10,12 +10,20 @@
     "autoload": {
         "psr-4": {
             "Afree\\Sales\\": "src/",
-            "Afree\\Sales\\Database\\Factories\\": "database/factories/"
+            "Afree\\Sales\\Database\\Factories\\": "database/factories/",
+            "Afree\\Sales\\Database\\Seeders\\": "database/seeders/"
         }
     },
     "autoload-dev": {
         "psr-4": {
             "Afree\\Sales\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Afree\\Sales\\SalesServiceProvider"
+            ]
         }
     }
 }

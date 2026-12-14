@@ -1,0 +1,33 @@
+name: Proposer une évolution
+description: Décrire un besoin fonctionnel ou technique à discuter.
+title: "proposition: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Besoin ou problème
+      description: Qui rencontre ce besoin et dans quelle situation ?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Résultat attendu
+      description: Décrire le comportement souhaité et les critères d’acceptation.
+    validations:
+      required: true
+  - type: input
+    id: modules
+    attributes:
+      label: Modules concernés
+      description: Indiquer les producteurs, consommateurs ou propriétaires concernés.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Pistes ou contraintes
+      description: Contrats, permissions, données, dépendances et compatibilité à considérer.
+    validations:
+      required: false
