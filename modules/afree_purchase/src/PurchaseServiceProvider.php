@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Afree\Purchase;
 
+use Afree\Inventory\Contracts\Services\StockReceiptCommand;
 use Afree\Purchase\Application\EloquentPurchaseOrderQuery;
 use Afree\Purchase\Application\Ports\StockReceiver;
 use Afree\Purchase\Application\Ports\UnavailableStockReceiver;
 use Afree\Purchase\Console\SyncPurchasePermissions;
 use Afree\Purchase\Contracts\Services\PurchaseOrderQuery;
+use Afree\Purchase\Infrastructure\InventoryStockReceiver;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,7 +26,9 @@ final class PurchaseServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/purchase.php', 'purchase');
 
         $this->app->bind(PurchaseOrderQuery::class, EloquentPurchaseOrderQuery::class);
-        $this->app->bind(StockReceiver::class, UnavailableStockReceiver::class);
+        $this->app->bind(StockReceiver::class, static fn ($app): StockReceiver => $app->bound(StockReceiptCommand::class)
+            ? $app->make(InventoryStockReceiver::class)
+            : $app->make(UnavailableStockReceiver::class));
     }
 
     public function boot(): void

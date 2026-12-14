@@ -68,19 +68,6 @@ final class PurchaseReceiptService
             $requestedMap,
             $actorId
         ): array {
-            $existing = PurchaseReceipt::query()
-                ->where('organization_id', $organizationId)
-                ->where('idempotency_key', $normalizedKey)
-                ->lockForUpdate()
-                ->with('lines')
-                ->first();
-
-            if ($existing !== null) {
-                $this->assertReplayMatches($existing, $orderId, $warehouseId, $requestedMap);
-
-                return ['receipt' => $existing, 'replayed' => true];
-            }
-
             $order = PurchaseOrder::query()
                 ->where('organization_id', $organizationId)
                 ->where('id', $orderId)
@@ -93,6 +80,20 @@ final class PurchaseReceiptService
                     'Commande fournisseur introuvable pour l’organisation active.',
                     404
                 );
+            }
+
+            // Relire la réception après le verrou de commande pour détecter un rejeu concurrent.
+            $existing = PurchaseReceipt::query()
+                ->where('organization_id', $organizationId)
+                ->where('idempotency_key', $normalizedKey)
+                ->lockForUpdate()
+                ->with('lines')
+                ->first();
+
+            if ($existing !== null) {
+                $this->assertReplayMatches($existing, $orderId, $warehouseId, $requestedMap);
+
+                return ['receipt' => $existing, 'replayed' => true];
             }
 
             if (! PurchaseOrderStateMachine::canReceive($order->status)) {
@@ -217,6 +218,7 @@ final class PurchaseReceiptService
                         warehouseId: $warehouseId,
                         idempotencyKey: $normalizedKey,
                         lines: $portLines,
+                        actorId: $actorId,
                     )
                 );
             } catch (StockReceptionRejectedException $e) {

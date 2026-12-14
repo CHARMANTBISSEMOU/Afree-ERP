@@ -19,5 +19,6 @@ final readonly class StockReceiptRequest
         public string $warehouseId,
         public string $idempotencyKey,
         public array $lines,
+        public ?int $actorId = null,
     ) {}
 }
