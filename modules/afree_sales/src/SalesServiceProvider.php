@@ -7,6 +7,12 @@ namespace Afree\Sales;
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Sales\Console\SyncSalesPermissions;
 use Afree\Sales\Security\EnsureSalesActive;
+use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Inventory\Contracts\Services\StockQuery;
+use Afree\Inventory\Contracts\Services\StockReservationGateway;
+use Afree\Sales\Contracts\Exceptions\StockBridgeException;
+use Afree\Sales\Contracts\Services\StockBridge;
+use Afree\Sales\Stock\ModuleStockAdapter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +23,24 @@ final class SalesServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/sales.php', 'sales');
+
+        $this->app->singleton(StockBridge::class, function ($app): StockBridge {
+            if (interface_exists(StockReservationGateway::class)
+                && interface_exists(StockQuery::class)
+                && interface_exists(ProductQuery::class)
+                && $app->bound(StockReservationGateway::class)
+                && $app->bound(StockQuery::class)
+                && $app->bound(ProductQuery::class)) {
+                return new ModuleStockAdapter(
+                    $app->make(StockReservationGateway::class),
+                    $app->make(StockQuery::class),
+                    $app->make(ProductQuery::class),
+                );
+            }
+
+
+            throw new StockBridgeException('Les modules afree_inventory et afree_catalog sont requis pour exécuter les ventes.');
+        });
     }
 
     public function boot(): void
