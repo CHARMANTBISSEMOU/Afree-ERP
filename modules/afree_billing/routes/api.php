@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Billing\Http\Controllers\Api\InvoiceApiController;
 use Afree\Billing\Http\Controllers\Api\PaymentApiController;
 use Afree\Billing\Http\Controllers\Api\ReceivablesApiController;
 use Afree\Billing\Http\Middleware\BillingApiProblemResponses;
@@ -16,6 +17,11 @@ Route::middleware([
     RequireActiveOrganization::class.':afree.modules.afree_billing.read',
     RequireBillingActive::class,
 ])->prefix('billing')->name('billing.api.')->group(function (): void {
+    Route::post('invoices/{invoice}/issue', [InvoiceApiController::class, 'issue'])
+        ->whereUuid('invoice')
+        ->middleware('throttle:30,1')
+        ->name('invoices.issue');
+
     Route::get('payments', [PaymentApiController::class, 'index'])->name('payments.index');
     Route::post('payments', [PaymentApiController::class, 'store'])
         ->middleware('throttle:30,1')

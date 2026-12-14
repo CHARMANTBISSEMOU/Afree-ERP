@@ -27,12 +27,14 @@
       "App\\": "app/",
       "Database\\Factories\\": "database/factories/",
       "Database\\Seeders\\": "database/seeders/",
-      "Afree\\Base\\": "packages/afree-base/src/"
+      "Afree\\Base\\": "packages/afree-base/src/",
+      "Afree\\Billing\\": "modules/afree_billing/src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "Tests\\": "tests/"
+      "Tests\\": "tests/",
+       "Afree\\Billing\\Tests\\": "modules/afree_billing/tests/" 
     }
   },
   "scripts": {

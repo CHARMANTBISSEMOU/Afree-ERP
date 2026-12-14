@@ -7,6 +7,9 @@ return [
 
     'default_currency' => 'XAF',
 
+    // Échéance par défaut (jours après l'émission) quand la facture n'en a pas.
+    'default_due_days' => 30,
+
     // Convention monétaire par devise : précision en unités mineures et symbole d'affichage.
     'currencies' => [
         'XAF' => ['precision' => 0, 'symbol' => 'FCFA', 'label' => 'Franc CFA (XAF)'],

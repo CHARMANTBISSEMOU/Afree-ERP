@@ -14,6 +14,8 @@ final class BillingException extends DomainException
     public const CODE_CURRENCY_MISMATCH = 'billing.payment.currency_mismatch';
     public const CODE_CUSTOMER_MISMATCH = 'billing.payment.customer_mismatch';
     public const CODE_INVALID = 'billing.payment.invalid';
+    public const CODE_INVOICE_NOT_FOUND = 'billing.invoice.not_found';
+    public const CODE_NOT_ISSUABLE = 'billing.invoice.not_issuable';
 
     /** @param array<string, mixed> $context */
     public function __construct(
@@ -79,5 +81,18 @@ final class BillingException extends DomainException
     public static function invalid(string $message): self
     {
         return new self(self::CODE_INVALID, $message, 422);
+    }
+
+    public static function invoiceNotFound(string $invoiceId): self
+    {
+        return new self(self::CODE_INVOICE_NOT_FOUND, 'Facture introuvable.', 404, ['invoice_id' => $invoiceId]);
+    }
+
+    public static function invoiceNotIssuable(string $invoiceId, string $status, string $message): self
+    {
+        return new self(self::CODE_NOT_ISSUABLE, $message, 409, [
+            'invoice_id' => $invoiceId,
+            'status' => $status,
+        ]);
     }
 }
