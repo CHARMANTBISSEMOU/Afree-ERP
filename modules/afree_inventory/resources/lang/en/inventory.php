@@ -25,4 +25,11 @@ return [
         'status_active' => 'Active',
         'status_inactive' => 'Inactive',
     ],
+    'adjustments' => [
+        'title' => 'Stock counts',
+        'subtitle' => 'Enter physical counts, review differences and have them validated by an authorised user.',
+        'created' => 'Stock count :reference opened.',
+        'line_saved' => 'Count saved.',
+        'cancelled' => 'Stock count cancelled.',
+    ],
 ];

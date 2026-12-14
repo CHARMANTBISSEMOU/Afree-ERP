@@ -507,8 +507,10 @@ final class CatalogFeatureTest extends TestCase
             $this->get('/espace/afree_partners/fiche/'.$partner)->assertOk()->assertSee($name);
         }
         $this->assertTrue(interface_exists(\Afree\Partners\Contracts\Services\CustomerQuery::class));
-        $this->assertFalse(app()->bound(\Afree\Partners\Contracts\Services\CustomerQuery::class));
-        $this->assertFalse(app()->bound(\Afree\Partners\Contracts\Services\PartnerSearch::class));
+        $this->assertInstanceOf(\Afree\Partners\Infrastructure\Queries\EloquentCustomerQuery::class,
+            app(\Afree\Partners\Contracts\Services\CustomerQuery::class));
+        $this->assertInstanceOf(\Afree\Partners\Infrastructure\Queries\EloquentPartnerSearch::class,
+            app(\Afree\Partners\Contracts\Services\PartnerSearch::class));
         $this->install();
         $this->get('/accueil')->assertOk()->assertSee('/espace/afree_catalog/produits', false);
         $this->get(self::WEB.'produits')->assertOk()->assertSee('Rechercher un produit');
