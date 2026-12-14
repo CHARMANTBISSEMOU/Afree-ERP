@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Http\Controllers;
 
-use Afree\Base\Tenancy\OrganizationContext;
+use Afree\Inventory\Security\InventoryGate;
 use Afree\Inventory\Application\MovementService;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
@@ -19,7 +19,7 @@ final class MovementController
 {
     public function __construct(
         private MovementService $service,
-        private OrganizationContext $organizations,
+        private InventoryGate $gate,
         private StockLevelService $stockLevels,
         private WarehouseService $warehouses,
     ) {}
@@ -72,6 +72,14 @@ final class MovementController
     {
         $org = $this->authorize($request, 'inventory.stock.read');
 
+        $request->validate([
+            'product_id' => 'nullable|uuid',
+            'warehouse_id' => 'nullable|uuid',
+            'type' => 'nullable|in:receipt,issue,transfer_out,transfer_in,adjustment_in,adjustment_out',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d',
+        ]);
+
         $query = StockMovement::query()->where('organization_id', $org)->latest();
         foreach (['product_id', 'warehouse_id', 'type'] as $filter) {
             if ($request->filled($filter)) {
@@ -97,7 +105,7 @@ final class MovementController
             'product_id' => 'required|uuid',
             'warehouse_id' => 'required|uuid',
             'to_warehouse_id' => 'required_if:type,transfer|nullable|uuid',
-            'quantity' => 'required',
+            'quantity' => 'required|numeric',
             'reason' => 'required|string|max:255',
             'source_reference' => 'nullable|string|max:120',
         ]);
@@ -128,7 +136,7 @@ final class MovementController
     {
         $org = $request->attributes->get('organization_id');
         abort_unless(is_string($org), 403);
-        abort_unless($this->organizations->permits((int) $request->user()->id, $org, $permission), 403);
+        abort_unless($this->gate->allows((int) $request->user()->id, $org, $permission), 403);
         return $org;
     }
 

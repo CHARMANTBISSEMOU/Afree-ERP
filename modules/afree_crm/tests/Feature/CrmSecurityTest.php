@@ -10,6 +10,7 @@ use Afree\Crm\Tests\Support\CrmTestHelpers;
 use Afree\Crm\Tests\Support\OpportunityFixtures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -59,6 +60,34 @@ final class CrmSecurityTest extends TestCase
             'API opportunités' => ['/api/v1/crm/opportunities?lead_id='.$lead, 'crm.opportunity.read'],
             'API opportunité' => ['/api/v1/crm/opportunities/'.$opportunity, 'crm.opportunity.read'],
         ];
+    }
+
+    public function test_missing_crm_tables_show_an_actionable_message(): void
+    {
+        $this->actAs($this->memberWith($this->organizationId, CrmGate::CODES), $this->organizationId);
+
+        Schema::rename('crm_opportunities', 'crm_opportunities_indisponible');
+        try {
+            $this->get('/espace/afree_crm/prospects')->assertOk();
+            $this->get('/espace/afree_crm/opportunites')->assertStatus(503)
+                ->assertSee('Une mise à jour de la base de données est nécessaire.');
+        } finally {
+            Schema::rename('crm_opportunities_indisponible', 'crm_opportunities');
+        }
+
+        Schema::rename('crm_leads', 'crm_leads_indisponible');
+        try {
+            $this->get('/espace/afree_crm/prospects')->assertStatus(503)
+                ->assertSee('Une mise à jour de la base de données est nécessaire.')
+                ->assertDontSee('SQLSTATE');
+            $this->getJson('/api/v1/crm/leads')->assertStatus(503)
+                ->assertHeader('Content-Type', 'application/problem+json')
+                ->assertJsonPath('status', 503);
+        } finally {
+            Schema::rename('crm_leads_indisponible', 'crm_leads');
+        }
+
+        $this->get('/espace/afree_crm/prospects')->assertOk();
     }
 
     public function test_each_route_requires_its_own_permission(): void

@@ -34,7 +34,7 @@ final class InvitationEnrollmentTest extends TestCase
         $this->actingAs($admin)->withSession(['organization_id'=>$org]);
         $permission=DB::table('base_permissions')->insertGetId(['code'=>'afree.home.read']);
         DB::table('base_role_permissions')->insert(['role_id'=>DB::table('base_roles')->where('code','admin')->value('id'),'permission_id'=>$permission]);
-        $this->get('/espace/afree_org')->assertOk()->assertSee('Inviter un utilisateur');
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk()->assertSee('Inviter un utilisateur');
         $this->get('/organisation/utilisateurs/inviter')->assertOk()->assertSee('L’envoi par e-mail et Telegram n’est pas configuré');
         $this->post('/organisation/utilisateurs/inviter',['channel'=>'email','recipient'=>'invite@example.org'])->assertRedirect();
         $delivery=$this->delivery('invite@example.org');

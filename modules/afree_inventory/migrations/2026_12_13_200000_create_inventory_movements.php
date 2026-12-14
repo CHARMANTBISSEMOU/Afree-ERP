@@ -31,11 +31,20 @@ return new class extends Migration {
             $t->index(['organization_id', 'transfer_group_id']);
         });
 
-               // SQLite (tests) ne sait pas ajouter une contrainte après coup : on ne les pose que sur PostgreSQL.
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement('ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_quantity_positive CHECK (quantity > 0)');
-            DB::statement("ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_type_valid CHECK (type IN ('receipt','issue','transfer_out','transfer_in','adjustment_in','adjustment_out'))");
+        if (DB::getDriverName() === 'sqlite') {
+            foreach (['INSERT', 'UPDATE'] as $operation) {
+                DB::unprepared("CREATE TRIGGER inventory_movements_check_{$operation}
+                    BEFORE {$operation} ON inventory_movements
+                    WHEN typeof(NEW.quantity) NOT IN ('integer', 'real') OR NEW.quantity <= 0
+                        OR NEW.type NOT IN ('receipt','issue','transfer_out','transfer_in','adjustment_in','adjustment_out')
+                    BEGIN SELECT RAISE(ABORT, 'Quantité ou type de mouvement invalide'); END");
+            }
+
+            return;
         }
+
+        DB::statement('ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_quantity_positive CHECK (quantity > 0)');
+       DB::statement("ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_type_valid CHECK (type IN ('receipt','issue','transfer_out','transfer_in','adjustment_in','adjustment_out'))");
     }
 
     public function down(): void

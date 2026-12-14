@@ -1,0 +1,4 @@
+name;kind;is_customer;is_supplier;trade_name;tax_id;email;phone;website;notes
+École Les Acacias;company;oui;non;Les Acacias;M012345678901A;contact@acacias.example;+237 600 00 00 01;https://acacias.example;Client depuis 2024
+Grossiste Papeterie Centrale;company;non;oui;PapCentrale;M098765432109B;ventes@papcentrale.example;+237 600 00 00 02;;Livre les ramettes
+Marie Ngono;individual;oui;oui;;;marie.ngono@example.com;+237 600 00 00 03;;Cliente et fournisseuse
