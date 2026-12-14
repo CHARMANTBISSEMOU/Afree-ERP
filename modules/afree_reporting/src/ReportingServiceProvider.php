@@ -7,6 +7,7 @@ namespace Afree\Reporting;
 use Afree\Billing\Contracts\Events\InvoiceIssued;
 use Afree\Billing\Contracts\Events\PaymentReceived;
 use Afree\Inventory\Contracts\Events\StockLevelLow;
+use Afree\Inventory\Contracts\Events\StockMovementRecorded;
 use Afree\Reporting\Console\SyncReportingPermissions;
 use Afree\Reporting\Domain\Alert\AlertRepository;
 use Afree\Reporting\Domain\Alert\AlertRuleSettingRepository;
@@ -44,6 +45,10 @@ final class ReportingServiceProvider extends ServiceProvider
         $this->loadViewsFrom($root.'/resources/views', 'reporting');
         // Stocks est facultatif : ajouter un écouteur n’installe pas le module source.
         Event::listen(StockLevelLow::class, RecordStockLevelLow::class);
+
+        if (class_exists(StockMovementRecorded::class)) {
+            Event::listen(StockMovementRecorded::class, RecordStockMovementRecorded::class);
+        }
 
         if (class_exists(PaymentReceived::class)) {
             Event::listen(PaymentReceived::class, RecordPaymentReceived::class);
