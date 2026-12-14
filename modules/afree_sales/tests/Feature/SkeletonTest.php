@@ -41,6 +41,6 @@ final class SkeletonTest extends TestCase
         $this->artisan('sales:permissions')->assertSuccessful();
         $this->artisan('sales:permissions')->assertSuccessful();
 
-        $this->assertSame(10, DB::table('base_permissions')->where('code', 'like', 'sales.%')->count());
+        $this->assertSame(12, DB::table('base_permissions')->where('code', 'like', 'sales.%')->count());
     }
 }
