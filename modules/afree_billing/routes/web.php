@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware([
     'web',
     'auth',
-    RequireActiveOrganization::class.':afree.modules.afree_billing.read',
+    RequireActiveOrganization::class,
     RequireBillingActive::class,
 ])->prefix('espace/afree_billing')->name('billing.')->group(function (): void {
     Route::middleware(RequireActiveOrganization::class.':billing.invoice.read')->group(function (): void {
