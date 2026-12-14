@@ -6,6 +6,7 @@ use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Inventory\Http\Controllers\AdjustmentController;
 use Afree\Inventory\Http\Controllers\MovementController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
+use Afree\Inventory\Http\Controllers\ReservationController;
 use Afree\Inventory\Http\Controllers\WarehouseController;
 use Afree\Inventory\Security\EnsureInventoryActive;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,18 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
             ->middleware('throttle:30,1')
             ->name('warehouses.default');
 
+        Route::get('reservations', [ReservationController::class, 'index'])->name('reservations.index');
+        Route::post('reservations', [ReservationController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('reservations.store');
+        Route::post('reservations/{reservation}/release', [ReservationController::class, 'release'])
+            ->whereUuid('reservation')
+            ->middleware('throttle:30,1')
+            ->name('reservations.release');
+        Route::post('reservations/{reservation}/commit', [ReservationController::class, 'commit'])
+            ->whereUuid('reservation')
+            ->middleware('throttle:30,1')
+            ->name('reservations.commit');
         Route::get('movements', [MovementController::class, 'index'])->name('movements.index');
         Route::post('movements', [MovementController::class, 'store'])
             ->middleware('throttle:30,1')->name('movements.store');

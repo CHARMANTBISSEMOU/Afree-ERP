@@ -49,6 +49,31 @@ final class PurchaseApprovalWorkflowTest extends TestCase
             ->assertJsonPath('data.approval_threshold_snapshot', null);
     }
 
+    public function test_order_equal_to_the_rule_minimum_requires_approval(): void
+    {
+        $org = $this->createOrganization();
+        $supplierId = $this->createSupplier($org);
+        $productId = $this->createProduct($org, 'THR-EQUAL', '50000');
+
+        $this->actingAsWithPermissions($org, ['purchase.approval.manage']);
+        $this->postJson(self::API.'approval-rules', [
+            'name' => 'Seuil inclusif',
+            'min_amount' => '100000.00',
+            'required_approvals' => 1,
+        ])->assertCreated();
+
+        $this->actingAsWithPermissions($org, ['purchase.order.create', 'purchase.order.submit']);
+        $orderId = (string) $this->postJson(self::API.'orders', [
+            'supplier_id' => $supplierId,
+            'lines' => [['product_id' => $productId, 'ordered_qty' => '2', 'negotiated_unit_price' => '50000']],
+        ])->assertCreated()->json('data.id');
+
+        $this->postJson(self::API."orders/{$orderId}/submit")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'pending_approval')
+            ->assertJsonPath('data.approval_threshold_snapshot', '100000.00');
+    }
+
     public function test_author_cannot_approve_own_order_even_with_approve_permission_and_admin_role(): void
     {
         $org = $this->createOrganization();
