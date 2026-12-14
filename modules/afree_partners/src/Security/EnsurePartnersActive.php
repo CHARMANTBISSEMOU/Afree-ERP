@@ -9,6 +9,7 @@ use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Partners\PartnersServiceProvider;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -37,6 +38,10 @@ final class EnsurePartnersActive
         abort_unless($state === 'active', 404);
         $permission = ModuleLifecycle::permission(PartnersServiceProvider::MODULE_ID);
         abort_unless($this->context->permits((int) $request->user()->id, $organizationId, $permission), 403);
+
+        if (! Schema::hasTable('partners_partners')) {
+            return PartnersSchema::unavailable($request);
+        }
 
         return $next($request);
     }
