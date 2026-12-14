@@ -106,7 +106,7 @@ final class OrderWorkflow
                 if ($line->type_snapshot !== 'stockable') {
                     throw SalesException::conflict('Le type d’un article de cette commande est inconnu.');
                 }
-                if (($this->modules->entries($organizationId)['afree_inventory']['state'] ?? null) !== 'active') {
+                if (! in_array('afree_inventory', $this->modules->activeModuleIds($organizationId), true)) {
                     throw SalesException::conflict('Activez le module Stocks avant de valider cette commande.');
                 }
 
