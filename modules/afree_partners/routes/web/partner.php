@@ -9,8 +9,9 @@ use Afree\Partners\Security\EnsurePartnersActive;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Fiche et annuaires partenaires. Les routes réelles gardent les adresses du socle et prennent
- * priorité sur l'aperçu générique (ADR 0003).
+ * Fichier d'entrée des pages web M02 : annuaires et fiches partenaires.
+ * Le groupe applique authentification, organisation active et activation du module ;
+ * ses URLs réelles prennent priorité sur l'aperçu générique du socle (ADR 0003).
  */
 Route::middleware([
     'auth',

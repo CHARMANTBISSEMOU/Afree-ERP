@@ -1,0 +1,43 @@
+name: Signaler un bug
+description: Décrire un comportement incorrect reproductible.
+title: "bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problème observé
+      description: Décrire le résultat obtenu et le résultat attendu.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: |
+        1. Activer les modules nécessaires…
+        2. Se connecter avec le rôle…
+        3. Ouvrir la page ou lancer la commande…
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Révision testée
+      description: Hash Git ou branche utilisée.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environnement
+      description: Versions PHP, Laravel et PostgreSQL, modules actifs et commande de test.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Résultat ou journal utile
+      description: Retirer les mots de passe, jetons, données personnelles et informations d’entreprise.
+    validations:
+      required: false

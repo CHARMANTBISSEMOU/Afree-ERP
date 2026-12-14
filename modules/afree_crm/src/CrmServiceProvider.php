@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Afree\Crm;
 
+use Afree\Crm\Application\Opportunities\RecordOpportunityOutcome;
 use Afree\Crm\Console\SyncCrmPermissions;
+use Afree\Crm\Contracts\Services\OpportunityOutcomeRecorder;
+use Afree\Crm\Contracts\Services\OpportunityQuery;
+use Afree\Crm\Infrastructure\Queries\DatabaseOpportunityQuery;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -15,6 +19,10 @@ final class CrmServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/crm.php', 'crm');
+
+        // Contrats publics (docs/contracts.md) : les autres modules demandent l'interface.
+        $this->app->bind(OpportunityQuery::class, DatabaseOpportunityQuery::class);
+        $this->app->bind(OpportunityOutcomeRecorder::class, RecordOpportunityOutcome::class);
     }
 
     public function boot(): void
