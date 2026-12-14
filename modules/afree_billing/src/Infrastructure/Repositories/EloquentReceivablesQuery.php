@@ -24,7 +24,7 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
 
         $query = BillingInvoice::query()
             ->where('organization_id', $organizationId)
-            ->whereIn('status', ['issued', 'partially_paid'])
+            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
             ->withSum('allocations', 'amount');
 
         if ($customerId !== null) {
@@ -59,7 +59,7 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
 
         $rows = BillingInvoice::query()
             ->where('organization_id', $organizationId)
-            ->whereIn('status', ['issued', 'partially_paid'])
+            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
             ->whereNotNull('due_date')
             ->whereDate('due_date', '<', $refDateString)
             ->withSum('allocations', 'amount')
@@ -107,7 +107,7 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
             $totalBilled += $summary->totalAmount;
             $totalPaid += $summary->paidAmount;
 
-            if (in_array($summary->status, ['issued', 'partially_paid'], true) && $summary->balanceAmount > 0) {
+            if (in_array($summary->status, ['issued', 'partially_paid', 'partially_credited'], true) && $summary->balanceAmount > 0) {
                 $openCount++;
                 $totalOutstanding += $summary->balanceAmount;
                 if ($summary->isOverdue) {
@@ -142,7 +142,7 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
         $invoices = BillingInvoice::query()
             ->where('organization_id', $organizationId)
             ->where('currency', $currency)
-            ->whereIn('status', ['issued', 'partially_paid'])
+            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
             ->withSum('allocations', 'amount')
             ->get();
 
@@ -159,11 +159,11 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
         $refDate ??= $this->referenceDate(null);
         $dueDate = $invoice->due_date?->format('Y-m-d');
         $paidAmount = $invoice->computedPaidAmount();
-        $balance = max(0, (int) $invoice->total_amount - $paidAmount);
+        $balance = $invoice->computedBalanceAmount();
         $isOverdue = false;
         $daysOverdue = 0;
 
-        if ($dueDate !== null && $balance > 0 && in_array($invoice->status, ['issued', 'partially_paid'], true)) {
+        if ($dueDate !== null && $balance > 0 && in_array($invoice->status, ['issued', 'partially_paid', 'partially_credited'], true)) {
             $due = new DateTimeImmutable($dueDate.' 00:00:00');
             if ($due < $refDate) {
                 $isOverdue = true;

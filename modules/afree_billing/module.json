@@ -45,6 +45,7 @@
     "billing.invoice.generated",
     "billing.invoice.cancelled",
     "billing.invoice.issued",
+    "billing.credit_note.issued",
     "billing.payment.received",
     "billing.invoice.paid",
     "billing.invoice.overdue"
