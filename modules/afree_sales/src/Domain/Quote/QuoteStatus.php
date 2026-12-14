@@ -11,7 +11,7 @@ enum QuoteStatus: string
     case Draft = 'draft';
     case Sent = 'sent';
     case Accepted = 'accepted';
-    case Rejected = 'rejected';
+    case Refused = 'refused';
     case Expired = 'expired';
 
     /** @return list<self> */
@@ -19,8 +19,8 @@ enum QuoteStatus: string
     {
         return match ($this) {
             self::Draft => [self::Sent, self::Expired],
-            self::Sent => [self::Accepted, self::Rejected, self::Expired],
-            self::Accepted, self::Rejected, self::Expired => [],
+            self::Sent => [self::Accepted, self::Refused, self::Expired],
+            self::Accepted, self::Refused, self::Expired => [],
         };
     }
 

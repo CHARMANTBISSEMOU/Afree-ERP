@@ -26,7 +26,7 @@ final class QuoteWorkflowTest extends TestCase
     public function test_refuser_un_devis_envoye(): void
     {
         $w = new QuoteWorkflow();
-        $this->assertSame(QuoteStatus::Rejected, $w->reject(QuoteStatus::Sent, $this->day('2026-12-31'), $this->day('2026-12-20')));
+        $this->assertSame(QuoteStatus::Refused, $w->reject(QuoteStatus::Sent, $this->day('2026-12-31'), $this->day('2026-12-20')));
     }
 
     public function test_devis_perime_non_acceptable(): void
@@ -51,7 +51,7 @@ final class QuoteWorkflowTest extends TestCase
     public function test_devis_deja_refuse_non_acceptable(): void
     {
         $this->expectException(QuoteTransitionException::class);
-        (new QuoteWorkflow())->accept(QuoteStatus::Rejected, $this->day('2026-12-31'), $this->day('2026-12-20'));
+        (new QuoteWorkflow())->accept(QuoteStatus::Refused, $this->day('2026-12-31'), $this->day('2026-12-20'));
     }
 
     public function test_devis_accepte_non_refusable(): void

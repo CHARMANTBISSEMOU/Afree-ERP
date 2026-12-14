@@ -77,9 +77,9 @@ final class QuoteCalculatorTest extends TestCase
         $this->assertTrue(QuoteStatus::Draft->isEditable());
         $this->assertFalse(QuoteStatus::Sent->isEditable());
         $this->assertTrue(QuoteStatus::Sent->canTransitionTo(QuoteStatus::Accepted));
-        $this->assertFalse(QuoteStatus::Rejected->canTransitionTo(QuoteStatus::Accepted));
+        $this->assertFalse(QuoteStatus::Refused->canTransitionTo(QuoteStatus::Accepted));
         $this->assertTrue(QuoteStatus::Accepted->isConvertible());
-        $this->assertFalse(QuoteStatus::Rejected->isConvertible());
+        $this->assertFalse(QuoteStatus::Refused->isConvertible());
         $this->assertFalse(QuoteStatus::Expired->isConvertible());
     }
 

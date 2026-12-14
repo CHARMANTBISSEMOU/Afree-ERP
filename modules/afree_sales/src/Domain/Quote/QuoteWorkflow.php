@@ -24,7 +24,7 @@ final class QuoteWorkflow
     {
         $this->assertNotExpired($current, $validUntil, $now);
 
-        return $this->move($current, QuoteStatus::Rejected);
+        return $this->move($current, QuoteStatus::Refused);
     }
 
     /** Statut à enregistrer lors d'une lecture : bascule en expiré si la date est dépassée. */
