@@ -1,0 +1,31 @@
+# Lot D — Rapports et exports (`afree_reporting`)
+
+Responsable : **Ngono Meka Andy La Victoire** (Branche `feat/m10/rapports-exports`)
+
+## Périmètre implémenté
+
+1. **Deux rapports prédéfinis et filtrés** :
+   - `sales` : **Rapport de ventes** (commandes validées sur la période, distinctes des brouillons et paiements).
+   - `invoices_payments` : **Suivi des factures et paiements** (distinction stricte entre **facturé**, **encaissé** et **reste à payer** après avoirs ou annulations).
+2. **Écrans web** (héritant de `afree::layouts.app`) :
+   - `/espace/afree_reports/rapports` (et alias `/espace/afree_reporting/rapports`)
+   - `/espace/afree_reports/rapports/{code}` avec filtres (`date_from`, `date_to`, `timezone`), devise, dernière mise à jour, état de la source (`0` vs `Données indisponibles`) et boutons d'export.
+3. **API sous `/api/v1/reporting`** :
+   - `POST /api/v1/reporting/reports/{code}/run` : exécute le rapport, stocke la trace technique dans `reporting_report_runs` et émet l'événement `ReportGenerated`.
+   - `GET /api/v1/reporting/reports/{code}/export?format=csv|pdf` : exporte le rapport à la volée (`Cache-Control: no-store, private`) en réutilisant exactement le même filtre (`run_id` ou paramètres) et les mêmes droits.
+4. **Sécurité & confidentialité** :
+   - Permissions vérifiées côté serveur : `reporting.report.run` (exécution/affichage) et `reporting.export.run` (export).
+   - Cloisonnement strict par `organization_id` (un `run_id` ou des données d'une autre entreprise ne sont jamais visibles ni exportables).
+   - Protection CSV anti-formules tableur (`CsvFormulaSanitizer`) neutralisant `=`, `+`, `-`, `@`, `\t`, `\r`, `\n`.
+   - Aucune lecture directe de table d'un autre module métier (`ReportDataSource` lit uniquement `reporting_fact_*` ou le jeu de démonstration fictif tant que les producteurs ne sont pas raccordés).
+
+## Lancer les tests du Lot D
+
+```powershell
+php artisan test modules/afree_reporting/tests
+```
+
+## Raccordement avec les autres lots
+
+- **Lot B (`reporting_fact_*`)** : dès que les migrations des tables `reporting_fact_sales` et `reporting_fact_invoices` existent, `ReportDataSource` les interroge automatiquement.
+- **Lot C (`module.json`, `openapi.yaml`)** : `docs/openapi-lot-d.yaml` contient les deux routes à assembler dans `docs/openapi.yaml` ; `src/Contracts/Events/ReportGenerated.php` peut être conservé tel quel comme contrat public.
