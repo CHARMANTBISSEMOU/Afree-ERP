@@ -1,0 +1,85 @@
+{
+  "id": "afree_billing",
+  "name": "Facturation",
+  "version": "0.1.0",
+  "table_prefix": "billing_",
+  "provider": "Afree\\Billing\\BillingServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0"
+    },
+    "optional": {
+      "afree_sales": "^1.0"
+    }
+  },
+  "permissions": [
+    "billing.invoice.read",
+    "billing.invoice.create",
+    "billing.invoice.issue",
+    "billing.invoice.cancel",
+    "billing.payment.read",
+    "billing.payment.create",
+    "billing.creditnote.create",
+    "billing.settings.update"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.billing",
+      "id": "billing.payments",
+      "label": "Paiements",
+      "route": "billing.payments.index",
+      "permission": "billing.payment.read",
+      "order": 20
+    },
+    {
+      "target": "sidebar.billing",
+      "id": "billing.payments.create",
+      "label": "Enregistrer un paiement",
+      "route": "billing.payments.create",
+      "permission": "billing.payment.create",
+      "order": 25
+    },
+    {
+      "target": "sidebar.billing",
+      "id": "billing.receivables",
+      "label": "Impayés",
+      "route": "billing.receivables.index",
+      "permission": "billing.payment.read",
+      "order": 30
+    }
+  ],
+  "menus": [
+    {
+      "id": "billing.payments",
+      "label": "Paiements",
+      "route": "billing.payments.index",
+      "permission": "billing.payment.read",
+      "order": 20
+    },
+    {
+      "id": "billing.payments.create",
+      "label": "Enregistrer un paiement",
+      "route": "billing.payments.create",
+      "permission": "billing.payment.create",
+      "order": 25
+    },
+    {
+      "id": "billing.receivables",
+      "label": "Impayés",
+      "route": "billing.receivables.index",
+      "permission": "billing.payment.read",
+      "order": 30
+    }
+  ],
+  "services": [
+    "Afree\\Billing\\Contracts\\Services\\PaymentQuery",
+    "Afree\\Billing\\Contracts\\Services\\ReceivablesQuery"
+  ],
+  "events": [
+    "billing.payment.received",
+    "billing.invoice.paid",
+    "billing.invoice.overdue"
+  ],
+  "openapi": "docs/openapi.yaml"
+}

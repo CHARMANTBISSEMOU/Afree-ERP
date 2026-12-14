@@ -1,0 +1,22 @@
+{
+  "id": "afree_sales",
+  "name": "Ventes",
+  "version": "1.0.0",
+  "table_prefix": "sales_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_catalog": "^1.0",
+      "afree_stock": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "devis": "Devis",
+      "commandes": "Commandes",
+      "livraisons": "Livraisons"
+    },
+    "example": "Un aperçu de commande, sans vente réelle."
+  }
+}

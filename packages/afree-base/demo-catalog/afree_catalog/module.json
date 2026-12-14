@@ -1,0 +1,18 @@
+{
+  "id": "afree_catalog",
+  "name": "Catalogue",
+  "version": "1.0.0",
+  "table_prefix": "catalog_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "produits": "Produits",
+      "services": "Services"
+    },
+    "example": "Une référence et un prix fictifs pour un cahier."
+  }
+}

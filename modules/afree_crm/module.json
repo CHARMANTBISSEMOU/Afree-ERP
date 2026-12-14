@@ -1,0 +1,24 @@
+{
+  "id": "afree_crm",
+  "name": "CRM",
+  "version": "1.1.0",
+  "table_prefix": "crm_",
+  "provider": "Afree\\Crm\\CrmServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0"
+    }
+  },
+  "permissions": [
+    "crm.lead.read",
+    "crm.lead.create",
+    "crm.lead.update",
+    "crm.lead.convert",
+    "crm.opportunity.read",
+    "crm.opportunity.create",
+    "crm.opportunity.update",
+    "crm.activity.manage",
+    "crm.target.manage"
+  ]
+}

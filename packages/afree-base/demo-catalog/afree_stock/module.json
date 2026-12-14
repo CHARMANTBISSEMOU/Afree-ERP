@@ -1,0 +1,20 @@
+{
+  "id": "afree_stock",
+  "name": "Stocks",
+  "version": "1.0.0",
+  "table_prefix": "stock_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_catalog": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "disponibilites": "Disponibilités",
+      "mouvements": "Mouvements",
+      "reservations": "Réservations"
+    },
+    "example": "10 cahiers en stock, dont 4 réservés."
+  }
+}

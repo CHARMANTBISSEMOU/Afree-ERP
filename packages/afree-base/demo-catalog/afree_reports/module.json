@@ -1,0 +1,19 @@
+{
+  "id": "afree_reports",
+  "name": "Pilotage",
+  "version": "1.0.0",
+  "table_prefix": "reports_",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "preview": {
+    "tabs": {
+      "tableau-de-bord": "Tableau de bord",
+      "rapports": "Rapports",
+      "alertes": "Alertes"
+    },
+    "example": "Un aperçu de tableau de bord avec données fictives."
+  }
+}

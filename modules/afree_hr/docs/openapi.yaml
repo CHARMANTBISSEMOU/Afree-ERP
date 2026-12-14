@@ -1,0 +1,8 @@
+openapi: 3.0.3
+info:
+  title: Afree-ERP - Ressources humaines
+  version: 0.1.0
+  description: Squelette uniquement. Aucune opération métier n’est encore livrée.
+servers:
+  - url: /api/v1/hr
+paths: {}
