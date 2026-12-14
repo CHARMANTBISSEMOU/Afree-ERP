@@ -28,6 +28,7 @@
     const stage = scene.querySelector('.afree-bird-stage');
     const toggle = document.querySelector('[data-bird-toggle]');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
     const colors = [
         ['#327d8f','#bd7545','#244758'],
         ['#9c7935','#edc069','#543e2e'],
@@ -104,6 +105,7 @@
     });
     document.addEventListener('visibilitychange',reset);
     reduce.addEventListener('change',reset);
+
     window.addEventListener('pagehide',clear);
     window.addEventListener('pageshow',event=>{if(event.persisted) reset();});
     reset();

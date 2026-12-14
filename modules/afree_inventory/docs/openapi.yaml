@@ -12,6 +12,51 @@ servers:
 security:
   - session: []
 paths:
+  /movements:
+    get:
+      operationId: listInventoryMovements
+      summary: Consulter le journal des mouvements de stock
+      description: Requiert `inventory.stock.read`. La liste est filtrée sur l’organisation active.
+      responses:
+        '200': { description: Journal paginé }
+        '401': { description: Non authentifié }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+        '422': { description: Filtre invalide }
+    post:
+      operationId: createInventoryMovement
+      summary: Enregistrer une entrée, une sortie ou un transfert
+      description: |
+        Requiert `inventory.movement.create`. Une sortie ne peut pas consommer le stock réservé.
+        Un transfert écrit deux mouvements liés, dans la même transaction.
+        Réutilisez la même clé et les mêmes données en cas de nouvel essai.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, product_id, warehouse_id, quantity, reason]
+              properties:
+                type: { type: string, enum: [receipt, issue, transfer] }
+                product_id: { type: string, format: uuid }
+                warehouse_id: { type: string, format: uuid }
+                to_warehouse_id: { type: string, format: uuid, description: Obligatoire pour un transfert. }
+                quantity: { type: string, example: '3.000' }
+                reason: { type: string, maxLength: 255 }
+                source_reference: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: Mouvement enregistré ou résultat du premier traitement en cas de rejeu }
+        '401': { description: Non authentifié }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+        '409': { description: Disponible insuffisant ou clé déjà utilisée pour une autre opération }
+        '422': { description: Données du mouvement invalides }
   /stock:
     get:
       operationId: listStockLevels

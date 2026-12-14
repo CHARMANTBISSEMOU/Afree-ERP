@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -49,6 +50,29 @@ final class OrganizationProfileApiTest extends TestCase
         }
 
         return $user;
+    }
+
+    public function test_organization_profile_explains_missing_migration_without_crashing(): void
+    {
+        $orgId = $this->workspace('recette-schema-org');
+        $admin = $this->account($orgId, 'admin');
+        Schema::rename('org_profils', 'org_profils_indisponible');
+
+        try {
+            $this->actingAs($admin)->withSession(['organization_id' => $orgId])
+                ->get('/organisation/profil')
+                ->assertStatus(503)
+                ->assertSee('Une mise à jour de la base de données est nécessaire.')
+                ->assertDontSee('SQLSTATE');
+            $this->getJson('/api/v1/org/profile')
+                ->assertStatus(503)
+                ->assertHeader('Content-Type', 'application/problem+json')
+                ->assertJsonPath('status', 503);
+        } finally {
+            Schema::rename('org_profils_indisponible', 'org_profils');
+        }
+
+        $this->getJson('/api/v1/org/profile')->assertOk();
     }
 
     public function test_guest_cannot_access_org_profile_api(): void
