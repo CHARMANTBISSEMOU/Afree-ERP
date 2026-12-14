@@ -1,0 +1,29 @@
+{
+  "name": "afree/hr",
+  "description": "Afree-ERP, module Ressources humaines.",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "laravel/framework": "^12.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Afree\\Hr\\": "src/",
+      "Afree\\Hr\\Database\\Factories\\": "database/factories/",
+      "Afree\\Hr\\Database\\Seeders\\": "database/seeders/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Afree\\Hr\\Tests\\": "tests/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Afree\\Hr\\HrServiceProvider"
+      ]
+    }
+  }
+}

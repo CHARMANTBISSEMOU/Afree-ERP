@@ -1,0 +1,102 @@
+{
+  "id": "afree_partners",
+  "name": "Partenaires",
+  "version": "1.0.0",
+  "table_prefix": "partners_",
+  "provider": "Afree\\Partners\\PartnersServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0"
+    }
+  },
+  "permissions": [
+    "partners.customer.read",
+    "partners.customer.create",
+    "partners.customer.update",
+    "partners.customer.archive",
+    "partners.supplier.read",
+    "partners.supplier.create",
+    "partners.supplier.update",
+    "partners.supplier.archive",
+    "partners.import.run",
+    "partners.settings.manage"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.partners",
+      "id": "partners.customers",
+      "label": "Clients",
+      "route": "partners.customers.index",
+      "permission": "partners.customer.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.partners",
+      "id": "partners.suppliers",
+      "label": "Fournisseurs",
+      "route": "partners.suppliers.index",
+      "permission": "partners.supplier.read",
+      "order": 20
+    },
+    {
+      "target": "sidebar.partners",
+      "id": "partners.customers.create",
+      "label": "Ajouter un client",
+      "route": "partners.customers.create",
+      "permission": "partners.customer.create",
+      "order": 30
+    },
+    {
+      "target": "sidebar.partners",
+      "id": "partners.suppliers.create",
+      "label": "Ajouter un fournisseur",
+      "route": "partners.suppliers.create",
+      "permission": "partners.supplier.create",
+      "order": 40
+    }
+  ],
+  "menus": [
+    {
+      "id": "partners.customers",
+      "label": "Clients",
+      "route": "partners.customers.index",
+      "permission": "partners.customer.read",
+      "order": 10,
+      "section": "relation-client",
+      "icon": "clients"
+    },
+    {
+      "id": "partners.suppliers",
+      "label": "Fournisseurs",
+      "route": "partners.suppliers.index",
+      "permission": "partners.supplier.read",
+      "order": 20,
+      "section": "achats-stocks",
+      "icon": "fournisseurs"
+    }
+  ],
+  "services": [
+    "Afree\\Partners\\Contracts\\Services\\CustomerQuery",
+    "Afree\\Partners\\Contracts\\Services\\SupplierQuery",
+    "Afree\\Partners\\Contracts\\Services\\PartnerSearch",
+    "Afree\\Partners\\Contracts\\Services\\CustomerCommand",
+    "Afree\\Partners\\Contracts\\Services\\PaymentTermQuery"
+  ],
+  "events": [
+    "partners.customer.created",
+    "partners.customer.updated",
+    "partners.customer.archived",
+    "partners.customer.reactivated",
+    "partners.supplier.created",
+    "partners.supplier.updated",
+    "partners.supplier.archived",
+    "partners.supplier.reactivated"
+  ],
+  "schedules": [
+    {
+      "command": "partners:purge-imports",
+      "cron": "0 * * * *"
+    }
+  ],
+  "openapi": "docs/openapi.yaml"
+}

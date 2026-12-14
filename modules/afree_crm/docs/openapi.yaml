@@ -1,0 +1,296 @@
+openapi: 3.1.0
+info:
+  title: Afree-ERP — API du CRM
+  version: 1.3.0
+  description: |
+    API du module CRM (Groupe 7). Contrats PHP et événements : voir docs/contracts.md.
+
+    **Authentification** : cookie de session d'un utilisateur connecté, avec une organisation active
+    (même mode que les API Catalogue et Partenaires). L'organisation est toujours vérifiée côté serveur :
+    une ressource d'une autre organisation répond 404, jamais 403.
+    **Envoyer `Accept: application/json`** : sans lui, une erreur de validation renvoie une redirection 302.
+
+    **Données exposées** : aucune coordonnée (e-mail, téléphone, WhatsApp, personne de contact, besoin).
+    Le client d'un prospect converti se lit dans le module Partenaires avec `customerId`.
+
+    **Erreurs** : 401 non connecté ; 403 module inactif, organisation inactive ou droit manquant ;
+    404 ressource absente de l'organisation active ; 422 paramètres invalides (`errors` par champ, format Laravel) ;
+    429 limite de débit (30 écritures par minute). Les cas métier de la conversion répondent avec
+    le corps `ConversionResponse` et un `outcome` stable.
+servers:
+  - url: /api/v1/crm
+security:
+  - session: []
+paths:
+  /leads:
+    get:
+      operationId: listLeads
+      summary: Lister les prospects de l'organisation active
+      description: Droit requis `crm.lead.read`. Plus récents d'abord.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/LeadStatus' }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Page de prospects.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LeadPage' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /leads/{id}:
+    get:
+      operationId: showLead
+      summary: Lire un prospect
+      description: Droit requis `crm.lead.read`.
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200':
+          description: Prospect.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: '#/components/schemas/Lead' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /leads/{id}/convert:
+    post:
+      operationId: convertLead
+      summary: Convertir un prospect qualifié en client
+      description: |
+        Droit requis `crm.lead.convert`. Crée le client par `CustomerCommand` (Partenaires) avec le
+        requestId « crm:prospect:{id}:conversion », ou rattache un client existant choisi par l'utilisateur.
+        Rejouer l'appel ne crée jamais un second client. Aucune fusion n'est faite sur le nom.
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConvertLeadRequest' }
+      responses:
+        '201':
+          description: Prospect converti (`outcome` = converted).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+        '200':
+          description: Prospect déjà converti (`outcome` = already_converted) ; le client existant est renvoyé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Rien n'est rattaché — `archived` (client archivé, à réactiver dans Partenaires), `duplicate_tax_id` (NIU déjà utilisé, `customerId` = fiche existante), `not_convertible` (prospect non qualifié).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConversionResponse' }
+        '422':
+          description: "`customer_not_found` (client choisi absent de l'organisation), `invalid_data` (données refusées par Partenaires), ou erreurs de validation (`errors`)."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/ConversionResponse' }
+                  - { $ref: '#/components/schemas/ValidationError' }
+        '429': { description: Plus de 30 conversions par minute. }
+  /leads/{id}/followups:
+    post:
+      operationId: scheduleLeadFollowup
+      summary: Programmer une relance e-mail pour un prospect
+      description: Droit requis `crm.followup.schedule`. Exige une adresse e-mail valide, sans opposition du prospect, et une confirmation explicite (`confirmed=true`). L'échéance est stockée en UTC. Réutiliser la même clé uniquement pour rejouer la même programmation.
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject, body, scheduled_at, confirmed, send_key]
+              properties:
+                subject: { type: string, maxLength: 190 }
+                body: { type: string, maxLength: 5000 }
+                scheduled_at: { type: string, example: '2026-12-14T12:00:00' }
+                timezone: { type: string, example: 'Africa/Douala' }
+                confirmed: { type: boolean, enum: [true] }
+                send_key: { type: string, maxLength: 100, pattern: '^[A-Za-z0-9._:-]+$' }
+      responses:
+        '200': { description: Rejeu identique ; la programmation existante est renvoyée. }
+        '201': { description: Relance programmée. }
+        '409': { description: Clé déjà utilisée pour une programmation différente. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { description: Plus de 30 programmations par minute. }
+  /followups:
+    get:
+      operationId: listFollowups
+      summary: Lister les relances e-mail programmées de l'organisation active
+      description: Droit requis `crm.followup.read`.
+      responses:
+        '200': { description: Liste des relances programmées. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /followups/{id}/cancel:
+    post:
+      operationId: cancelFollowup
+      summary: Annuler une relance e-mail encore programmée
+      description: Droit requis `crm.followup.cancel`. Refuse (`409`) si la relance est déjà en cours, envoyée, annulée ou en échec.
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200': { description: Relance annulée. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Relance non annulable dans son état actuel. }
+        '429': { description: Plus de 30 annulations par minute. }
+  /opportunities:
+    get:
+      operationId: listOpportunities
+      summary: Lister les opportunités d'un prospect ou d'un client
+      description: Droit requis `crm.opportunity.read`. Un des deux filtres est obligatoire. Plus récentes d'abord.
+      parameters:
+        - name: lead_id
+          in: query
+          description: Obligatoire si customer_id est absent.
+          schema: { type: string, format: uuid }
+        - name: customer_id
+          in: query
+          description: Identifiant du client Partenaires d'un prospect converti. Obligatoire si lead_id est absent.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Opportunités.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Opportunity' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+  /opportunities/{id}:
+    get:
+      operationId: showOpportunity
+      summary: Lire une opportunité
+      description: Droit requis `crm.opportunity.read`.
+      parameters: [ { $ref: '#/components/parameters/id' } ]
+      responses:
+        '200':
+          description: Opportunité.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { $ref: '#/components/schemas/Opportunity' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: laravel-session
+      description: Nom réel du cookie selon la configuration de l'application.
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthenticated: { description: Utilisateur non connecté. }
+    Forbidden: { description: Module CRM inactif, organisation inactive ou droit manquant. }
+    NotFound: { description: Ressource absente de l'organisation active (y compris si elle existe dans une autre organisation). }
+    ValidationFailed:
+      description: Paramètres invalides.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ValidationError' }
+  schemas:
+    LeadStatus:
+      type: string
+      enum: [new, contacted, qualified, disqualified, converted]
+    Lead:
+      type: object
+      required: [id, name, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, maxLength: 190 }
+        status: { $ref: '#/components/schemas/LeadStatus' }
+        source: { type: [string, 'null'], maxLength: 120 }
+        ownerUserId: { type: [integer, 'null'] }
+        customerId: { type: [string, 'null'], format: uuid, description: Client Partenaires si le prospect est converti. }
+        convertedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    LeadPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Lead' } }
+        meta:
+          type: object
+          properties:
+            page: { type: integer }
+            perPage: { type: integer }
+            total: { type: integer }
+    Opportunity:
+      type: object
+      required: [id, leadId, title, stage]
+      properties:
+        id: { type: string, format: uuid }
+        leadId: { type: string, format: uuid }
+        customerId: { type: [string, 'null'], format: uuid }
+        title: { type: string, maxLength: 190 }
+        stage: { type: string, enum: [new, qualified, proposal, negotiation] }
+        result: { type: [string, 'null'], enum: [won, lost, null], description: null tant que l'opportunité est ouverte. }
+        ownerUserId: { type: [integer, 'null'] }
+        nextActionOn: { type: [string, 'null'], format: date }
+        closedAt: { type: [string, 'null'], format: date-time }
+    ConvertLeadRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [create, existing] }
+        partner_id: { type: string, format: uuid, description: Obligatoire si mode = existing. }
+        kind: { type: string, enum: [company, individual], default: company }
+        tax_id: { type: string, maxLength: 50, description: NIU facultatif, transmis à Partenaires. }
+    ConversionResponse:
+      type: object
+      required: [leadId, outcome, message]
+      properties:
+        leadId: { type: string, format: uuid }
+        outcome:
+          type: string
+          enum: [converted, already_converted, archived, duplicate_tax_id, customer_not_found, invalid_data, not_convertible]
+        customerId: { type: string, format: uuid }
+        customerReference: { type: string }
+        reused: { type: boolean, description: Vrai si un client existant a été rattaché. }
+        customerUrl: { type: string, description: Lien vers la fiche client du module Partenaires. }
+        message: { type: string }
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }

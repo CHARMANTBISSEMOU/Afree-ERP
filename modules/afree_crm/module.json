@@ -1,0 +1,58 @@
+{
+  "id": "afree_crm",
+  "name": "CRM",
+  "version": "1.3.0",
+  "table_prefix": "crm_",
+  "provider": "Afree\\Crm\\CrmServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0"
+    }
+  },
+  "permissions": [
+    "crm.lead.read",
+    "crm.lead.create",
+    "crm.lead.update",
+    "crm.lead.convert",
+    "crm.opportunity.read",
+    "crm.opportunity.create",
+    "crm.opportunity.update",
+    "crm.activity.manage",
+    "crm.target.manage",
+    "crm.followup.read",
+    "crm.followup.schedule",
+    "crm.followup.cancel",
+    "crm.email_settings.manage"
+  ],
+  "services": [
+    "Afree\\Crm\\Contracts\\Services\\OpportunityQuery",
+    "Afree\\Crm\\Contracts\\Services\\OpportunityOutcomeRecorder"
+  ],
+  "events": [
+    "crm.lead.created",
+    "crm.lead.converted",
+    "crm.opportunity.won",
+    "crm.opportunity.lost"
+  ],
+  "openapi": "docs/openapi.yaml",
+  "menus": [
+    {
+      "id": "crm.prospects",
+      "label": "Prospects",
+      "route": "crm.leads.index",
+      "permission": "afree.modules.afree_crm.read",
+      "order": 10,
+      "section": "relation-client",
+      "icon": "prospects"
+    },
+    {
+      "id": "crm.email-settings",
+      "label": "Paramètres CRM → E-mail",
+      "route": "crm.settings.email.edit",
+      "permission": "crm.email_settings.manage",
+      "order": 80,
+      "section": "relation-client"
+    }
+  ]
+}

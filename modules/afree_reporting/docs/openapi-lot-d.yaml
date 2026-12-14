@@ -1,0 +1,97 @@
+# Partie OpenAPI du Lot D (Rapports et exports) — à fusionner dans docs/openapi.yaml (Lot C)
+paths:
+  /api/v1/reporting/reports/{code}/run:
+    post:
+      summary: Exécuter un rapport prédéfini et enregistrer ses paramètres de filtre
+      tags:
+        - Reports
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [sales, invoices_payments]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date_from:
+                  type: string
+                  format: date
+                  example: "2026-12-01"
+                date_to:
+                  type: string
+                  format: date
+                  example: "2026-12-12"
+                timezone:
+                  type: string
+                  example: "Africa/Douala"
+      responses:
+        "201":
+          description: Rapport exécuté (peut indiquer source_status = unavailable si la source manque)
+        "403":
+          description: Permission reporting.report.run manquante ou hors organisation
+        "404":
+          description: Module inactif ou code de rapport inconnu
+        "422":
+          description: Filtre de période ou fuseau horaire invalide
+
+  /api/v1/reporting/reports/{code}/export:
+    get:
+      summary: Exporter un rapport en CSV sécurisé (anti-formules) ou PDF avec les mêmes filtres et droits
+      tags:
+        - Reports
+      security:
+        - sessionAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [sales, invoices_payments]
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [csv, pdf]
+        - name: run_id
+          in: query
+          required: false
+          description: Identifiant d'une exécution précédente de l'organisation courante pour réutiliser exactement son filtre
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: timezone
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Flux fichier CSV (UTF-8) ou PDF généré à la volée (sans lien public permanent)
+        "403":
+          description: Permission reporting.report.run ou reporting.export.run manquante
+        "404":
+          description: Module inactif, rapport inconnu ou run_id d'une autre organisation
+        "422":
+          description: Format ou filtre invalide

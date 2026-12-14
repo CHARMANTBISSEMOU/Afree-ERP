@@ -1,9 +1,25 @@
+openapi: 3.0.3
+info:
+  title: Afree-ERP Pilotage
+  version: '1.0'
+servers:
+  - url: /api/v1/reporting
 paths:
-  /kpis:
-    get:
-      summary: Recuperer les KPIs
-      responses: {'200': {description: KPIs}}
   /dashboards:
     get:
-      summary: Liste des tableaux de bord
-      responses: {'200': {description: Dashboards}}
+      summary: Tableau disponible (reporting.dashboard.read)
+      responses:
+        '200': {description: Tableau et indicateurs proposés}
+        '403': {description: Accès refusé}
+  /kpis:
+    get:
+      summary: Indicateurs de l’organisation active (reporting.kpi.read)
+      parameters:
+        - {name: date_from, in: query, schema: {type: string, format: date}}
+        - {name: date_to, in: query, schema: {type: string, format: date}}
+        - {name: timezone, in: query, schema: {type: string}}
+        - {name: currency, in: query, schema: {type: string, enum: [XAF, XOF, EUR, USD]}}
+      responses:
+        '200': {description: Indicateurs et état de source, montants en unités mineures}
+        '403': {description: Accès refusé}
+        '422': {description: Filtres invalides}
