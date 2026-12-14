@@ -18,14 +18,26 @@ final readonly class ReportFilter
         public string $dateFrom,
         public string $dateTo,
         public string $timezone,
+        public string $currency = 'XAF',
     ) {}
 
     /** @param array<string, mixed> $input */
     public static function fromArray(array $input, ?string $defaultTimezone = null): self
     {
+        foreach (['timezone' => 'invalid_timezone', 'currency' => 'invalid_currency', 'date_from' => 'invalid_date', 'date_to' => 'invalid_date'] as $field => $error) {
+            if (isset($input[$field]) && ! is_string($input[$field])) {
+                throw new ReportRuleViolation('reporting.'.$error, $field, 422);
+            }
+        }
+
         $tzName = trim((string) ($input['timezone'] ?? ($defaultTimezone ?? config('reporting.default_timezone', 'Africa/Douala'))));
         if ($tzName === '' || ! in_array($tzName, DateTimeZone::listIdentifiers(), true)) {
             throw new ReportRuleViolation('reporting.invalid_timezone', 'timezone', 422);
+        }
+
+        $currency = ReportCurrency::normalize((string) ($input['currency'] ?? config('reporting.default_currency', 'XAF')));
+        if (! in_array($currency, ['XAF', 'XOF', 'EUR', 'USD'], true)) {
+            throw new ReportRuleViolation('reporting.invalid_currency', 'currency', 422);
         }
 
         $tz = new DateTimeZone($tzName);
@@ -45,6 +57,7 @@ final readonly class ReportFilter
             dateFrom: $from->format('Y-m-d'),
             dateTo: $to->format('Y-m-d'),
             timezone: $tzName,
+            currency: $currency,
         );
     }
 
@@ -62,13 +75,14 @@ final readonly class ReportFilter
         return (new DateTimeImmutable($this->dateTo.' 23:59:59', $tz))->setTimezone(new DateTimeZone('UTC'));
     }
 
-    /** @return array{date_from: string, date_to: string, timezone: string} */
+    /** @return array{date_from: string, date_to: string, timezone: string, currency: string} */
     public function toArray(): array
     {
         return [
             'date_from' => $this->dateFrom,
             'date_to' => $this->dateTo,
             'timezone' => $this->timezone,
+            'currency' => $this->currency,
         ];
     }
 

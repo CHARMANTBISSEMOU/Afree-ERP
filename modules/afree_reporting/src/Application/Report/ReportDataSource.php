@@ -36,7 +36,7 @@ final class ReportDataSource
 
     private function buildSalesReport(string $organizationId, ReportFilter $filter): ReportResult
     {
-        $currency = ReportCurrency::normalize((string) config('reporting.default_currency', 'XAF'));
+        $currency = $filter->currency;
         $columns = [
             __('reporting::reporting.reports.sales.columns.date'),
             __('reporting::reporting.reports.sales.columns.reference'),
@@ -122,7 +122,7 @@ final class ReportDataSource
 
     private function buildInvoicesPaymentsReport(string $organizationId, ReportFilter $filter): ReportResult
     {
-        $currency = ReportCurrency::normalize((string) config('reporting.default_currency', 'XAF'));
+        $currency = $filter->currency;
         $columns = [
             __('reporting::reporting.reports.invoices_payments.columns.date'),
             __('reporting::reporting.reports.invoices_payments.columns.invoice'),

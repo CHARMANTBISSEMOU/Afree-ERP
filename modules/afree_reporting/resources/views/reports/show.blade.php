@@ -54,6 +54,13 @@
                 @endif
             </select>
         </div>
+        <label>{{ __($r.'filters.currency') }}
+            <select name="currency">
+                @foreach(['XAF', 'XOF', 'EUR', 'USD'] as $currency)
+                    <option @selected($filter->currency === $currency)>{{ $currency }}</option>
+                @endforeach
+            </select>
+        </label>
         <div>
             <button type="submit">{{ __($r.'common.apply_filters') }}</button>
         </div>

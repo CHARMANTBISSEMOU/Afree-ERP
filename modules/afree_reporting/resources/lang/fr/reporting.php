@@ -72,6 +72,7 @@ return [
         ],
     ],
     'errors' => [
+        'invalid_currency' => 'La devise indiquée n’est pas prise en charge.',
         'unknown_report' => 'Le rapport demandé est inconnu.',
         'invalid_timezone' => 'Le fuseau horaire indiqué est invalide.',
         'invalid_date' => 'Le format de date doit être AAAA-MM-JJ.',
