@@ -5,7 +5,7 @@ Le module `afree_billing` gère les brouillons de facture, leur émission et la 
 ## Dépendances et intégration
 
 - Requis : `afree_base`, `afree_partners`, `afree_sales`.
-- Le profil émetteur est lu via le contrat public `Afree\Organisation\Contracts\Services\OrganizationProfileQuery` lorsque `afree_org` est installé. Le module ne lit pas les tables d’un autre module.
+- Le profil émetteur est lu via le contrat public `Afree\Organisation\Contracts\Services\OrganizationProfileQuery` au moment de l’émission. Une fiche avec un nom officiel est nécessaire pour émettre une nouvelle facture. Le module ne lit pas les tables d’un autre module.
 - L’accès est isolé par organisation et contrôlé par `billing.invoice.read`, `billing.invoice.create`, `billing.invoice.issue` et `billing.invoice.cancel`.
 - Les routes web sont sous `/espace/afree_billing`; l’API versionnée sous `/api/v1/billing`.
 
@@ -13,10 +13,12 @@ Le module `afree_billing` gère les brouillons de facture, leur émission et la 
 
 1. Créer une facture brouillon manuelle depuis un client actif.
 2. Émettre le brouillon : le numéro et les dates d’émission sont attribués par le service d’émission.
-3. Consulter la facture et télécharger son PDF. Le profil Organisation doit être renseigné pour imprimer l’identité de l’émetteur.
+3. Consulter la facture et télécharger son PDF. Le PDF reprend le nom, l’adresse, l’identifiant fiscal, le courriel et le téléphone enregistrés à l’émission.
 4. Annuler seulement un brouillon, avec motif. Une facture émise ne peut pas être modifiée ou annulée.
 
-La génération depuis les commandes livrées reste dans la branche dédiée au raccordement Ventes.
+Chaque bon de livraison, même partiel, déclenche un brouillon distinct pour les seules quantités livrées. Rejouer le même bon dans une organisation ne crée pas de doublon. La livraison ne déclenche pas l’émission de la facture.
+
+Pour une facture émise avant l’ajout de l’instantané, le PDF indique que l’identité de l’émetteur n’a pas été enregistrée. Il ne présente jamais les coordonnées actuelles comme des données historiques.
 
 ## Paiements et avoirs
 

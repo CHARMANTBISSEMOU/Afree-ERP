@@ -42,6 +42,7 @@ paths:
     get:
       operationId: downloadInvoicePdf
       summary: Télécharger le PDF d’une facture émise
+      description: Le PDF reprend le profil émetteur figé à l’émission. Pour une ancienne facture sans instantané, il indique que le profil n’a pas été enregistré.
       responses:
         '200':
           description: Document PDF
@@ -49,16 +50,18 @@ paths:
             application/pdf:
               schema: { type: string, format: binary }
         '404': { description: Facture absente ou non émise }
-        '409': { description: Profil Organisation à compléter }
   /invoices/{invoice}/issue:
     parameters:
       - $ref: '#/components/parameters/InvoiceId'
     post:
       operationId: issueInvoice
       summary: Émettre un brouillon
+      description: Une fiche Organisation avec un nom officiel est nécessaire pour attribuer un numéro définitif et figer l’identité de l’émetteur.
       responses:
+        '200': { description: Émission déjà effectuée avec numéro et identité conservés }
         '201': { description: Facture émise }
         '409': { description: Brouillon non émissible }
+        '422': { description: Données de facturation invalides ou profil Organisation indisponible }
   /invoices/{invoice}/cancel:
     parameters:
       - $ref: '#/components/parameters/InvoiceId'
@@ -161,7 +164,7 @@ paths:
         '200': { description: Rejeu idempotent sans doublon }
         '403': { description: Permission billing.payment.create manquante }
         '409': { description: Dépassement de solde ou conflit métier }
-        '422': { description: Paramètres invalides, devise ou client incohérent }
+        '422': { description: "Paramètres invalides, devise ou client incohérent" }
   /payments/{payment}:
     parameters:
       - in: path
