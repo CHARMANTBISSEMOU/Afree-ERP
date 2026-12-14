@@ -22,6 +22,11 @@
 @media(max-width:720px){.pt-home-grid{grid-template-columns:1fr}.pt-home-lead::after{background-size:auto 112%}.pt-home-lead::before{background:linear-gradient(90deg,#112d40 16%,#112d40e8 63%,#112d4073)}}
 @media(prefers-reduced-motion:reduce){.pt-home-card{transition:none}.pt-home-card:hover,.pt-home-card:focus-within{transform:none}}
 </style>
+@php
+    $partnerGate = app(\Afree\Partners\Security\PartnersGate::class);
+    $partnerUserId = (int) auth()->id();
+    $partnerOrganizationId = (string) request()->attributes->get('organization_id');
+@endphp
 <div class="pt-home">
     <header class="pt-home-lead" style="--pt-home-image:url('{{ asset('images/afree/extensions/afree_partners.webp') }}')">
         <div>
@@ -32,17 +37,17 @@
     </header>
     <div class="pt-home-grid">
         @foreach([
-            ['clients', 'nouveau-client', 'customers', 'Clients', 'Retrouvez les personnes et les entreprises à qui vous vendez.', 'Voir les clients', 'Ajouter un client'],
-            ['fournisseurs', 'nouveau-fournisseur', 'suppliers', 'Fournisseurs', 'Retrouvez les coordonnées de vos fournisseurs pour vos achats.', 'Voir les fournisseurs', 'Ajouter un fournisseur'],
-        ] as [$list, $create, $kind, $title, $copy, $browse, $add])
+            ['clients', 'nouveau-client', 'customers', 'customer', 'Clients', 'Retrouvez les personnes et les entreprises à qui vous vendez.', 'Voir les clients', 'Ajouter un client'],
+            ['fournisseurs', 'nouveau-fournisseur', 'suppliers', 'supplier', 'Fournisseurs', 'Retrouvez les coordonnées de vos fournisseurs pour vos achats.', 'Voir les fournisseurs', 'Ajouter un fournisseur'],
+        ] as [$list, $create, $kind, $role, $title, $copy, $browse, $add])
         <section class="pt-home-card" data-kind="{{ $kind }}">
             <div class="pt-home-card-head">
                 <img src="{{ asset('images/afree/onglets/'.$list.'.webp') }}" alt="" width="96" height="96">
                 <div><h2>{{ $title }}</h2><p>{{ $copy }}</p></div>
             </div>
             <div class="pt-home-actions">
-                @if(isset($tools[$list]))<a class="btn" href="{{ $tools[$list]['url'] }}">{{ $browse }} <span aria-hidden="true">→</span></a>@endif
-                @if(isset($tools[$create]))<a class="btn pt-home-create" href="{{ $tools[$create]['url'] }}"><span aria-hidden="true">+</span> {{ $add }}</a>@endif
+                @if(isset($tools[$list]) && $partnerGate->allows($partnerUserId, $partnerOrganizationId, \Afree\Partners\Security\PartnersGate::code($role, 'read')))<a class="btn" href="{{ $tools[$list]['url'] }}">{{ $browse }} <span aria-hidden="true">→</span></a>@endif
+                @if(isset($tools[$create]) && $partnerGate->allows($partnerUserId, $partnerOrganizationId, \Afree\Partners\Security\PartnersGate::code($role, 'create')))<a class="btn pt-home-create" href="{{ $tools[$create]['url'] }}"><span aria-hidden="true">+</span> {{ $add }}</a>@endif
             </div>
         </section>
         @endforeach
