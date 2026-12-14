@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Repli en attendant le socle : tant qu'un code n'est pas déclaré dans la table des permissions du socle,
  * le droit d'accès général au module RH suffit. Dès que le code est déclaré, seul le droit précis compte.
- * Le repli se coupe avec config('hr.permissions_fallback', true) = false.
+ * Le repli se coupe avec config('hr.permissions_fallback', false) = false.
  */
 final class HrGate
 {
@@ -39,7 +39,7 @@ final class HrGate
             return true;
         }
 
-        if (! config('hr.permissions_fallback', true) || $this->codeExists($code)) {
+        if (! config('hr.permissions_fallback', false) || $this->codeExists($code)) {
             return false;
         }
 

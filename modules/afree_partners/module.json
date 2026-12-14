@@ -61,35 +61,26 @@
       "label": "Clients",
       "route": "partners.customers.index",
       "permission": "partners.customer.read",
-      "order": 10
+      "order": 10,
+      "section": "relation-client",
+      "icon": "clients"
     },
     {
       "id": "partners.suppliers",
       "label": "Fournisseurs",
       "route": "partners.suppliers.index",
       "permission": "partners.supplier.read",
-      "order": 20
-    },
-    {
-      "id": "partners.customers.create",
-      "label": "Ajouter un client",
-      "route": "partners.customers.create",
-      "permission": "partners.customer.create",
-      "order": 30
-    },
-    {
-      "id": "partners.suppliers.create",
-      "label": "Ajouter un fournisseur",
-      "route": "partners.suppliers.create",
-      "permission": "partners.supplier.create",
-      "order": 40
+      "order": 20,
+      "section": "achats-stocks",
+      "icon": "fournisseurs"
     }
   ],
   "services": [
     "Afree\\Partners\\Contracts\\Services\\CustomerQuery",
     "Afree\\Partners\\Contracts\\Services\\SupplierQuery",
     "Afree\\Partners\\Contracts\\Services\\PartnerSearch",
-    "Afree\\Partners\\Contracts\\Services\\CustomerCommand"
+    "Afree\\Partners\\Contracts\\Services\\CustomerCommand",
+    "Afree\\Partners\\Contracts\\Services\\PaymentTermQuery"
   ],
   "events": [
     "partners.customer.created",
@@ -100,6 +91,12 @@
     "partners.supplier.updated",
     "partners.supplier.archived",
     "partners.supplier.reactivated"
+  ],
+  "schedules": [
+    {
+      "command": "partners:purge-imports",
+      "cron": "0 * * * *"
+    }
   ],
   "openapi": "docs/openapi.yaml"
 }

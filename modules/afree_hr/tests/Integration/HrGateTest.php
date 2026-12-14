@@ -38,6 +38,7 @@ final class HrGateTest extends TestCase
 
     public function test_module_access_is_enough_while_the_code_is_not_declared(): void
     {
+        config(['hr.permissions_fallback' => true]);
         $org = $this->organization();
         $user = $this->memberWith($org, []);
 

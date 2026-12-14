@@ -25,6 +25,7 @@ return [
         'email' => 'Adresse e-mail',
         'phone' => 'Téléphone',
         'website' => 'Site web',
+        'sales_rep_user_id' => 'Responsable commercial',
         'notes' => 'Notes internes',
         'status' => 'État',
         'archived_at' => 'Archivée le',
