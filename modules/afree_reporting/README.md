@@ -20,3 +20,20 @@ présente et que les deux modules sont actifs. Le montant payé se lit dans
 facture dans `reporting_fact_payment_allocations`. Ce raccord ne reçoit que
 les imputations initiales de cet événement : Facturation ne publie pas encore
 d’événement pour les imputations faites ultérieurement.
+
+
+## Lot C : contrats publics et intégration
+
+### Contrats KPI
+- `KpiProvider` : interface publique permettant aux modules de fournir leurs indicateurs.
+- `KpiDto` : structure normalisée d'un indicateur (clé, libellé, valeur, unité et description).
+- `KpiReported` : événement public de remontée d'un indicateur.
+- Permission dédiée : `reporting.kpi.read`.
+
+### Compatibilité
+Les contrats sont regroupés dans `src/Contracts` afin de faciliter
+l'intégration avec les autres modules Afree-ERP.
+
+### Tests
+Les contrats publics doivent être vérifiés par des tests dédiés
+afin de garantir leur stabilité et leur compatibilité.
