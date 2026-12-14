@@ -17,6 +17,12 @@ Une papeterie peut, par exemple, commander des ramettes à un fournisseur, les r
 3. Avec Docker Compose, lancez `make up` depuis WSL ou Git Bash. Pour une installation PHP locale, suivez le [guide de démarrage](docs/demarrage-socle.md) et lancez `php artisan afree:demarrer`.
 4. Ouvrez [la page de connexion locale](http://127.0.0.1:8000/connexion). Sur **Premier démarrage**, créez votre administrateur avec vos propres identifiants. Le lien **Extensions installées** donne accès aux écrans de désinstallation ; Organisation reste permanente.
 
+### Relancer sur Windows sans toucher à la base
+
+Si le projet est déjà configuré, double-cliquez sur **`demarrer.cmd`** à la racine, ou lancez **`.\demarrer.cmd`** dans le terminal. Ouvrez dans Edge le lien affiché. Le lanceur essaie le port 8000, puis les ports suivants s’il est occupé. Arrêtez le serveur avec **Ctrl+C**.
+
+Ce lanceur ne crée pas de base et ne lance pas les migrations. Pour une première installation, suivez le [guide de démarrage](docs/demarrage-socle.md).
+
 ## Architecture
 
 **Technologies :** PHP 8.4 ou plus récent, Laravel 12, Blade, PostgreSQL, Git et GitHub. Les tests Laravel peuvent utiliser une base SQLite en mémoire.
