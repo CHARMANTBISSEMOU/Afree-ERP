@@ -1,0 +1,9 @@
+paths:
+  /kpis:
+    get:
+      summary: Recuperer les KPIs
+      responses: {'200': {description: KPIs}}
+  /dashboards:
+    get:
+      summary: Liste des tableaux de bord
+      responses: {'200': {description: Dashboards}}
