@@ -68,7 +68,7 @@ final class OrderWorkflowHttpTest extends TestCase
         $other = $this->createOrganization();
         $this->setModuleState($other, 'afree_sales', 'active');
         $this->loginWithPermissions($other, [
-            ModuleLifecycle::permission('afree_sales'), 'sales.order.read', 'sales.order.create',
+            ModuleLifecycle::permission('afree_sales'), 'sales.order.read', 'sales.order.create', 'sales.quote.read',
         ]);
         $this->post(route('sales.orders.from-quote', $draft))->assertNotFound();
         $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']);
@@ -82,7 +82,7 @@ final class OrderWorkflowHttpTest extends TestCase
         $this->setModuleState($org, 'afree_sales', 'active');
         $this->loginWithPermissions($org, [
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
-            'sales.order.read', 'sales.order.create', 'sales.order.validate', 'sales.delivery.create',
+            'sales.order.read', 'sales.order.create', 'sales.quote.read', 'sales.order.validate', 'sales.delivery.create',
         ]);
         $product = $this->createCatalogProduct($this->createCatalogUnit());
         $warehouse = $this->postJson('/api/v1/inventory/warehouses', [
