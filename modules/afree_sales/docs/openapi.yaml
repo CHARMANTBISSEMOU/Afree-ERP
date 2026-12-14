@@ -38,7 +38,9 @@ paths:
       responses:
         '401': { description: Non connecté }
         '403': { description: Droit ou entreprise refusés }
-  /quotes/{id}/refuse:
+        '404': { description: Devis introuvable }
+        '409': { description: État incompatible }
+  /quotes/{id}/reject:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     post:
@@ -46,6 +48,8 @@ paths:
       responses:
         '401': { description: Non connecté }
         '403': { description: Droit ou entreprise refusés }
+        '404': { description: Devis introuvable }
+        '409': { description: État incompatible }
   /quotes/{id}/convert:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }

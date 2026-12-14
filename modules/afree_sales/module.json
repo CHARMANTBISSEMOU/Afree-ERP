@@ -16,6 +16,8 @@
     "sales.quote.create",
     "sales.quote.update",
     "sales.quote.send",
+    "sales.quote.accept",
+    "sales.quote.reject",
     "sales.order.read",
     "sales.order.create",
     "sales.order.validate",

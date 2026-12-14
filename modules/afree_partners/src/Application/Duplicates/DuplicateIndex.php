@@ -50,14 +50,15 @@ final class DuplicateIndex
 
     /**
      * @param  ?string  $exceptId  fiche à ignorer (la fiche elle-même)
+     * @param  (callable(DuplicateEntry): bool)|null  $isReadable
      * @return list<DuplicateMatch>
      */
-    public function find(DuplicateCandidate $candidate, ?string $exceptId = null, int $limit = 5): array
+    public function find(DuplicateCandidate $candidate, ?string $exceptId = null, int $limit = 5, ?callable $isReadable = null): array
     {
         /** @var array<string, array{entry: DuplicateEntry, reasons: array<string, true>}> $found */
         $found = [];
-        $keep = static function (DuplicateEntry $entry, string $reason) use (&$found, $exceptId): void {
-            if ($entry->id === $exceptId) {
+        $keep = static function (DuplicateEntry $entry, string $reason) use (&$found, $exceptId, $isReadable): void {
+            if ($entry->id === $exceptId || ($isReadable !== null && ! $isReadable($entry))) {
                 return;
             }
             $found[$entry->id] ??= ['entry' => $entry, 'reasons' => []];

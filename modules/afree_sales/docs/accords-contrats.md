@@ -16,6 +16,6 @@
 
 **Groupe 3** : « Ventes doit-il arrondir les totaux XAF en francs entiers, à la ligne ou au total ? »
 
-**Groupe 1** : « Merci de confirmer les droits pour accepter, refuser, convertir, modifier une commande et lire les bons (`config/sales.php`), et d'ajouter Commandes et Livraisons au menu latéral. »
+**Groupe 1** : « Merci de confirmer les droits pour convertir un devis, modifier une commande et lire les bons (`config/sales.php`), et d'ajouter Commandes et Livraisons au menu latéral. »
 
 **Groupe 8** : « Facture-t-on chaque livraison partielle, ou la commande entièrement livrée ? »
