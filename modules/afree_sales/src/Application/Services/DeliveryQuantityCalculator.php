@@ -46,7 +46,13 @@ final class DeliveryQuantityCalculator
                 );
             }
 
-            Decimal::assert($quantity);
+            try {
+                Decimal::assert($quantity);
+            } catch (\InvalidArgumentException) {
+                throw SalesException::conflict(
+                    'Saisissez une quantité supérieure à zéro, avec au plus quatre décimales.'
+                );
+            }
 
             if ($this->compare($quantity, '0') <= 0) {
                 throw SalesException::conflict(
