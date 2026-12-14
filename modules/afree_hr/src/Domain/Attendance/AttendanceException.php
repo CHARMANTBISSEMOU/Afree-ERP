@@ -41,6 +41,11 @@ final class AttendanceException extends \DomainException
         return new self('La correction ne change rien.', 'hr.attendance.no_change');
     }
 
+    public static function overlap(): self
+    {
+        return new self('La période chevauche un autre pointage de ce salarié.', 'hr.attendance.overlap');
+    }
+
     public static function notFound(): self
     {
         return new self('Pointage introuvable.', 'hr.attendance.not_found');

@@ -24,11 +24,16 @@ final class AttendanceService
 
     public function checkIn(string $organizationId, string $employeeId, DateTimeImmutable $at, ?int $userId = null): AttendanceRecordModel
     {
+        $at = $at->setTimezone(new DateTimeZone('UTC'));
+
         try {
             return DB::transaction(function () use ($organizationId, $employeeId, $at, $userId): AttendanceRecordModel {
+                $this->lockEmployee($organizationId, $employeeId);
                 $open = $this->findOpen($organizationId, $employeeId);
                 // La règle métier refuse la double arrivée.
                 AttendanceRecord::checkIn($employeeId, $at, $open === null ? null : $this->toDomain($open));
+
+                $this->rejectOverlap($organizationId, $employeeId, $at, null);
 
                 return AttendanceRecordModel::create([
                     'organization_id' => $organizationId,
@@ -49,13 +54,17 @@ final class AttendanceService
 
     public function checkOut(string $organizationId, string $employeeId, DateTimeImmutable $at, ?int $userId = null): AttendanceRecordModel
     {
+        $at = $at->setTimezone(new DateTimeZone('UTC'));
+
         return DB::transaction(function () use ($organizationId, $employeeId, $at, $userId): AttendanceRecordModel {
+            $this->lockEmployee($organizationId, $employeeId);
             $row = $this->findOpen($organizationId, $employeeId);
             if ($row === null) {
                 throw AttendanceException::notCheckedIn();
             }
             // La règle métier refuse un départ avant l'arrivée.
             $this->toDomain($row)->checkOut($at);
+            $this->rejectOverlap($organizationId, $employeeId, DateTimeImmutable::createFromInterface($row->check_in_at), $at, $row->id);
             $row->update(['check_out_at' => $at, 'status' => 'closed', 'updated_by' => $userId]);
 
             return $row;
@@ -75,10 +84,23 @@ final class AttendanceService
         DateTimeImmutable $now,
         int $userId,
     ): AttendanceRecordModel {
+        $utc = new DateTimeZone('UTC');
+        $newCheckIn = $newCheckIn?->setTimezone($utc);
+        $newCheckOut = $newCheckOut?->setTimezone($utc);
+
         return DB::transaction(function () use ($organizationId, $recordId, $newCheckIn, $newCheckOut, $reason, $now, $userId): AttendanceRecordModel {
+            $employeeId = AttendanceRecordModel::query()
+                ->where('organization_id', $organizationId)
+                ->whereKey($recordId)
+                ->value('employee_id');
+            if ($employeeId === null) {
+                throw AttendanceException::notFound();
+            }
+            $this->lockEmployee($organizationId, $employeeId);
             $row = AttendanceRecordModel::query()
                 ->where('organization_id', $organizationId)
-                ->where('id', $recordId)
+                ->where('employee_id', $employeeId)
+                ->whereKey($recordId)
                 ->lockForUpdate()
                 ->first();
             if ($row === null) {
@@ -89,6 +111,7 @@ final class AttendanceService
             $corrected = $this->toDomain($row)->corrected($newCheckIn, $newCheckOut, $reason, $now);
             $newOut = $corrected->checkOutAt();
             $newStatus = $newOut === null ? 'open' : 'corrected';
+            $this->rejectOverlap($organizationId, $employeeId, $corrected->checkInAt, $newOut, $row->id);
 
             AttendanceCorrectionModel::create([
                 'organization_id' => $organizationId,
@@ -133,6 +156,70 @@ final class AttendanceService
             })
             ->orderBy('check_in_at')
             ->get();
+    }
+
+    /**
+     * Historique des corrections d'un pointage, de la plus ancienne à la plus récente.
+     *
+     * @return Collection<int, AttendanceCorrectionModel>
+     */
+    public function corrections(string $organizationId, string $recordId): Collection
+    {
+        $exists = AttendanceRecordModel::query()
+            ->where('organization_id', $organizationId)
+            ->where('id', $recordId)
+            ->exists();
+        if (! $exists) {
+            throw AttendanceException::notFound();
+        }
+
+        return AttendanceCorrectionModel::query()
+            ->where('organization_id', $organizationId)
+            ->where('attendance_record_id', $recordId)
+            ->orderBy('created_at')
+            ->get();
+    }
+
+    private function lockEmployee(string $organizationId, string $employeeId): void
+    {
+        // A single transaction-scoped lock serializes reads and writes for this employee.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::select('select pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
+                'afree_hr_attendance:'.$organizationId, $employeeId,
+            ]);
+        }
+    }
+
+    private function rejectOverlap(
+        string $organizationId,
+        string $employeeId,
+        DateTimeImmutable $start,
+        ?DateTimeImmutable $end,
+        ?string $exceptId = null,
+    ): void {
+        // Half-open intervals: an arrival at the exact previous departure is allowed.
+        if ($end !== null && $start == $end) {
+            return;
+        }
+        $timeZone = new DateTimeZone('UTC');
+        $query = AttendanceRecordModel::query()
+            ->where('organization_id', $organizationId)
+            ->where('employee_id', $employeeId)
+            ->where(function ($query) use ($start, $timeZone): void {
+                $query->whereNull('check_out_at')->orWhere(function ($query) use ($start, $timeZone): void {
+                    $query->whereColumn('check_out_at', '>', 'check_in_at')
+                        ->where('check_out_at', '>', $start->setTimezone($timeZone));
+                });
+            });
+        if ($exceptId !== null) {
+            $query->where('id', '!=', $exceptId);
+        }
+        if ($end !== null) {
+            $query->where('check_in_at', '<', $end->setTimezone($timeZone));
+        }
+        if ($query->exists()) {
+            throw AttendanceException::overlap();
+        }
     }
 
     private function findOpen(string $organizationId, string $employeeId): ?AttendanceRecordModel
