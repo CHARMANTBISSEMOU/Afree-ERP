@@ -85,4 +85,18 @@ return [
         'invalid_data' => 'The Partners module rejected the lead’s details. Fix the lead and try again.',
         'not_convertible' => 'Only a qualified lead can be converted to a customer.',
     ],
+    'opportunities' => [
+        'index_title' => 'Opportunities', 'create_title' => 'New opportunity', 'edit_title' => 'Edit opportunity',
+        'create_action' => 'Add opportunity', 'edit_action' => 'Edit', 'save' => 'Save',
+        'title' => 'Title', 'lead' => 'Lead', 'stage' => 'Stage', 'next_action' => 'Next action',
+        'next_action_on' => 'Next action date', 'result' => 'Outcome', 'closed_at' => 'Closed on',
+        'empty' => 'No opportunity yet.', 'created' => 'Opportunity created.', 'updated' => 'Opportunity updated.',
+        'stages' => ['new' => 'New', 'qualified' => 'Qualified', 'proposal' => 'Proposal', 'negotiation' => 'Negotiation'],
+        'results' => ['all' => 'All', 'open' => 'Open', 'won' => 'Won', 'lost' => 'Lost'],
+    ],
+    'activities' => [
+        'history' => 'Activity history', 'type' => 'Type', 'occurred_at' => 'Date and time', 'content' => 'Summary',
+        'add' => 'Add to history', 'empty' => 'No activity recorded.', 'created' => 'Activity added.',
+        'types' => ['call' => 'Call', 'note' => 'Note', 'meeting' => 'Meeting', 'follow_up' => 'Manual follow-up'],
+    ],
 ];

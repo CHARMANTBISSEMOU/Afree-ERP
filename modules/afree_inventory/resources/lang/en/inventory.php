@@ -59,4 +59,11 @@ return [
         'no_warehouses' => 'Create an active warehouse before reserving stock.',
         'no_actions' => 'No action available.',
     ],
+    'adjustments' => [
+        'title' => 'Stock counts',
+        'subtitle' => 'Enter physical counts, review differences and have them validated by an authorised user.',
+        'created' => 'Stock count :reference opened.',
+        'line_saved' => 'Count saved.',
+        'cancelled' => 'Stock count cancelled.',
+    ],
 ];

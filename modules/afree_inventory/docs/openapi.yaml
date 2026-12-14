@@ -12,6 +12,51 @@ servers:
 security:
   - session: []
 paths:
+  /movements:
+    get:
+      operationId: listInventoryMovements
+      summary: Consulter le journal des mouvements de stock
+      description: Requiert `inventory.stock.read`. La liste est filtrée sur l’organisation active.
+      responses:
+        '200': { description: Journal paginé }
+        '401': { description: Non authentifié }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+        '422': { description: Filtre invalide }
+    post:
+      operationId: createInventoryMovement
+      summary: Enregistrer une entrée, une sortie ou un transfert
+      description: |
+        Requiert `inventory.movement.create`. Une sortie ne peut pas consommer le stock réservé.
+        Un transfert écrit deux mouvements liés, dans la même transaction.
+        Réutilisez la même clé et les mêmes données en cas de nouvel essai.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, product_id, warehouse_id, quantity, reason]
+              properties:
+                type: { type: string, enum: [receipt, issue, transfer] }
+                product_id: { type: string, format: uuid }
+                warehouse_id: { type: string, format: uuid }
+                to_warehouse_id: { type: string, format: uuid, description: Obligatoire pour un transfert. }
+                quantity: { type: string, example: '3.000' }
+                reason: { type: string, maxLength: 255 }
+                source_reference: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: Mouvement enregistré ou résultat du premier traitement en cas de rejeu }
+        '401': { description: Non authentifié }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+        '409': { description: Disponible insuffisant ou clé déjà utilisée pour une autre opération }
+        '422': { description: Données du mouvement invalides }
   /stock:
     get:
       operationId: listStockLevels
@@ -316,6 +361,115 @@ paths:
         '403': { description: Permission manquante }
         '404': { description: Entrepôt introuvable }
         '422': { description: Entrepôt inactif }
+  /adjustments:
+    get:
+      operationId: listAdjustments
+      summary: Lister les inventaires
+      description: Requiert `inventory.stock.read`, `inventory.adjustment.create` ou `inventory.adjustment.validate`.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, draft, validated, cancelled], default: all }
+        - name: warehouse_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '200':
+          description: Page d'inventaires (format de pagination Laravel).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Adjustment' }
+        '403': { description: Permission manquante }
+        '404': { description: Module inactif }
+    post:
+      operationId: createAdjustment
+      summary: Ouvrir un inventaire (brouillon)
+      description: |
+        Requiert `inventory.adjustment.create`. L'entrepôt doit être actif dans l'entreprise active.
+        Un numéro `INV-AAAA-NNNN` unique par entreprise est attribué.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdjustmentInput' }
+      responses:
+        '201':
+          description: Inventaire ouvert en brouillon.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Adjustment' }
+        '403': { description: Permission manquante }
+        '404': { description: Entrepôt introuvable (`inventory.warehouse_not_found`) }
+        '422': { description: Motif manquant ou entrepôt inactif (`inventory.warehouse_inactive`) }
+  /adjustments/{adjustment}:
+    get:
+      operationId: showAdjustment
+      summary: Consulter un inventaire et ses lignes de comptage
+      parameters:
+        - $ref: '#/components/parameters/AdjustmentId'
+      responses:
+        '200':
+          description: Inventaire avec ses lignes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Adjustment'
+                  - type: object
+                    properties:
+                      lines:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdjustmentLine' }
+        '404': { description: Inventaire introuvable dans l'entreprise active }
+  /adjustments/{adjustment}/lines:
+    post:
+      operationId: recordAdjustmentCount
+      summary: Saisir ou corriger le comptage d'un article
+      description: |
+        Requiert `inventory.adjustment.create`. Inventaire en brouillon uniquement.
+        L'article (par `sku` ou `product_id`) doit être actif et stockable selon `ProductQuery`.
+        L'écart vaut quantité comptée moins stock physique théorique. Recompter un article corrige sa ligne.
+      parameters:
+        - $ref: '#/components/parameters/AdjustmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdjustmentCountInput' }
+      responses:
+        '201':
+          description: Ligne enregistrée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdjustmentLine' }
+        '404': { description: Inventaire introuvable (`inventory.adjustment_not_found`) }
+        '422':
+          description: |
+            Quantité invalide (`inventory.invalid_quantity`), SKU inconnu (`inventory.product_not_found`),
+            article archivé ou non stockable, ou inventaire déjà validé/annulé (`inventory.adjustment_not_editable`).
+  /adjustments/{adjustment}/cancel:
+    post:
+      operationId: cancelAdjustment
+      summary: Annuler un inventaire en brouillon
+      description: Requiert `inventory.adjustment.create` ou `inventory.adjustment.validate`. Rien n'est supprimé.
+      parameters:
+        - $ref: '#/components/parameters/AdjustmentId'
+      responses:
+        '200':
+          description: Inventaire annulé.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Adjustment' }
+        '404': { description: Inventaire introuvable }
+        '422': { description: Inventaire déjà validé ou annulé (`inventory.adjustment_not_editable`) }
 components:
   parameters:
     IdempotencyKey:
@@ -324,6 +478,11 @@ components:
       required: true
       description: Clé opaque de 1 à 120 caractères, unique par entreprise et par appel.
       schema: { type: string, minLength: 1, maxLength: 120 }
+    AdjustmentId:
+      name: adjustment
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
   securitySchemes:
     session:
       type: apiKey
@@ -410,6 +569,36 @@ components:
         quantity: { type: string, pattern: '^\d+(\.\d{1,3})?$', example: '4' }
         source_reference: { type: string, minLength: 1, maxLength: 120, description: Référence opaque du document source. }
     Reservation:
+    AdjustmentInput:
+      type: object
+      required: [warehouse_id, reason]
+      properties:
+        warehouse_id: { type: string, format: uuid }
+        reason: { type: string, maxLength: 255, example: Inventaire de fin d'année }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+    Adjustment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reference: { type: string, example: INV-2026-0001 }
+        warehouse_id: { type: string, format: uuid }
+        status: { type: string, enum: [draft, validated, cancelled] }
+        reason: { type: string }
+        notes: { type: [string, 'null'] }
+        lines_count: { type: [integer, 'null'] }
+        validated_by: { type: [integer, 'null'] }
+        validated_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    AdjustmentCountInput:
+      type: object
+      required: [counted_qty]
+      description: Fournir `sku` ou `product_id`.
+      properties:
+        sku: { type: string, maxLength: 80, example: CAH-0001 }
+        product_id: { type: string, format: uuid }
+        counted_qty: { type: string, example: '8', description: Quantité positive ou nulle, 3 décimales au plus selon l'unité. }
+        reason: { type: [string, 'null'], maxLength: 255, example: Casse }
+    AdjustmentLine:
       type: object
       properties:
         id: { type: string, format: uuid }
@@ -440,3 +629,8 @@ components:
         last_page: { type: integer }
         per_page: { type: integer }
         total: { type: integer }
+        sku: { type: string }
+        expected_qty: { type: string, example: '10.000' }
+        counted_qty: { type: [string, 'null'], example: '8.000' }
+        difference_qty: { type: [string, 'null'], example: '-2.000' }
+        reason: { type: [string, 'null'] }

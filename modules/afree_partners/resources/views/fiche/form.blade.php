@@ -1,3 +1,4 @@
+{{-- Formulaire partagé de création et modification ; $partner vaut null en création. --}}
 @extends('afree::layouts.app')
 @section('page_title', $title.' | Afree-ERP')
 @section('content')
@@ -29,6 +30,7 @@
             <input type="hidden" name="is_customer" value="{{ $supplier ? '0' : '1' }}">
             <input type="hidden" name="is_supplier" value="{{ $supplier ? '1' : '0' }}">
         @endif
+        {{-- Identité commune à tous les tiers : type, nom, nom commercial et identifiant fiscal. --}}
         <section class="pt-panel">
             <h2>Identité</h2><p class="pt-intro">Le type et le nom sont nécessaires pour créer la fiche.</p>
             <div class="pt-form-grid">
@@ -42,6 +44,7 @@
                 @include('partners::fiche.field', ['field'=>'tax_id','label'=>__($p.'fields.tax_id'),'type'=>'text','required'=>false,'max'=>50,'hint'=>''])
             </div>
         </section>
+        {{-- Coordonnées générales, communes aux échanges clients et fournisseurs. --}}
         <section class="pt-panel">
             <h2>Contact principal</h2><p class="pt-intro">Ces coordonnées servent aux échanges généraux.</p>
             <div class="pt-form-grid">
@@ -50,6 +53,7 @@
                 @include('partners::fiche.field', ['field'=>'website','label'=>__($p.'fields.website'),'type'=>'url','required'=>false,'max'=>190,'hint'=>''])
             </div>
         </section>
+        @includeIf('partners::referentiels._champ_responsable', ['partner' => $partner, 'panel' => true])
         @if($isCustomer)
         <section class="pt-panel"><h2>Ventes et facturation</h2>
             <div class="pt-form-grid">@include('partners::fiche.field', ['field'=>'customer_billing_email','label'=>'E-mail de facturation','type'=>'email','required'=>false,'max'=>190,'hint'=>'À renseigner si les destinataires des factures sont différents du contact principal. Aucun e-mail ne sera envoyé.'])</div>
@@ -60,6 +64,7 @@
             <div class="pt-form-grid">@include('partners::fiche.field', ['field'=>'supplier_order_email','label'=>'E-mail pour les commandes','type'=>'email','required'=>false,'max'=>190,'hint'=>'Indiquez le contact du fournisseur qui reçoit les demandes d’achat. Aucun e-mail ne sera envoyé.'])</div>
         </section>
         @endif
+        {{-- À la modification, les droits par rôle déterminent les cases que l'utilisateur peut changer. --}}
         <details class="pt-panel pt-roles" @if($partner && $errors->has('roles')) open @endif>
             <summary>{{ $partner ? 'Rôles et notes' : 'Ajouter une note interne' }}</summary>
             @if($partner)

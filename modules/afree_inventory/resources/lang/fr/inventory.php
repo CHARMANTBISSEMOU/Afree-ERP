@@ -59,4 +59,11 @@ return [
         'no_warehouses' => 'Créez d’abord un entrepôt actif pour réserver du stock.',
         'no_actions' => 'Aucune action disponible.',
     ],
+    'adjustments' => [
+        'title' => 'Inventaires',
+        'subtitle' => 'Saisissez le comptage physique, consultez les écarts et faites valider par un compte habilité.',
+        'created' => 'Inventaire :reference ouvert.',
+        'line_saved' => 'Comptage enregistré.',
+        'cancelled' => 'Inventaire annulé.',
+    ],
 ];

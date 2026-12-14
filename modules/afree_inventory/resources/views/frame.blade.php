@@ -30,6 +30,7 @@
 <nav class="inventory-nav" aria-label="Stocks">
 <a href="{{ route('inventory.stock.index') }}" @if(request()->routeIs('inventory.stock.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Niveaux de stock</span></a>
 <a href="{{ route('inventory.reservations.index') }}" @if(request()->routeIs('inventory.reservations.*')) aria-current="page" @endif><span>{{ __('inventory::inventory.nav.reservations') }}</span></a>
+<a href="{{ route('inventory.adjustments.index') }}" @if(request()->routeIs('inventory.adjustments.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Inventaires</span></a>
 <a href="{{ route('inventory.warehouses.index') }}" @if(request()->routeIs('inventory.warehouses.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'organisation', 'size' => 28])<span>Entrepôts</span></a>
 </nav>
 @if(session('inventory_notice'))<p class="inventory-notice" role="status">{{ session('inventory_notice') }}</p>@endif

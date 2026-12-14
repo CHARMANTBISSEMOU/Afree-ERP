@@ -15,7 +15,7 @@ return new class extends Migration {
             $t->uuid('product_id');
             $t->uuid('warehouse_id');
             $t->string('type', 16);            // receipt, issue, transfer_out, transfer_in
-            $t->decimal('quantity', 15, 3);    // toujours > 0, même précision que le niveau
+            $t->decimal('quantity', 14, 3);    // toujours > 0
             $t->string('reason', 255);
             $t->string('source_reference', 120)->nullable();
             $t->string('idempotency_key', 120)->nullable();
@@ -31,10 +31,20 @@ return new class extends Migration {
             $t->index(['organization_id', 'transfer_group_id']);
         });
 
-        if (DB::connection()->getDriverName() === 'pgsql') {
-            DB::statement('ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_quantity_positive CHECK (quantity > 0)');
-            DB::statement("ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_type_valid CHECK (type IN ('receipt','issue','transfer_out','transfer_in'))");
+        if (DB::getDriverName() === 'sqlite') {
+            foreach (['INSERT', 'UPDATE'] as $operation) {
+                DB::unprepared("CREATE TRIGGER inventory_movements_check_{$operation}
+                    BEFORE {$operation} ON inventory_movements
+                    WHEN typeof(NEW.quantity) NOT IN ('integer', 'real') OR NEW.quantity <= 0
+                        OR NEW.type NOT IN ('receipt','issue','transfer_out','transfer_in','adjustment_in','adjustment_out')
+                    BEGIN SELECT RAISE(ABORT, 'Quantité ou type de mouvement invalide'); END");
+            }
+
+            return;
         }
+
+        DB::statement('ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_quantity_positive CHECK (quantity > 0)');
+       DB::statement("ALTER TABLE inventory_movements ADD CONSTRAINT inventory_movements_type_valid CHECK (type IN ('receipt','issue','transfer_out','transfer_in','adjustment_in','adjustment_out'))");
     }
 
     public function down(): void

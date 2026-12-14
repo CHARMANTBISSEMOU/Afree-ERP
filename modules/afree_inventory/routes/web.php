@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Inventory\Http\Controllers\AdjustmentController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
 use Afree\Inventory\Http\Controllers\ReservationController;
 use Afree\Inventory\Http\Controllers\WarehouseController;
@@ -52,4 +53,11 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
             ->whereUuid('warehouse')
             ->middleware('throttle:30,1')
             ->name('warehouses.default');
+
+        Route::get('inventaires', [AdjustmentController::class, 'index'])->name('adjustments.index');
+        Route::get('inventaires/nouveau', [AdjustmentController::class, 'create'])->name('adjustments.create');
+        Route::post('inventaires', [AdjustmentController::class, 'store'])->middleware('throttle:30,1')->name('adjustments.store');
+        Route::get('inventaires/{adjustment}', [AdjustmentController::class, 'show'])->whereUuid('adjustment')->name('adjustments.show');
+        Route::post('inventaires/{adjustment}/lignes', [AdjustmentController::class, 'storeLine'])->whereUuid('adjustment')->middleware('throttle:60,1')->name('adjustments.lines.store');
+        Route::post('inventaires/{adjustment}/annuler', [AdjustmentController::class, 'cancel'])->whereUuid('adjustment')->middleware('throttle:30,1')->name('adjustments.cancel');
     });

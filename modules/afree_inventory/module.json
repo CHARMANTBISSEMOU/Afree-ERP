@@ -69,7 +69,8 @@
   ],
   "services": [
     "Afree\\Inventory\\Contracts\\Services\\StockQuery",
-    "Afree\\Inventory\\Contracts\\Services\\StockReservationGateway"
+    "Afree\\Inventory\\Contracts\\Services\\StockReservationGateway",
+    "Afree\\Inventory\\Contracts\\Services\\StockReceiptCommand"
   ],
   "events": {
     "publishes": [

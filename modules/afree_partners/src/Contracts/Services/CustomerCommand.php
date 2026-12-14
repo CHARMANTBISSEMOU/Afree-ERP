@@ -13,6 +13,11 @@ use Afree\Partners\Contracts\Exceptions\PartnerArchived;
  * Création d'un client par un autre module (CRM).
  *
  * @transactional s'exécute dans la transaction de l'appelant.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Interface : décrit une opération publique sans imposer sa classe d'implémentation.
+ * - Abstraction : le CRM dépend de ce contrat, pas de `CreateCustomer` ni des tables du module.
+ * - Type-hint : l'objet `NewCustomerData` fixe les données d'entrée et `CustomerSummary` la réponse.
  */
 interface CustomerCommand
 {

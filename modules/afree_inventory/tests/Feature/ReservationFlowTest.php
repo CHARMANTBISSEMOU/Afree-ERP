@@ -192,7 +192,7 @@ final class ReservationFlowTest extends TestCase
             ->postJson(self::API.'reservations', array_merge($payload, ['quantity' => '2.5', 'source_reference' => 'sales:ORDER-51']))
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'inventory.invalid_quantity');
-        $this->postJson(self::API.'reservations', $payload)
+        $this->withoutHeader('Idempotency-Key')->postJson(self::API.'reservations', $payload)
             ->assertUnprocessable()
             ->assertJsonPath('error.code', 'inventory.idempotency_key_required');
 

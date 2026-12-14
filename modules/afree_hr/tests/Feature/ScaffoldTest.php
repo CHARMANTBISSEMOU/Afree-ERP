@@ -20,7 +20,7 @@ final class ScaffoldTest extends TestCase
     {
         self::assertArrayHasKey(HrServiceProvider::class, $this->app->getLoadedProviders());
         self::assertSame('hr_', config('hr.table_prefix'));
-        self::assertFalse($this->app['router']->has('hr.employees.index'));
+        self::assertTrue($this->app['router']->has('api.hr.employees.index'));
     }
 
     public function test_hr_guard_refuses_an_inactive_module(): void
