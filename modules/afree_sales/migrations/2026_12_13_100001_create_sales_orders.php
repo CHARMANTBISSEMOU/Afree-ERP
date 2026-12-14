@@ -13,11 +13,11 @@ return new class extends Migration {
             $t->string('number', 40);
             $t->uuid('quote_id')->nullable();
             $t->uuid('customer_id');
-            $t->string('customer_name', 160);
+            $t->string('customer_name', 255);
             $t->string('customer_reference', 80)->nullable();
             $t->string('customer_tax_id', 80)->nullable();
             $t->json('billing_address_snapshot')->nullable();
-            $t->unsignedSmallInteger('payment_term_days')->default(0);
+            $t->unsignedSmallInteger('payment_term_days')->nullable();
             $t->string('status', 24);
             $t->string('currency', 3);
             $t->decimal('subtotal', 18, 4);
