@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Afree\Hr\Tests\Feature\Leave;
 
 use Afree\Base\Modules\ModuleLifecycle;
-use Afree\Hr\Contracts\Services\LeaveScope;
 use Afree\Hr\Infrastructure\Models\Employee;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -84,6 +84,23 @@ final class LeaveApiTest extends TestCase
         return $typeId;
     }
 
+    private function createTeamTables(): void
+    {
+        Schema::create('hr_teams', function ($table): void {
+            $table->uuid('id')->primary();
+            $table->uuid('organization_id');
+            $table->unsignedBigInteger('lead_user_id')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('hr_team_members', function ($table): void {
+            $table->uuid('id')->primary();
+            $table->uuid('organization_id');
+            $table->uuid('team_id');
+            $table->unsignedBigInteger('user_id');
+            $table->timestamps();
+        });
+    }
+
     public function test_employee_can_submit_own_request_but_not_for_another_employee(): void
     {
         $organization = $this->organization();
@@ -134,11 +151,13 @@ final class LeaveApiTest extends TestCase
 
     public function test_manager_in_scope_can_approve_and_debit_the_balance(): void
     {
+        $this->createTeamTables();
         $organization = $this->organization();
         $employeeUser = $this->member($organization, ['hr.leave.request']);
         $employee = Employee::factory()->create(['organization_id' => $organization, 'user_id' => $employeeUser->id]);
+        $outsideEmployee = Employee::factory()->create(['organization_id' => $organization]);
         $type = $this->leaveTypeAndBalance($organization, $employee->id);
-        $manager = $this->member($organization, ['hr.leave.approve']);
+        $manager = $this->member($organization, ['hr.leave.approve', 'hr.leave.read']);
         $this->actingAs($employeeUser)->withSession(['organization_id' => $organization]);
         $response = $this->postJson('/api/v1/hr/leaves', [
             'leave_type_id' => $type,
@@ -146,25 +165,51 @@ final class LeaveApiTest extends TestCase
             'ends_on' => '2026-12-14',
         ])->assertCreated();
         $requestId = $response->json('data.id');
+        DB::table('hr_leave_balances')->insert([
+            'id' => (string) Str::uuid(),
+            'organization_id' => $organization,
+            'employee_id' => $outsideEmployee->id,
+            'leave_type_id' => $type,
+            'year' => 2026,
+            'available_days' => 5,
+            'pending_days' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $outsideRequest = $this->app->make(\Afree\Hr\Application\Leave\LeaveService::class)
+            ->submit($organization, $outsideEmployee->id, $type, '2026-12-16', '2026-12-16', null, 12);
+        $teamId = (string) Str::uuid();
+        DB::table('hr_teams')->insert([
+            'id' => $teamId,
+            'organization_id' => $organization,
+            'lead_user_id' => $manager->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('hr_team_members')->insert([
+            'id' => (string) Str::uuid(),
+            'organization_id' => $organization,
+            'team_id' => $teamId,
+            'user_id' => $employeeUser->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        $this->app->instance(LeaveScope::class, new class($employee->id) implements LeaveScope
-        {
-            public function __construct(private string $employeeId) {}
-
-            public function managesEmployee(int $managerUserId, string $organizationId, string $employeeId): bool
-            {
-                return $employeeId === $this->employeeId;
-            }
-        });
+        $this->actingAs($manager)->withSession(['organization_id' => $organization])
+            ->getJson('/api/v1/hr/leaves')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.data');
         $this->actingAs($manager)->withSession(['organization_id' => $organization])
             ->postJson('/api/v1/hr/leaves/'.$requestId.'/approve')
             ->assertOk()
             ->assertJsonPath('data.status', 'approved');
+        $this->postJson('/api/v1/hr/leaves/'.$outsideRequest->id.'/approve')->assertForbidden();
 
         self::assertDatabaseHas('hr_leave_balances', [
             'employee_id' => $employee->id,
             'available_days' => 4,
             'pending_days' => 0,
         ]);
+        self::assertDatabaseHas('hr_leave_requests', ['id' => $outsideRequest->id, 'status' => 'pending']);
     }
 }

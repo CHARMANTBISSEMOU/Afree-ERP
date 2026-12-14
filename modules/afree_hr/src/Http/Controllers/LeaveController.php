@@ -42,8 +42,12 @@ final class LeaveController
             $query->where('employee_id', $employeeId);
         } else {
             $ownEmployeeId = $this->employees->employeeIdForUser((int) $request->user()->id, $organizationId);
-            abort_if($ownEmployeeId === null, 403, 'Aucun dossier RH associé à ce compte.');
-            $query->where('employee_id', $ownEmployeeId);
+            $visibleEmployeeIds = array_values(array_unique(array_filter([
+                $ownEmployeeId,
+                ...$this->scope->managedEmployeeIds((int) $request->user()->id, $organizationId),
+            ])));
+            abort_if($visibleEmployeeIds === [], 403, 'Aucun dossier RH dans votre périmètre.');
+            $query->whereIn('employee_id', $visibleEmployeeIds);
         }
 
         return response()->json(['data' => $query->latest()->paginate((int) $request->integer('per_page', 20))]);

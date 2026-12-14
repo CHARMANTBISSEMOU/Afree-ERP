@@ -19,7 +19,7 @@
 - `GET /api/v1/hr/leaves/{id}/history` : historique de sa demande ou d'une demande managée.
 - La page `/espace/afree_hr/leaves` présente le solde courant et permet à l'employé de créer et suivre ses demandes.
 
-Les demandes sont limitées à l'organisation active par le middleware RH et les requêtes de persistance. Le raccord de `LeaveScope` attend les tables et la désignation des responsables du bloc M2; en l'absence de ces tables, l'approbation échoue fermée.
+Les demandes sont limitées à l'organisation active par le middleware RH et les requêtes de persistance. `DatabaseLeaveScope` vérifie le responsable `hr_teams.lead_user_id`, puis relie `hr_team_members.user_id` à `hr_employees.user_id` dans la même organisation. En l'absence des tables M2, l'approbation échoue fermée.
 
 `LeaveCalendarQuery` ne retourne que les absences approuvées et les dates/employés, sans motif. Le consommateur doit lui fournir les employés dont il a déjà vérifié la visibilité.
 

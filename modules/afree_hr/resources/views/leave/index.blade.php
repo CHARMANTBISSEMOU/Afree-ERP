@@ -14,6 +14,7 @@
     @endforeach
 </section>
 
+@if ($canSubmit)
 <section class="hr-leave-card">
     <h2>{{ __('hr::hr.leaves.request') }}</h2>
     @if ($types->isEmpty())
@@ -29,6 +30,37 @@
         </form>
     @endif
 </section>
+@endif
+
+@if ($managedRequests->isNotEmpty())
+<section style="margin-top:1.5rem">
+    <h2>{{ __('hr::hr.leaves.team_requests') }}</h2>
+    <div class="hr-leave-table"><table>
+        <thead><tr><th>{{ __('hr::hr.leaves.employee') }}</th><th>{{ __('hr::hr.leaves.period') }}</th><th>{{ __('hr::hr.leaves.days') }}</th><th>{{ __('hr::hr.leaves.reason') }}</th><th>{{ __('hr::hr.leaves.actions') }}</th></tr></thead>
+        <tbody>
+        @foreach ($managedRequests as $leave)
+            <tr>
+                <td>{{ $managedEmployees->get($leave->employee_id)?->full_name ?? $leave->employee_id }}</td>
+                <td>{{ $leave->starts_on->format('Y-m-d') }} - {{ $leave->ends_on->format('Y-m-d') }}</td>
+                <td>{{ $leave->days }}</td>
+                <td>{{ $leave->reason }}</td>
+                <td>
+                    <form method="post" action="{{ route('hr.leaves.approve', $leave->id) }}" style="display:inline">
+                        @csrf
+                        <button type="submit">{{ __('hr::hr.leaves.approve') }}</button>
+                    </form>
+                    <form method="post" action="{{ route('hr.leaves.reject', $leave->id) }}" style="display:grid;gap:.3rem;margin-top:.4rem">
+                        @csrf
+                        <label>{{ __('hr::hr.leaves.rejection_reason') }}<input type="text" name="decision_note" maxlength="2000" required></label>
+                        <button type="submit">{{ __('hr::hr.leaves.reject') }}</button>
+                    </form>
+                </td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table></div>
+</section>
+@endif
 
 <section style="margin-top:1.5rem">
     <h2>{{ __('hr::hr.leaves.my_requests') }}</h2>

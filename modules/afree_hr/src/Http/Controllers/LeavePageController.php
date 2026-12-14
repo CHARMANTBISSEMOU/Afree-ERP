@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Afree\Hr\Http\Controllers;
 
 use Afree\Hr\Application\Attendance\EmployeeLookup;
+use Afree\Hr\Contracts\Services\LeaveScope;
 use Afree\Hr\Infrastructure\Models\LeaveBalance;
+use Afree\Hr\Infrastructure\Models\Employee;
 use Afree\Hr\Infrastructure\Models\LeaveRequest;
 use Afree\Hr\Infrastructure\Models\LeaveType;
 use Afree\Hr\Security\HrGate;
@@ -16,29 +18,57 @@ final class LeavePageController
     public function __construct(
         private readonly HrGate $gate,
         private readonly EmployeeLookup $employees,
+        private readonly LeaveScope $scope,
     ) {}
 
     public function index(Request $request)
     {
         $organizationId = (string) $request->attributes->get('organization_id');
-        abort_unless($this->gate->allows((int) $request->user()->id, $organizationId, 'hr.leave.read'), 403);
+        $userId = (int) $request->user()->id;
+        $canRead = $this->gate->allows($userId, $organizationId, 'hr.leave.read');
+        $canApprove = $this->gate->allows($userId, $organizationId, 'hr.leave.approve');
+        abort_unless($canRead || $canApprove, 403);
         $employeeId = $this->employees->employeeIdForUser((int) $request->user()->id, $organizationId);
-        abort_if($employeeId === null, 403, 'Aucun dossier RH associé à ce compte.');
+        $managedEmployeeIds = $canApprove
+            ? $this->scope->managedEmployeeIds($userId, $organizationId)
+            : [];
+        abort_if($employeeId === null && $managedEmployeeIds === [], 403, 'Aucun dossier RH dans votre périmètre.');
 
         $requests = LeaveRequest::query()
             ->where('organization_id', $organizationId)
-            ->where('employee_id', $employeeId)
+            ->where('employee_id', $employeeId ?? '')
             ->latest()
             ->paginate(20);
 
+        $managedRequests = $managedEmployeeIds === []
+            ? collect()
+            : LeaveRequest::query()
+                ->where('organization_id', $organizationId)
+                ->whereIn('employee_id', $managedEmployeeIds)
+                ->where('status', 'pending')
+                ->oldest()
+                ->get();
+
+        $managedEmployees = $managedEmployeeIds === []
+            ? collect()
+            : Employee::query()
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $managedEmployeeIds)
+                ->get()
+                ->keyBy('id');
+
         return view('hr::leave.index', [
             'requests' => $requests,
+            'managedRequests' => $managedRequests,
+            'managedEmployees' => $managedEmployees,
+            'canSubmit' => $employeeId !== null
+                && $this->gate->allows($userId, $organizationId, 'hr.leave.request'),
             'types' => LeaveType::query()
                 ->where('organization_id', $organizationId)
                 ->where('status', 'active')
                 ->orderBy('name')
                 ->get(),
-            'balances' => LeaveBalance::query()
+            'balances' => $employeeId === null ? collect() : LeaveBalance::query()
                 ->where('organization_id', $organizationId)
                 ->where('employee_id', $employeeId)
                 ->where('year', now()->year)
