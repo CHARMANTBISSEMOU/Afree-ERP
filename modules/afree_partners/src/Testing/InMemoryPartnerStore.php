@@ -164,6 +164,9 @@ final class InMemoryPartnerStore
             static fn (array $t): bool => $t['organizationId'] === $organizationId && $t['active'],
         );
 
-        return array_values(array_column($terms, 'summary'));
+        $summaries = array_values(array_column($terms, 'summary'));
+        usort($summaries, static fn (PaymentTermSummary $a, PaymentTermSummary $b): int => [$a->days, $a->code] <=> [$b->days, $b->code]);
+
+        return $summaries;
     }
 }

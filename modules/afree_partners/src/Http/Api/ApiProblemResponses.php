@@ -11,7 +11,14 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
-/** Normalise les erreurs HTTP de l'API selon le format Problem Details. */
+/**
+ * Normalise les erreurs HTTP de l'API selon le format Problem Details.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Middleware : enveloppe la suite de la chaîne HTTP (`$next`) avant de rendre la réponse.
+ * - Composition : reçoit la requête et la closure suivante au lieu de créer ces objets elle-même.
+ * - `Throwable` et `instanceof` permettent de convertir différents types d'erreur en une réponse commune.
+ */
 final class ApiProblemResponses
 {
     public function handle(Request $request, Closure $next): mixed

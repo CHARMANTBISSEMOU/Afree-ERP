@@ -1,0 +1,27 @@
+{
+  "name": "afree/crm",
+  "description": "Afree-ERP CRM module for prospect contacts.",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "laravel/framework": "^12.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Afree\\Crm\\": "src/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Afree\\Crm\\CrmServiceProvider"
+      ]
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Afree\\Crm\\Tests\\": "tests/"
+    }
+  }
+}

@@ -10,6 +10,14 @@ use Afree\Partners\Http\Partner\PartnerResource;
 use Afree\Partners\Security\PartnersGate;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
+/**
+ * Point d'entrée HTTP invocable pour les listes JSON de clients et fournisseurs.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Contrôleur mince : délègue le filtrage à `PartnerListing` et le contrôle d'accès à `PartnersGate`.
+ * - Injection de dépendances par constructeur : Laravel fournit les collaborateurs nécessaires.
+ * - Méthode magique de contrôleur invocable (`__invoke`) : une action correspond à cette classe.
+ */
 final class PartnerListController
 {
     public function __construct(private readonly PartnersGate $gate, private readonly PartnerListing $listing) {}

@@ -1,6 +1,8 @@
-# Historique RH
+# Changelog
 
-## 0.1.0
+## 1.1.0 — 2026-12-13
 
-- Squelette du paquet, manifeste, provider et emplacements des futures fonctionnalités.
-- Aucune route, migration ou fonctionnalité métier livrée dans ce lot.
+- Ajout des factories, données de démonstration, formulaires de validation et écran Personnel.
+- Ajout du résolveur de compte actif, du contrat EmployeeQuery et des événements après commit.
+- Ajout du stockage privé des pièces contractuelles et du journal d'accès sensible.
+- Renforcement des permissions et de l'isolation par organisation; documentation OpenAPI, ADR et traductions fr/en.

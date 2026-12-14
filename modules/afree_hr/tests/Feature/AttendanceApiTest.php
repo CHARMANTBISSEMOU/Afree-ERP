@@ -89,7 +89,7 @@ final class AttendanceApiTest extends TestCase
     public function test_a_linked_account_checks_in_and_out_for_itself(): void
     {
         $org = $this->organization();
-        [$user, $employee] = $this->linkedMember($org);
+        [$user, $employee] = $this->linkedMember($org, ['hr.attendance.write']);
         $this->actAs($user, $org);
 
         $this->postJson('/api/v1/hr/attendance/check-in')
@@ -102,11 +102,27 @@ final class AttendanceApiTest extends TestCase
             ->assertJsonPath('data.status', 'closed');
     }
 
+    public function test_real_linked_employee_checks_in_sees_current_state_and_checks_out(): void
+    {
+        $org = $this->organization();
+        $user = $this->memberWith($org, ['hr.attendance.read', 'hr.attendance.write']);
+        $employee = \Afree\Hr\Infrastructure\Models\Employee::factory()->create([
+            'organization_id' => $org,
+            'user_id' => $user->id,
+        ]);
+        $this->actAs($user, $org);
+
+        $this->getJson('/api/v1/hr/attendance/today')->assertOk()->assertJsonPath('data.state', 'none');
+        $this->postJson('/api/v1/hr/attendance/check-in')->assertCreated()->assertJsonPath('data.employee_id', $employee->id);
+        $this->getJson('/api/v1/hr/attendance/today')->assertOk()->assertJsonPath('data.state', 'open');
+        $this->postJson('/api/v1/hr/attendance/check-out')->assertOk()->assertJsonPath('data.status', 'closed');
+        $this->getJson('/api/v1/hr/attendance/today')->assertOk()->assertJsonPath('data.state', 'closed');
+    }
+
     public function test_an_account_without_employee_record_is_refused(): void
     {
         $org = $this->organization();
-        $this->fakeLookup([]);
-        $this->actAs($this->memberWith($org), $org);
+        $this->actAs($this->memberWith($org, ['hr.attendance.write']), $org);
 
         $this->postJson('/api/v1/hr/attendance/check-in')
             ->assertForbidden()
@@ -117,7 +133,7 @@ final class AttendanceApiTest extends TestCase
     public function test_second_check_in_returns_409_with_the_error_code(): void
     {
         $org = $this->organization();
-        [$user] = $this->linkedMember($org);
+        [$user] = $this->linkedMember($org, ['hr.attendance.write']);
         $this->actAs($user, $org);
         $this->postJson('/api/v1/hr/attendance/check-in')->assertCreated();
 
@@ -129,7 +145,7 @@ final class AttendanceApiTest extends TestCase
     public function test_check_out_without_check_in_returns_409(): void
     {
         $org = $this->organization();
-        [$user] = $this->linkedMember($org);
+        [$user] = $this->linkedMember($org, ['hr.attendance.write']);
         $this->actAs($user, $org);
 
         $this->postJson('/api/v1/hr/attendance/check-out')
@@ -142,7 +158,7 @@ final class AttendanceApiTest extends TestCase
         $org = $this->organization();
         $other = (string) Str::uuid();
         $this->fakeLookup([], [$other.'|'.$org]);
-        $this->actAs($this->memberWith($org), $org);
+        $this->actAs($this->memberWith($org, ['hr.attendance.write']), $org);
 
         $this->postJson('/api/v1/hr/attendance/check-in', ['employee_id' => $other])->assertForbidden();
         $this->assertSame(0, DB::table('hr_attendance_records')->count());
@@ -212,8 +228,8 @@ final class AttendanceApiTest extends TestCase
         $orgA = $this->organization();
         $orgB = $this->organization();
         $employee = (string) Str::uuid();
-        $userA = $this->memberWith($orgA);
-        $userB = $this->memberWith($orgB);
+        $userA = $this->memberWith($orgA, ['hr.attendance.write']);
+        $userB = $this->memberWith($orgB, ['hr.attendance.write']);
         $this->fakeLookup(
             [$userA->id.'|'.$orgA => $employee, $userB->id.'|'.$orgB => $employee],
             [$employee.'|'.$orgA, $employee.'|'.$orgB],

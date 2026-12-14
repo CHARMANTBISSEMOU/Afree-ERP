@@ -127,7 +127,7 @@ final class AttendanceDayTest extends TestCase
     public function test_today_reports_none_then_open_then_closed(): void
     {
         $org = $this->organization();
-        $user = $this->memberWith($org);
+        $user = $this->memberWith($org, ['hr.attendance.read', 'hr.attendance.write']);
         $employee = (string) Str::uuid();
         $this->fakeLookup([$user->id.'|'.$org => $employee]);
         $this->actingAs($user)->withSession(['organization_id' => $org]);
@@ -151,7 +151,7 @@ final class AttendanceDayTest extends TestCase
     {
         $org = $this->organization();
         $this->fakeLookup([]);
-        $this->actingAs($this->memberWith($org))->withSession(['organization_id' => $org]);
+        $this->actingAs($this->memberWith($org, ['hr.attendance.read']))->withSession(['organization_id' => $org]);
 
         $this->getJson('/api/v1/hr/attendance/today')
             ->assertForbidden()

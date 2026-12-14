@@ -1,3 +1,4 @@
+{{-- Annuaire web partagé clients/fournisseurs : onglets, filtres GET, tableau de fiches et pagination. --}}
 @extends('afree::layouts.app')
 @php
     $supplier = $role === 'supplier';
@@ -22,6 +23,7 @@
         @if($permissions['supplier']['read'])<a @if($supplier) aria-current="page" @endif href="{{ route('partners.suppliers.index') }}">@includeIf('afree::modules.photo-icon',['name' => 'fournisseurs', 'size' => 31])<span>Fournisseurs</span></a>@endif
     </nav>
     @if(session('module_status'))<p class="pt-notice" role="status">{{ session('module_status') }}</p>@endif
+    {{-- Le formulaire GET conserve les filtres dans l'URL pour pouvoir partager ou recharger la recherche. --}}
     <div class="pt-panel">
         <form class="pt-filters" data-afree-focus action="{{ route($route.'index') }}" method="get" aria-label="Filtres de la liste {{ $title }}">
             <div><label for="pt-q">Rechercher un {{ $singular }}</label><input type="search" id="pt-q" name="q" value="{{ $q }}" maxlength="120" placeholder="Nom, référence, e-mail, téléphone ou NIU" autocomplete="off"></div>
@@ -44,6 +46,7 @@
             <button type="submit" class="pt-search-action" data-afree-action>Rechercher</button>
             @if($q !== '' || $state !== 'active' || $categoryId !== '' || $sort !== 'name' || $direction !== 'asc' || (int) $perPage !== 15)<a class="btn secondary" href="{{ route($route.'index') }}">Réinitialiser</a>@endif
         </form>
+        <a class="btn secondary pt-export" aria-label="Exporter la liste filtrée des {{ $title }} au format CSV" href="{{ route($route.'export', request()->only(['q', 'state', 'status', 'category_id', 'sort', 'direction'])) }}">Exporter en CSV</a>
         @if($partners->isNotEmpty())
             <p class="pt-count" aria-live="polite" role="status">{{ $partners->total() }} {{ $partners->total() === 1 ? 'fiche' : 'fiches' }}</p>
             <div class="pt-table"><table><caption class="pt-sr">Liste paginée des {{ $title }}</caption><thead><tr><th scope="col">Nom et référence</th><th scope="col">Coordonnées</th><th scope="col">État</th><th scope="col"><span class="pt-sr">Action</span></th></tr></thead>

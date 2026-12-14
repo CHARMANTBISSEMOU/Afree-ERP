@@ -8,7 +8,14 @@ use Afree\Partners\Contracts\Dto\CustomerSummary;
 use Afree\Partners\Contracts\Exceptions\PartnerArchived;
 use Afree\Partners\Contracts\Exceptions\PartnerNotFound;
 
-/** Lecture des clients. Chaque appel est limité à une organisation. */
+/**
+ * Contrat de lecture des clients. Chaque appel est limité à une organisation.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Interface : fixe les méthodes que doivent fournir l'adaptateur Eloquent et le faux en mémoire.
+ * - Abstraction : les modules consommateurs programment contre ce contrat, sans connaître la base.
+ * - Les types de retour DTO et les exceptions rendent le résultat attendu explicite.
+ */
 interface CustomerQuery
 {
     /** Renvoie aussi un partenaire archivé, pour afficher les anciens documents. */

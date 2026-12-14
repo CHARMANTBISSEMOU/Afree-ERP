@@ -1,3 +1,4 @@
+{{-- Ajustements visuels de l'annuaire et chargement du script de repères s'il est installé. --}}
 <style>
 .pt-workspace{--pt-tone:#1b547b;--pt-tone-dark:#123d5a;--pt-focus:#eaf5fc}
 .pt-workspace.pt-supplier-view{--pt-tone:#1c674d;--pt-tone-dark:#124231;--pt-focus:#e8f6ed}
