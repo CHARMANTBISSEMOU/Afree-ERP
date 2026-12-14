@@ -15,6 +15,16 @@ final class LeaveRequest
         private string $status = 'pending',
     ) {}
 
+    public static function restore(
+        string $employeeId,
+        DateTimeImmutable $from,
+        DateTimeImmutable $to,
+        int $days,
+        string $status,
+    ): self {
+        return new self($employeeId, $from, $to, $days, $status);
+    }
+
     /** @param list<LeaveRequest> $existing */
     public static function submit(
         string $employeeId,

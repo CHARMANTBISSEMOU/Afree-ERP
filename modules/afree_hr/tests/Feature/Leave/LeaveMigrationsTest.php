@@ -47,12 +47,12 @@ final class LeaveMigrationsTest extends TestCase
     public function test_leave_migrations_can_be_reversed_and_reapplied(): void
     {
         $paths = glob(dirname(__DIR__, 3).'/migrations/*_create_hr_leave_*_table.php');
-        self::assertCount(3, $paths);
+        self::assertCount(4, $paths);
         $migrations = array_map(static fn (string $path) => require $path, $paths);
         foreach (array_reverse($migrations) as $migration) {
             $migration->down();
         }
-        foreach (['hr_leave_requests', 'hr_leave_balances', 'hr_leave_types'] as $table) {
+        foreach (['hr_leave_request_history', 'hr_leave_requests', 'hr_leave_balances', 'hr_leave_types'] as $table) {
             self::assertFalse(Schema::hasTable($table));
         }
         foreach ($migrations as $migration) {
@@ -69,5 +69,6 @@ final class LeaveMigrationsTest extends TestCase
         self::assertTrue(Schema::hasColumns('hr_leave_types', ['organization_id', 'code', 'name', 'status']));
         self::assertTrue(Schema::hasColumns('hr_leave_balances', ['organization_id', 'employee_id', 'leave_type_id', 'year', 'available_days', 'pending_days']));
         self::assertTrue(Schema::hasColumns('hr_leave_requests', ['organization_id', 'employee_id', 'leave_type_id', 'starts_on', 'ends_on', 'days', 'status']));
+        self::assertTrue(Schema::hasColumns('hr_leave_request_history', ['organization_id', 'leave_request_id', 'balance_year', 'change_type', 'previous_status', 'new_status', 'actor_user_id']));
     }
 }

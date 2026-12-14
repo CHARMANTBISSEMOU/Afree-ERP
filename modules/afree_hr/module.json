@@ -26,15 +26,23 @@
     "hr.employee.read_self",
     "hr.attendance.read",
     "hr.attendance.write",
-    "hr.attendance.correct"
+    "hr.attendance.correct",
+    "hr.leave.read",
+    "hr.leave.request",
+    "hr.leave.approve",
+    "hr.leave.history"
   ],
   "services": [
     "Afree\\Hr\\Contracts\\Services\\EmployeeAccountResolver",
-    "Afree\\Hr\\Contracts\\Services\\EmployeeQuery"
+    "Afree\\Hr\\Contracts\\Services\\EmployeeQuery",
+    "Afree\\Hr\\Contracts\\Services\\LeaveCalendarQuery"
   ],
   "events": [
     "hr.employee.created",
-    "hr.employee.terminated"
+    "hr.employee.terminated",
+    "hr.leave.requested",
+    "hr.leave.approved",
+    "hr.leave.rejected"
   ],
   "routes": {
     "api": "routes/api.php",
@@ -50,6 +58,15 @@
       "icon": "personnel",
       "permission": "hr.employee.read",
       "order": 30
+    },
+    {
+      "id": "hr-leaves",
+      "label": "Congés",
+      "route": "hr.leaves.index",
+      "section": "equipe",
+      "icon": "calendar",
+      "permission": "hr.leave.read",
+      "order": 31
     }
   ]
 }

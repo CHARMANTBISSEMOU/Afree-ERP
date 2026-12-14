@@ -14,12 +14,16 @@ final class WorkingDays
         if ($end < $start) {
             throw LeaveException::invalidPeriod();
         }
-        $count = 0;
-        for ($d = $start; $d <= $end; $d = $d->modify('+1 day')) {
-            if ((int) $d->format('N') <= 5) {
+        $totalDays = (int) $start->diff($end)->days + 1;
+        $count = intdiv($totalDays, 7) * 5;
+        $remainder = $totalDays % 7;
+        $firstWeekday = (int) $start->format('N');
+        for ($offset = 0; $offset < $remainder; $offset++) {
+            if (($firstWeekday + $offset - 1) % 7 < 5) {
                 $count++;
             }
         }
+
         return $count;
     }
 }

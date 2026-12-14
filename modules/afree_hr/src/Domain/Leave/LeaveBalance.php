@@ -33,12 +33,21 @@ final class LeaveBalance
 
     public function commit(int $days): void
     {
+        if ($days > $this->pending) {
+            throw LeaveException::invalidTransition('pending', 'approved');
+        }
         $this->pending -= $days;
         $this->available -= $days;
+        if ($this->available < 0) {
+            throw LeaveException::insufficientBalance($this->available + $days, $days);
+        }
     }
 
     public function release(int $days): void
     {
+        if ($days > $this->pending) {
+            throw LeaveException::invalidTransition('pending', 'released');
+        }
         $this->pending -= $days;
     }
 }
