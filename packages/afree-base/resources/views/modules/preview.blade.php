@@ -10,11 +10,14 @@
 @elseif($module['id']==='afree_billing' && !$isTask)
 <div class="buttons"><a class="btn secondary" href="{{ route('afree.invoice.pdf') }}">Générer le PDF d’exemple</a>
 <a class="btn" href="{{ route('afree.module.page',[$module['id'],'creer-facture']) }}">Créer une facture</a></div>
-@elseif(!$isTask && ($first=array_key_first($details['tasks'])))
+@elseif(!$isTask && ($first=array_key_first($details['tasks'])) && isset($tools[$first]))
 <a class="btn" href="{{ $tools[$first]['url'] }}">{{ $tools[$first]['label'] }}</a>
 @endif
 </div>
 <div class="paper">
+@if(!empty($catalogBlocked))
+<p class="notice" role="status">Le Catalogue est actif, mais certaines fonctions ne sont pas accessibles avec votre rôle. Demandez les droits Catalogue correspondants à la personne qui administre Afree-ERP.</p>
+@endif
 @if(!$activeTab)
 <div class="grid">@foreach($tools as $slug=>$tool)<a class="tile" href="{{ $tool['url'] }}"><h2>{{ $tool['label'] }}</h2><span class="more">Ouvrir →</span></a>@endforeach</div>
 @else
@@ -42,7 +45,9 @@
 </tbody></table></div>
 @else<div class="sample"><h2>Exemple</h2><p>{{ $example }}</p></div>@endif
 @endif
+@if(empty($catalogLive))
 <p class="muted panel">{{ $module['id']==='afree_org'?'La fiche métier Organisation reste séparée.':'Données d’illustration. Les opérations métier ne sont pas activées.' }}</p>
+@endif
 @if($module['id']!=='afree_org' && app(\Afree\Base\Modules\ModuleLifecycle::class)->permitted((int)auth()->id(),request()->attributes->get('organization_id'),'afree.modules.manage'))
 <div class="buttons"><a class="quiet-link" href="{{ route('afree.modules.removal',$module['id']) }}">Désinstaller cette extension</a></div>
 @endif
