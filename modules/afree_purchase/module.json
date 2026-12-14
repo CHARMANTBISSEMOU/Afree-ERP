@@ -1,8 +1,9 @@
 {
   "id": "afree_purchase",
-  "name": "Achats et approvisionnements",
+  "name": "Achats",
   "version": "1.0.0",
   "table_prefix": "purchase_",
+  "namespace": "Afree\\Purchase",
   "provider": "Afree\\Purchase\\PurchaseServiceProvider",
   "dependencies": {
     "required": {
@@ -23,18 +24,48 @@
     "purchase.receipt.create",
     "purchase.approval.manage"
   ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.orders",
+      "label": "Commandes fournisseurs",
+      "route": "purchase.orders.index",
+      "permission": "purchase.order.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.approval_rules",
+      "label": "Règles d'approbation",
+      "route": "purchase.approval_rules.index",
+      "permission": "purchase.approval.manage",
+      "order": 20
+    }
+  ],
+  "menus": [
+    {
+      "id": "purchase.orders",
+      "label": "Commandes fournisseurs",
+      "route": "purchase.orders.index",
+      "permission": "purchase.order.read",
+      "order": 40
+    },
+    {
+      "id": "purchase.approval_rules",
+      "label": "Règles d'approbation",
+      "route": "purchase.approval_rules.index",
+      "permission": "purchase.approval.manage",
+      "order": 41
+    }
+  ],
   "services": [
-    "Afree\\Purchase\\Contracts\\Services\\SupplierQuery",
-    "Afree\\Purchase\\Contracts\\Services\\ProductQuery",
-    "Afree\\Purchase\\Contracts\\Services\\StockReceiver"
+    "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderQuery"
   ],
   "events": [
-    "purchase.order.created",
     "purchase.order.submitted",
     "purchase.order.approved",
     "purchase.order.cancelled",
-    "purchase.receipt.posted",
-    "purchase.order.closed"
+    "purchase.receipt.validated"
   ],
   "openapi": "docs/openapi.yaml"
 }

@@ -496,6 +496,7 @@ final class CatalogFeatureTest extends TestCase
         $this->login($org);
         $this->post('/modules/afree_partners/installer')->assertRedirect('/modules/afree_partners/prete')->assertSessionHasNoErrors();
         $this->artisan('partners:permissions', ['--role'=>'admin'])->assertSuccessful();
+        $partners = [];
         foreach ([
             ['clients', 'nouveau-client', 'Client recette', 'is_customer'],
             ['fournisseurs', 'nouveau-fournisseur', 'Fournisseur recette', 'is_supplier'],
@@ -504,6 +505,7 @@ final class CatalogFeatureTest extends TestCase
             $partner = $this->postJson('/espace/afree_partners/'.$resource, [
                 'kind'=>'company','name'=>$name,$flag=>true,
             ])->assertCreated()->assertJsonPath('data.'.$flag, true)->json('data.id');
+            $partners[$flag] = $partner;
             $this->get('/espace/afree_partners/fiche/'.$partner)->assertOk()->assertSee($name);
         }
         $this->assertTrue(interface_exists(\Afree\Partners\Contracts\Services\CustomerQuery::class));
@@ -511,6 +513,18 @@ final class CatalogFeatureTest extends TestCase
             app(\Afree\Partners\Contracts\Services\CustomerQuery::class));
         $this->assertInstanceOf(\Afree\Partners\Infrastructure\Queries\EloquentPartnerSearch::class,
             app(\Afree\Partners\Contracts\Services\PartnerSearch::class));
+        $customers = app(\Afree\Partners\Contracts\Services\CustomerQuery::class);
+        $customer = $customers->requireActive($org, $partners['is_customer']);
+        $this->assertSame('Client recette', $customer->name);
+        $this->assertNull($customers->findById($org, $partners['is_supplier']));
+
+        $search = app(\Afree\Partners\Contracts\Services\PartnerSearch::class);
+        foreach (['customer' => 'is_customer', 'supplier' => 'is_supplier'] as $role => $flag) {
+            $results = $search->search($org, 'recette', $role);
+            $this->assertCount(1, $results);
+            $this->assertSame($partners[$flag], $results[0]->id);
+        }
+
         $this->install();
         $this->get('/accueil')->assertOk()->assertSee('/espace/afree_catalog/produits', false);
         $this->get(self::WEB.'produits')->assertOk()->assertSee('Rechercher un produit');

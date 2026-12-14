@@ -4,33 +4,47 @@ declare(strict_types=1);
 
 namespace Afree\Purchase;
 
-use Afree\Purchase\Contracts\Services\ProductQuery;
-use Afree\Purchase\Contracts\Services\StockReceiver;
-use Afree\Purchase\Contracts\Services\SupplierQuery;
-use Afree\Purchase\Infrastructure\Fakes\FakeProductQuery;
-use Afree\Purchase\Infrastructure\Fakes\FakeStockReceiver;
-use Afree\Purchase\Infrastructure\Fakes\FakeSupplierQuery;
+use Afree\Inventory\Contracts\Services\StockReceiptCommand;
+use Afree\Purchase\Application\EloquentPurchaseOrderQuery;
+use Afree\Purchase\Application\Ports\StockReceiver;
+use Afree\Purchase\Application\Ports\UnavailableStockReceiver;
+use Afree\Purchase\Console\SyncPurchasePermissions;
+use Afree\Purchase\Contracts\Services\PurchaseOrderQuery;
+use Afree\Purchase\Infrastructure\InventoryStockReceiver;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
+/**
+ * Provider Laravel du module Achats (M06).
+ */
 final class PurchaseServiceProvider extends ServiceProvider
 {
+    public const MODULE_ID = 'afree_purchase';
+
     public function register(): void
     {
-        ->mergeConfigFrom(__DIR__ . '/../config/purchase.php', 'afree_purchase');
+        $this->mergeConfigFrom(__DIR__.'/../config/purchase.php', 'purchase');
 
-        ->app->singleton(SupplierQuery::class, FakeSupplierQuery::class);
-        ->app->singleton(ProductQuery::class, FakeProductQuery::class);
-        ->app->singleton(StockReceiver::class, FakeStockReceiver::class);
+        $this->app->bind(PurchaseOrderQuery::class, EloquentPurchaseOrderQuery::class);
+        $this->app->bind(StockReceiver::class, static fn ($app): StockReceiver => $app->bound(StockReceiptCommand::class)
+            ? $app->make(InventoryStockReceiver::class)
+            : $app->make(UnavailableStockReceiver::class));
     }
 
     public function boot(): void
     {
-        ->loadMigrationsFrom(__DIR__ . '/../migrations');
+        $root = dirname(__DIR__);
+        $this->loadMigrationsFrom($root.'/migrations');
+        $this->loadViewsFrom($root.'/resources/views', 'purchase');
+        $this->loadTranslationsFrom($root.'/resources/lang', 'purchase');
 
-        if (->app->runningInConsole()) {
-            ->publishes([
-                __DIR__ . '/../config/purchase.php' => config_path('afree_purchase.php'),
-            ], 'afree-purchase-config');
+        if (! $this->app->routesAreCached()) {
+            Route::middleware('web')->group($root.'/routes/web.php');
+            Route::middleware('web')->prefix('api/v1/purchase')->group($root.'/routes/api.php');
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SyncPurchasePermissions::class]);
         }
     }
 }

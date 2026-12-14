@@ -1,33 +1,36 @@
 /* Apercu local : seule la toile de fond change. */
 body.afree-wallpaper-preview {
     min-height: 100vh;
-    background: #f0e9e0;
+    background: #f4f6f8;
+    --afree-wallpaper-wash: .52;
     isolation: isolate;
 }
 body.afree-wallpaper-preview::before {
     content: "";
     position: fixed;
-    z-index: -1;
+    z-index: -2;
     inset: 0;
     pointer-events: none;
     background:
-        linear-gradient(90deg, rgba(249,246,242,.20), rgba(249,246,242,.58) 30%, rgba(249,246,242,.52) 73%, rgba(249,246,242,.17)),
+        linear-gradient(90deg, rgba(249,246,242,.28), rgba(249,246,242,var(--afree-wallpaper-wash)) 36%, rgba(249,246,242,var(--afree-wallpaper-wash)) 68%, rgba(249,246,242,.22)),
         url("/images/afree/fond-papeterie-apercu.webp") center center / cover no-repeat;
 }
+body.afree-decor-home { --afree-wallpaper-wash: .42; }
 .afree-wallpaper-preview .main .document-list { background-color: #fff; }
 .afree-wallpaper-preview .main :where(input:not([type=checkbox],[type=radio]), select, textarea) { background-color: #fff; }
 @media (max-width: 760px) {
     body.afree-wallpaper-preview::before {
         background-position: center, 75% center;
-        background-image: linear-gradient(rgba(249,246,242,.64), rgba(249,246,242,.64)), url("/images/afree/fond-papeterie-apercu.webp");
+        --afree-wallpaper-wash: .58;
     }
 }
 @media (forced-colors: active), print {
     body.afree-wallpaper-preview::before { display: none; }
 }
 
-/* Birds travel on the photo layer, never on top of interface controls. */
-.afree-bird-scene{position:fixed;z-index:-1;inset:0;overflow:hidden;pointer-events:none;contain:strict}
+/* Les oiseaux restent sous les panneaux, sans capter les clics. */
+.afree-bird-scene{position:fixed;z-index:-1;inset:0;overflow:hidden;pointer-events:none;contain:strict;opacity:.85;mask-image:linear-gradient(transparent 20%, #000 45%)}
+.afree-public-decor{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .afree-bird{position:absolute;width:var(--size,63px);margin-left:calc(var(--size,63px)*-.5);margin-top:calc(var(--size,63px)*-.65);opacity:0;animation:afree-bird-flight var(--flight) var(--delay) linear 1 both;filter:drop-shadow(0 1px 1px #34252158)}
 .afree-bird svg{display:block;width:100%;height:auto;overflow:visible;transform:scaleX(var(--face,1))}
 .afree-bird-body{fill:var(--body-color,#197e8b)}.afree-bird-tail{fill:var(--feather-color,#125b79)}.afree-bird-folded{fill:color-mix(in srgb,var(--body-color) 65%,var(--feather-color));}.afree-bird-belly{fill:var(--breast-color,#e38c35)}.afree-bird-beak{fill:#795b42}.afree-bird-feet{fill:none;stroke:#775c47;stroke-width:1.45;stroke-linecap:round}

@@ -3,6 +3,16 @@
 declare(strict_types=1);
 
 return [
-    'default_currency' => 'XAF',
-    'decimals' => 2,
+    'table_prefix' => 'purchase_',
+    'currency' => 'XAF',
+    'per_page' => 25,
+    'permissions' => [
+        'purchase.order.read',
+        'purchase.order.create',
+        'purchase.order.submit',
+        'purchase.order.approve',
+        'purchase.order.cancel',
+        'purchase.receipt.create',
+        'purchase.approval.manage',
+    ],
 ];

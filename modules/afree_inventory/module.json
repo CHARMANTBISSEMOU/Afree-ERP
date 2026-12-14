@@ -22,7 +22,7 @@
     {
       "target": "sidebar.inventory",
       "id": "inventory.stock",
-      "label": "Niveaux de stock",
+      "label": "Stock disponible",
       "route": "inventory.stock.index",
       "permission": "inventory.stock.read",
       "order": 10
@@ -39,10 +39,17 @@
   "menus": [
     {
       "id": "inventory.stock",
-      "label": "Niveaux de stock",
+      "label": "Stock disponible",
       "route": "inventory.stock.index",
       "permission": "inventory.stock.read",
       "order": 10
+    },
+    {
+      "id": "inventory.receipt",
+      "label": "Enregistrer une entrée",
+      "route": "inventory.movements.receipt.create",
+      "permission": "inventory.movement.create",
+      "order": 20
     },
     {
       "id": "inventory.warehouses",
@@ -53,7 +60,8 @@
     }
   ],
   "services": [
-    "Afree\\Inventory\\Contracts\\Services\\StockQuery"
+    "Afree\\Inventory\\Contracts\\Services\\StockQuery",
+    "Afree\\Inventory\\Contracts\\Services\\StockReceiptCommand"
   ],
   "events": [
     "inventory.stock.level_low"

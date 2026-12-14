@@ -55,7 +55,8 @@ final class PartnerScreensTest extends TestCase
             ->assertSee('Identifiant fiscal (NIU)')
             ->assertSee('mailto:a@b.test', false)
             ->assertSee('Non renseigné')
-            ->assertSee('Cet onglet sera disponible prochainement.')
+            ->assertSee('Aucun contact enregistré pour ce partenaire.')
+            ->assertSee('Aucune adresse enregistrée pour ce partenaire.')
             // Lecture seule : ni bouton Modifier ni bouton Archiver.
             ->assertDontSee(route('partners.edit', $partner->id), false)
             ->assertDontSee('/archiver', false);
