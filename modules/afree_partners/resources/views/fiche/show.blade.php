@@ -42,6 +42,7 @@
 <dt>{{ __($p.'fields.kind') }}</dt><dd>{{ __($p.'kind.'.$partner->kind->value) }}</dd>
 <dt>{{ __($p.'fields.trade_name') }}</dt><dd>{!! $partner->trade_name !== null ? e($partner->trade_name) : $missing !!}</dd>
 <dt>{{ __($p.'fields.tax_id') }}</dt><dd>{!! $partner->tax_id !== null ? e($partner->tax_id) : $missing !!}</dd>
+@if($showSalesRep ?? false)<dt>{{ __('partners::sales_rep.label') }}</dt><dd data-sales-rep-value>{!! ($salesRep ?? null) !== null ? e($salesRep->name.($salesRep->email ? ' ('.$salesRep->email.')' : '')) : $missing !!}</dd>@endif
 <dt>{{ __($p.'fields.created_at') }}</dt><dd>{{ $partner->created_at?->format('d/m/Y') }}</dd>
 </dl>
 {{-- Coordonnées générales puis courriels de facturation/commande selon les droits du rôle. --}}
