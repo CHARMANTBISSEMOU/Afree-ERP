@@ -4,15 +4,31 @@ declare(strict_types=1);
 
 namespace Afree\Reporting\Listeners;
 
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Billing\Contracts\Events\InvoiceIssued;
+use Afree\Reporting\ReportingServiceProvider;
 use Afree\Reporting\Testing\FakeInvoiceIssued;
 use Illuminate\Support\Facades\DB;
 
 final class RecordInvoiceIssued
 {
-    public function handle(FakeInvoiceIssued $event): void
+    public function __construct(private readonly ModuleLifecycle $modules) {}
+
+    public function handle(FakeInvoiceIssued|InvoiceIssued $event): void
     {
+        $real = $event instanceof InvoiceIssued;
+        if ($real) {
+            $active = $this->modules->activeModuleIds($event->organizationId);
+            if (! in_array(ReportingServiceProvider::CATALOG_ID, $active, true)
+                || ! in_array('afree_billing', $active, true)) {
+                return;
+            }
+        }
+
+        $amount = $real ? $event->totalAmount : $event->amount;
+
         // La trace et le fait réussissent ensemble ou échouent ensemble.
-        DB::transaction(function () use ($event): void {
+        DB::transaction(function () use ($event, $amount): void {
             $new = DB::table('reporting_ingestion_traces')->insertOrIgnore([
                 'organization_id' => $event->organizationId,
                 'event_id' => $event->eventId,
@@ -27,7 +43,7 @@ final class RecordInvoiceIssued
                 'organization_id' => $event->organizationId,
                 'event_id' => $event->eventId,
                 'invoice_id' => $event->invoiceId,
-                'amount' => $event->amount,
+                'amount' => $amount,
                 'currency' => $event->currency,
                 'occurred_at' => $event->occurredAt,
             ]);
