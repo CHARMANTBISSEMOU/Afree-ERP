@@ -19,6 +19,11 @@ final class DeliveryQuantityCalculator
      */
     public function calculate(OrderData $order, array $quantities): array
     {
+        if ($quantities === []) {
+            throw SalesException::conflict(
+                'Une livraison doit contenir au moins une quantité.'
+            );
+        }
         if (! in_array($order->status, [
             OrderStatus::Validated,
             OrderStatus::PartiallyDelivered,
