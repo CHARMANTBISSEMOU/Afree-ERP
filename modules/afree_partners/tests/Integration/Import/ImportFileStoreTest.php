@@ -10,6 +10,7 @@ use Afree\Partners\Application\Partner\Actor;
 use Afree\Partners\Domain\Import\PartnerImport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -71,6 +72,16 @@ final class ImportFileStoreTest extends TestCase
     public function test_command_is_registered_by_the_module(): void
     {
         $this->assertArrayHasKey('partners:purge-imports', Artisan::all());
+    }
+
+    public function test_command_is_scheduled_once_per_hour(): void
+    {
+        $events = array_values(array_filter(Schedule::events(), static fn ($event): bool =>
+            str_contains($event->command ?? '', 'partners:purge-imports')
+        ));
+
+        $this->assertCount(1, $events);
+        $this->assertSame('0 * * * *', $events[0]->expression);
     }
 
     public function test_purge_keeps_recent_files_error_reports_and_the_import_journal(): void

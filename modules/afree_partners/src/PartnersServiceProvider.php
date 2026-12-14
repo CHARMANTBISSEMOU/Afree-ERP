@@ -15,6 +15,7 @@ use Afree\Partners\Infrastructure\Queries\EloquentCustomerQuery;
 use Afree\Partners\Infrastructure\Queries\EloquentPartnerSearch;
 use Afree\Partners\Infrastructure\Queries\EloquentSupplierQuery;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -60,6 +61,7 @@ final class PartnersServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->commands([SyncPartnerPermissions::class, PurgePartnerImports::class]);
+            Schedule::command(PurgePartnerImports::class)->hourly();
         }
     }
 }
