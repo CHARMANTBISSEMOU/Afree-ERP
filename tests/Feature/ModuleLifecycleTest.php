@@ -227,9 +227,15 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($org,true))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertSee('<h1>Accueil</h1>',false)->assertDontSee('50 000 FCFA');
         app(ModuleLifecycle::class)->enablePreviews($org);
+        $personnel = '/espace/afree_hr/personnel';
+        if (\Illuminate\Support\Facades\Route::has('hr.employees.index')) {
+            $personnel = route('hr.employees.index');
+            $this->get($personnel)->assertForbidden();
+            $this->grantToAdmin('hr.employee.read');
+        }
         $this->get('/accueil')->assertOk()->assertSee('<h1>Tableau de bord</h1>',false)
             ->assertSee('30 000 FCFA')->assertSee('/espace/afree_billing/creer-facture',false)
-            ->assertSee('/espace/afree_partners/clients',false)->assertSee('/espace/afree_hr/personnel',false);
+            ->assertSee('/espace/afree_partners/clients',false)->assertSee($personnel,false);
         if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
             $this->grantToAdmin('billing.invoice.read');
             $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('<h1>Factures</h1>', false);
