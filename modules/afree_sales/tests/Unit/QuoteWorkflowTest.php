@@ -26,7 +26,7 @@ final class QuoteWorkflowTest extends TestCase
     public function test_refuser_un_devis_envoye(): void
     {
         $w = new QuoteWorkflow();
-        $this->assertSame(QuoteStatus::Refused, $w->reject(QuoteStatus::Sent, $this->day('2026-12-31'), $this->day('2026-12-20')));
+        $this->assertSame(QuoteStatus::Refused, $w->refuse(QuoteStatus::Sent, $this->day('2026-12-31'), $this->day('2026-12-20')));
     }
 
     public function test_devis_perime_non_acceptable(): void
@@ -38,7 +38,7 @@ final class QuoteWorkflowTest extends TestCase
     public function test_devis_brouillon_non_acceptable_ni_refusable(): void
     {
         $w = new QuoteWorkflow();
-        foreach (['accept', 'reject'] as $action) {
+        foreach (['accept', 'refuse'] as $action) {
             try {
                 $w->$action(QuoteStatus::Draft, $this->day('2026-12-31'), $this->day('2026-12-20'));
                 $this->fail('Un brouillon ne doit pas être '.$action);
@@ -57,7 +57,7 @@ final class QuoteWorkflowTest extends TestCase
     public function test_devis_accepte_non_refusable(): void
     {
         $this->expectException(QuoteTransitionException::class);
-        (new QuoteWorkflow())->reject(QuoteStatus::Accepted, $this->day('2026-12-31'), $this->day('2026-12-20'));
+        (new QuoteWorkflow())->refuse(QuoteStatus::Accepted, $this->day('2026-12-31'), $this->day('2026-12-20'));
     }
 
     public function test_refresh_bascule_en_expire(): void

@@ -6,67 +6,13 @@ namespace Afree\Sales\Tests\Unit;
 
 use Afree\Catalog\Contracts\Dto\ApplicablePrice;
 use Afree\Catalog\Contracts\Dto\ProductSummary;
-use Afree\Catalog\Contracts\Dto\UnitSummary;
-use Afree\Catalog\Contracts\Services\PriceResolver;
-use Afree\Catalog\Contracts\Services\ProductQuery;
-use Afree\Catalog\Contracts\Services\UnitQuery;
 use Afree\Sales\Application\QuoteLinePricer;
+use Afree\Sales\Tests\Support\FakePrices;
+use Afree\Sales\Tests\Support\FakeProducts;
+use Afree\Sales\Tests\Support\FakeUnits;
 use Afree\Sales\Domain\Quote\QuoteLineException;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
-
-/** Doubles locaux : respectent les règles des contrats du catalogue (organisation, article actif). */
-final class FakeProducts implements ProductQuery
-{
-    /** @var array<string, ProductSummary> */
-    public array $items = [];
-
-    public function add(string $org, ProductSummary $p): void
-    {
-        $this->items[$org.'/'.$p->id] = $p;
-    }
-
-    public function findActive(string $organizationId, string $productId): ?ProductSummary
-    {
-        $p = $this->items[$organizationId.'/'.$productId] ?? null;
-
-        return $p !== null && ! $p->archived ? $p : null;
-    }
-
-    public function findHistorical(string $organizationId, string $productId): ?ProductSummary
-    {
-        return $this->items[$organizationId.'/'.$productId] ?? null;
-    }
-
-    public function findActiveBySku(string $organizationId, string $sku): ?ProductSummary
-    {
-        return null;
-    }
-
-    public function searchActive(string $organizationId, string $search, int $limit = 20): array
-    {
-        return [];
-    }
-}
-
-final class FakePrices implements PriceResolver
-{
-    /** @var array<string, ApplicablePrice> */
-    public array $items = [];
-
-    public function resolve(string $organizationId, string $productId, string $quantity, DateTimeImmutable $date, ?string $customerId = null): ?ApplicablePrice
-    {
-        return $this->items[$organizationId.'/'.$productId] ?? null;
-    }
-}
-
-final class FakeUnits implements UnitQuery
-{
-    public function findUnit(string $organizationId, string $unitId): ?UnitSummary
-    {
-        return $unitId === 'u-piece' ? new UnitSummary('u-piece', 'PCE', 'Pièce') : null;
-    }
-}
 
 final class QuoteLinePricerTest extends TestCase
 {

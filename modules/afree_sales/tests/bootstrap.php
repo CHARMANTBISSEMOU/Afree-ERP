@@ -8,7 +8,9 @@ require_once dirname(__DIR__, 3).'/vendor/autoload.php';
 
 // Afree\Sales\ : notre module. Afree\Partners\ : contrats publics des modules Partenaires et Catalogue (lecture seule).
 spl_autoload_register(static function (string $class): void {
+    // Le préfixe le plus précis (Tests) doit venir avant Afree\Sales\.
     $maps = [
+        'Afree\\Sales\\Tests\\' => __DIR__.'/',
         'Afree\\Sales\\' => dirname(__DIR__).'/src/',
         'Afree\\Partners\\' => dirname(__DIR__, 2).'/afree_partners/src/',
         'Afree\\Catalog\\' => dirname(__DIR__, 2).'/afree_catalog/src/',

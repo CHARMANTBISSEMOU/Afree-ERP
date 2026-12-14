@@ -20,7 +20,7 @@ final class QuoteWorkflow
         return $this->move($current, QuoteStatus::Accepted);
     }
 
-    public function reject(QuoteStatus $current, DateTimeImmutable $validUntil, DateTimeImmutable $now): QuoteStatus
+    public function refuse(QuoteStatus $current, DateTimeImmutable $validUntil, DateTimeImmutable $now): QuoteStatus
     {
         $this->assertNotExpired($current, $validUntil, $now);
 
