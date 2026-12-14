@@ -20,6 +20,15 @@
         <button type="submit">Annuler le brouillon</button>
     </form>
 @endif
+@if(!in_array($invoice->status, ['draft', 'cancelled'], true))
+    <form method="POST" action="{{ route('billing.invoices.credit-notes.store', $invoice->id) }}">
+        @csrf
+        <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid7() }}">
+        <label>Montant de l’avoir ({{ $invoice->currency }}) <input name="amount" type="number" min="{{ \Afree\Billing\Domain\Money::precision($invoice->currency) === 0 ? '1' : '0.01' }}" step="{{ \Afree\Billing\Domain\Money::precision($invoice->currency) === 0 ? '1' : '0.'.str_repeat('0', \Afree\Billing\Domain\Money::precision($invoice->currency) - 1).'1' }}" required></label>
+        <label>Motif <input name="reason" required minlength="3" maxlength="1000"></label>
+        <button type="submit">Émettre un avoir</button>
+    </form>
+@endif
 
 <div style="overflow-x:auto">
     <table style="width:100%;text-align:left">

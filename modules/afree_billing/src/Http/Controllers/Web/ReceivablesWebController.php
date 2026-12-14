@@ -71,7 +71,7 @@ final class ReceivablesWebController
 
         $customers = BillingInvoice::query()
             ->where('organization_id', $organizationId)
-            ->whereIn('status', ['issued', 'partially_paid'])
+            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
             ->select('customer_id', 'customer_name')
             ->distinct()
             ->orderBy('customer_name')

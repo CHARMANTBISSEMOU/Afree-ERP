@@ -78,6 +78,32 @@ paths:
         '200': { description: Brouillon annulé }
         '422': { description: Motif invalide }
         '409': { description: Seul un brouillon peut être annulé }
+  /invoices/{invoice}/credit-notes:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      operationId: issueCreditNote
+      summary: Émettre un avoir immuable pour une facture
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, reason]
+              properties:
+                amount: { type: integer, minimum: 1, description: Montant en unités mineures de la devise de la facture }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '201': { description: Avoir émis; l’événement est publié après commit }
+        '200': { description: Rejeu idempotent }
+        '409': { description: Facture non émissible ou montant supérieur au montant corrigible }
+        '422': { description: Données invalides }
   /payments:
     get:
       summary: Lister les paiements clients de l’organisation active

@@ -16,8 +16,15 @@ Le module `afree_billing` gère les brouillons de facture, leur émission et la 
 3. Consulter la facture et télécharger son PDF. Le profil Organisation doit être renseigné pour imprimer l’identité de l’émetteur.
 4. Annuler seulement un brouillon, avec motif. Une facture émise ne peut pas être modifiée ou annulée.
 
-La génération depuis les commandes livrées, les paiements et les avoirs relèvent des branches dédiées du groupe 8 et ne sont pas inclus dans ce périmètre.
+La génération depuis les commandes livrées reste dans la branche dédiée au raccordement Ventes.
+
+## Paiements et avoirs
+
+- Les paiements manuels utilisent une clé d’idempotence, des unités monétaires entières et des imputations limitées au solde de factures émises.
+- Un avoir émis est immuable, motivé, numéroté et idempotent. Son montant cumulé ne peut dépasser le montant TTC de la facture d’origine.
+- Les avoirs réduisent le solde recouvrable; les paiements ne peuvent pas imputer le montant déjà compensé. Les factures entièrement compensées restent dans l’historique.
+- Les événements `billing.credit_note.issued`, `billing.payment.received`, `billing.invoice.paid` et `billing.invoice.overdue` sont publiés après commit.
 
 ## Vérifications
 
-Les tests de fonctionnalités du module couvrent les tables, les écrans, la création manuelle et l’émission. Exécuter la suite dans l’environnement Laravel du dépôt avec `php artisan test` après installation des dépendances.
+Les tests de fonctionnalités, de contrats et d’intégration couvrent les factures, paiements, avoirs et soldes. Exécuter la suite dans l’environnement Laravel du dépôt avec `php artisan test` après installation des dépendances.
