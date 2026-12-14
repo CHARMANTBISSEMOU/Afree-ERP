@@ -60,6 +60,32 @@ final class CsvReaderTest extends TestCase
         $this->assertSame("ligne 1; suite\nligne 2", $doc->rows[0]->get('notes'));
     }
 
+    public function test_refuses_unclosed_last_cell_instead_of_swallowing_next_record(): void
+    {
+        try {
+            (new CsvReader)->readString("name;is_customer;is_supplier;notes\r\nA;1;0;\"note\r\nB;0;1;valide\r\n");
+            $this->fail('Le fichier incorpore une cellule sans guillemet fermant.');
+        } catch (CsvReadException $error) {
+            $this->assertSame('partners.import.invalid_quoting', $error->errorCode);
+            $this->assertStringContainsString('Ligne 2', $error->getMessage());
+        }
+    }
+
+    public function test_preserves_multiline_cells_double_quotes_and_physical_row_numbers(): void
+    {
+        $doc = (new CsvReader)->readString("name;is_customer;is_supplier;notes\r\nA;1;0;\"Dit \"\"oui\"\"\r\nà la suite\"\r\n\r\nB;0;1\r\n");
+        $this->assertSame("Dit \"oui\"\r\nà la suite", $doc->rows[0]->get('notes'));
+        $this->assertSame(2, $doc->rows[0]->line);
+        $this->assertSame(5, $doc->rows[1]->line);
+        $this->assertSame('partners.import.column_count', $doc->rows[1]->problem);
+    }
+
+    public function test_reports_physical_line_of_encoding_error_inside_quoted_cell(): void
+    {
+        $this->expectExceptionMessage('Ligne 3 : le fichier doit être encodé en UTF-8.');
+        (new CsvReader)->readString("name;is_customer;is_supplier;notes\nA;1;0;\"valide\n\xE9\"\n");
+    }
+
     public function test_blank_lines_are_skipped_and_line_numbers_kept(): void
     {
         $doc = (new CsvReader)->readString("name;is_customer;is_supplier\nA;oui;non\n\nB;non;oui\n");

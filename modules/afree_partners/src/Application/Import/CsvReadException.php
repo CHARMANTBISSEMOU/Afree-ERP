@@ -46,6 +46,13 @@ final class CsvReadException extends RuntimeException
         return new self('partners.import.invalid_encoding', sprintf('Ligne %d : le fichier doit être encodé en UTF-8.', $line));
     }
 
+    public static function invalidQuoting(int $line, bool $unclosed = false): self
+    {
+        $message = $unclosed ? 'une cellule ouverte par un guillemet n’est pas refermée.' : 'les guillemets de la cellule ne respectent pas le format CSV.';
+
+        return new self('partners.import.invalid_quoting', sprintf('Ligne %d : %s', $line, $message));
+    }
+
     /** @param list<string> $columns */
     public static function missingColumns(array $columns): self
     {

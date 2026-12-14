@@ -41,6 +41,7 @@ Modèle prêt à remplir : `resources/templates/partners_import_modele.csv`.
 | `partners.import.too_many_rows` | plus de 1 000 lignes de données |
 | `partners.import.empty_file` | fichier vide ou en-tête seul |
 | `partners.import.invalid_encoding` | texte non UTF-8 |
+| `partners.import.invalid_quoting` | guillemets CSV mal placés ou non fermés (ligne physique signalée) |
 | `partners.import.missing_columns` | colonne obligatoire absente |
 | `partners.import.duplicate_columns` | même colonne deux fois |
 | `partners.import.unreadable` | fichier illisible |
