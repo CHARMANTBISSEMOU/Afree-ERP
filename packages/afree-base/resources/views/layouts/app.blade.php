@@ -107,17 +107,27 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </div>
 @php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
 @php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
-@foreach($nav->visibleGroups($allowed, $canUseWorkspaceTab) as $group=>$links)
-<div class="nav-group"><div class="nav-label">{{ $group }}</div>
+@php($workspaceGroups = $nav->visibleGroups($allowed, $canUseWorkspaceTab))
+@php($uiMenuGroups = collect($uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))->groupBy(fn ($menu) => $menu->section ?? '')->map(fn ($menus) => $menus->all())->all())
+@php($sidebarSections = \Afree\Base\Modules\WorkspaceNavigation::SECTIONS)
+@foreach($sidebarSections as $section => $group)
+@php($links = $workspaceGroups[$group] ?? [])
+@php($sectionMenus = $uiMenuGroups[$section] ?? [])
+@if($links !== [] || $sectionMenus !== [])
+<div class="nav-group" data-nav-section="{{ $section }}"><div class="nav-label">{{ $group }}</div>
 @foreach($links as $link)
 <a class="nav-link" href="{{ route('afree.module.page',[$link['module'],$link['tab']]) }}"
 @if(request()->route('module')===$link['module'] && request()->route('tab')===$link['tab'])aria-current="page"@endif>
 @include('afree::modules.photo-icon',['name' => $link['tab']])
 {{ $link['label'] }}</a>
 @endforeach
-</div>
+@foreach($sectionMenus as $menu)
+@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
 @endforeach
-@php($uiMenus = $uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))
+</div>
+@endif
+@endforeach
+@php($uiMenus = collect(array_diff_key($uiMenuGroups, $sidebarSections))->flatten(1)->all())
 @if($uiMenus !== [])
 <div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
 @foreach($uiMenus as $menu)
