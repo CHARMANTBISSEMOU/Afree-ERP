@@ -1,12 +1,52 @@
 {
   "id": "afree_hr",
   "name": "Ressources humaines",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "table_prefix": "hr_",
   "provider": "Afree\\Hr\\HrServiceProvider",
   "dependencies": {
     "required": {
       "afree_base": "^1.0"
     }
-  }
+  },
+  "permissions": [
+    "hr.employee.read",
+    "hr.employee.create",
+    "hr.employee.update",
+    "hr.employee.terminate",
+    "hr.employee.rehire",
+    "hr.position.read",
+    "hr.position.create",
+    "hr.position.update",
+    "hr.contract.read",
+    "hr.contract.create",
+    "hr.contract.update",
+    "hr.contract.read_document",
+    "hr.contract.upload_document",
+    "hr.employee.read_self"
+  ],
+  "services": [
+    "Afree\\Hr\\Contracts\\Services\\EmployeeAccountResolver",
+    "Afree\\Hr\\Contracts\\Services\\EmployeeQuery"
+  ],
+  "events": [
+    "hr.employee.created",
+    "hr.employee.terminated"
+  ],
+  "routes": {
+    "api": "routes/api.php",
+    "web": "routes/web.php"
+  },
+  "openapi": "docs/openapi.yaml",
+  "menus": [
+    {
+      "id": "hr-employees",
+      "label": "Personnel",
+      "route": "hr.employees.index",
+      "section": "equipe",
+      "icon": "personnel",
+      "permission": "hr.employee.read",
+      "order": 30
+    }
+  ]
 }
