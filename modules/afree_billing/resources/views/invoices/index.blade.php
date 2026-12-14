@@ -2,6 +2,9 @@
 @section('page_title', 'Factures | Afree-ERP')
 @section('content')
 <h1>Factures</h1>
+@if($canCreateInvoice)
+    <p><a href="{{ route('billing.invoices.create') }}">+ Nouvelle facture</a></p>
+@endif
 
 <form method="get" action="{{ route('billing.invoices.index') }}" style="display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:1rem">
     <input type="search" name="q" value="{{ $search }}" placeholder="Numéro ou client" aria-label="Numéro ou client">
