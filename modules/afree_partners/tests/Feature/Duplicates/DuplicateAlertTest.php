@@ -71,6 +71,29 @@ final class DuplicateAlertTest extends TestCase
             ->assertSee('Beta Clients');
     }
 
+    public function test_unreadable_matches_do_not_use_the_visible_result_limit(): void
+    {
+        $email = 'communs@example.invalid';
+        $current = Partner::factory()->supplier()->forOrganization($this->org)->create([
+            'name' => 'Zoulou Maritime', 'email' => $email, 'phone' => null,
+        ]);
+        $visible = Partner::factory()->supplier()->forOrganization($this->org)->create([
+            'name' => 'ZZZ Transport', 'email' => $email, 'phone' => null,
+        ]);
+
+        for ($i = 0; $i < 50; $i++) {
+            Partner::factory()->forOrganization($this->org)->create([
+                'name' => sprintf('A-client %03d', $i), 'email' => $email, 'phone' => null,
+            ]);
+        }
+
+        $this->actAs($this->memberWith($this->org, ['partners.supplier.read']), $this->org);
+        $this->get('/espace/afree_partners/fiche/'.$current->id)->assertOk()
+            ->assertSee('data-testid="duplicate-alert"', false)
+            ->assertSee($visible->reference)
+            ->assertDontSee('A-client 000');
+    }
+
     public function test_alert_never_mentions_another_organization(): void
     {
         $partner = Partner::factory()->forOrganization($this->org)->create(['name' => 'Alpha Services', 'email' => 'meme@mail.test']);

@@ -33,19 +33,20 @@ final class DuplicateDetector
     }
 
     /** @return list<DuplicateMatch> */
-    public function find(string $organizationId, DuplicateCandidate $candidate, ?string $exceptPartnerId = null, int $limit = 5): array
+    public function find(string $organizationId, DuplicateCandidate $candidate, ?string $exceptPartnerId = null, int $limit = 5, ?callable $isReadable = null): array
     {
-        return $this->indexFor($organizationId)->find($candidate, $exceptPartnerId, $limit);
+        return $this->indexFor($organizationId)->find($candidate, $exceptPartnerId, $limit, $isReadable);
     }
 
     /** Fiches qui ressemblent à celle-ci (elle-même exclue), dans sa propre organisation. @return list<DuplicateMatch> */
-    public function findForPartner(Partner $partner, int $limit = 5): array
+    public function findForPartner(Partner $partner, int $limit = 5, ?callable $isReadable = null): array
     {
         return $this->find(
             $partner->organization_id,
             DuplicateCandidate::of($partner->name, $partner->email, $partner->phone),
             $partner->id,
             $limit,
+            $isReadable,
         );
     }
 
