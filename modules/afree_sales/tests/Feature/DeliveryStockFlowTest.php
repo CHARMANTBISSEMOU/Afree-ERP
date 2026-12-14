@@ -23,6 +23,8 @@ final class DeliveryStockFlowTest extends TestCase
     {
         $org = $this->createOrganization();
         $this->setModuleState($org, 'afree_sales', 'active');
+        $this->setModuleState($org, 'afree_partners', 'active');
+        $this->setModuleState($org, 'afree_billing', 'active');
         $user = $this->loginWithPermissions($org, [
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
             'sales.order.read', 'sales.delivery.create',
@@ -41,6 +43,11 @@ final class DeliveryStockFlowTest extends TestCase
         $order = (string) Str::uuid();
         $line = (string) Str::uuid();
         $customer = (string) Str::uuid();
+        DB::table('partners_partners')->insert([
+            'id' => $customer, 'organization_id' => $org, 'reference' => 'CLI-030',
+            'name' => 'Papeterie recette', 'kind' => 'company', 'is_customer' => true,
+            'is_supplier' => false, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $reserve = app(StockReservationGateway::class)->reserve(
             $org, $product, $warehouse, '30', "sales:$order:$line", 'reserve-30', (int) $user->id,
         );
@@ -59,6 +66,8 @@ final class DeliveryStockFlowTest extends TestCase
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
+        $this->get(route('sales.deliveries.index'))->assertOk()->assertSee('CMD-030')
+            ->assertSee(route('sales.deliveries.create', $order), false);
         $this->get(route('sales.deliveries.create', $order))->assertOk()->assertSee('Cahiers');
         $this->get(route('sales.deliveries.create', (string) Str::uuid()))->assertNotFound();
 
@@ -87,6 +96,12 @@ final class DeliveryStockFlowTest extends TestCase
         self::assertFalse($events[0]->complete);
         self::assertSame('20', $events[0]->lines[0]->quantity);
         self::assertSame('XAF', $events[0]->currency);
+        $this->assertDatabaseCount('billing_invoices', 1);
+        $this->assertDatabaseHas('billing_invoices', [
+            'order_id' => $order, 'delivery_note_id' => $events[0]->deliveryNoteId,
+            'total_amount' => 20000, 'status' => 'draft',
+        ]);
+        $this->assertDatabaseHas('billing_invoice_lines', ['quantity' => 20, 'unit_price' => 1000]);
 
         $this->post($action, ['idempotency_key' => 'livraison-2', 'quantities' => [$line => '10']])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'delivered']);
@@ -94,5 +109,13 @@ final class DeliveryStockFlowTest extends TestCase
         $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 10, 'reserved_qty' => 0]);
         self::assertCount(2, $events);
         self::assertTrue($events[1]->complete);
+        $this->assertDatabaseCount('billing_invoices', 2);
+        $this->assertDatabaseHas('billing_invoices', [
+            'order_id' => $order, 'delivery_note_id' => $events[1]->deliveryNoteId,
+            'total_amount' => 10000, 'status' => 'draft',
+        ]);
+        event(new OrderDelivered($org, 'rejeu-facturation', $order, $customer,
+            $events[0]->deliveryNoteId, false, 'XAF', $events[0]->lines));
+        $this->assertDatabaseCount('billing_invoices', 2);
     }
 }

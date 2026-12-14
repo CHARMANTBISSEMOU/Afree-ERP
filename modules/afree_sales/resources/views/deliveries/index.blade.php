@@ -9,6 +9,22 @@
         </div>
     </div>
 
+    @if($pendingOrders !== null)
+        <section class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5">Commandes à livrer</h2>
+                @forelse($pendingOrders as $order)
+                    <div class="d-flex justify-content-between align-items-center py-2">
+                        <span>{{ $order->number }} · {{ $order->customer_name }}</span>
+                        <a class="btn btn-sm btn-primary" href="{{ route('sales.deliveries.create', $order->id) }}">Préparer la livraison</a>
+                    </div>
+                @empty
+                    <p class="text-muted mb-0">Aucune commande validée n’attend de livraison.</p>
+                @endforelse
+                {{ $pendingOrders->links() }}
+            </div>
+        </section>
+    @endif
     <div class="card">
         <div class="card-body">
             @if($deliveries->isEmpty())

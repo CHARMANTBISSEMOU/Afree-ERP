@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Afree\Sales\Http\Controllers;
 
+use Afree\Base\Tenancy\OrganizationContext;
+
 use Afree\Sales\Application\Services\CreateDeliveryService;
 use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Contracts\Services\OrderQuery;
@@ -17,6 +19,7 @@ final class DeliveryController
     public function __construct(
         private readonly OrderQuery $orders,
         private readonly CreateDeliveryService $creator,
+        private readonly OrganizationContext $organizationContext,
     ) {
     }
 
@@ -31,7 +34,14 @@ final class DeliveryController
             ->orderByDesc('created_at')
             ->paginate(20);
 
-        return view('sales::deliveries.index', compact('deliveries'));
+        $pendingOrders = $this->organizationContext->permits((int) $request->user()->id, $organizationId, 'sales.delivery.create')
+            ? DB::table('sales_orders')->where('organization_id', $organizationId)
+                ->whereIn('status', ['validated', 'partially_delivered'])
+                ->orderByDesc('created_at')->orderBy('id')
+                ->paginate(20, ['id', 'number', 'customer_name'], 'commandes')
+            : null;
+
+        return view('sales::deliveries.index', compact('deliveries', 'pendingOrders'));
     }
 
     public function show(Request $request, string $deliveryId)
