@@ -23,7 +23,10 @@
     "hr.contract.update",
     "hr.contract.read_document",
     "hr.contract.upload_document",
-    "hr.employee.read_self"
+    "hr.employee.read_self",
+    "hr.attendance.read",
+    "hr.attendance.write",
+    "hr.attendance.correct"
   ],
   "services": [
     "Afree\\Hr\\Contracts\\Services\\EmployeeAccountResolver",
