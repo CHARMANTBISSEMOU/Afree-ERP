@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Billing\Http\Controllers\Web\PaymentWebController;
 use Afree\Billing\Http\Controllers\Web\ReceivablesWebController;
+use Afree\Billing\Http\Controllers\Web\CreditNoteWebController;
 use Afree\Billing\Http\InvoiceController;
 use Afree\Billing\Http\ManualInvoiceController;
 use Afree\Billing\Security\RequireBillingActive;
@@ -29,6 +30,8 @@ Route::middleware([
         ->whereUuid('invoice')->middleware(RequireActiveOrganization::class.':billing.invoice.issue')->name('invoices.issue');
     Route::post('factures/{invoice}/annuler', [InvoiceController::class, 'cancel'])
         ->whereUuid('invoice')->middleware(RequireActiveOrganization::class.':billing.invoice.cancel')->name('invoices.cancel');
+    Route::post('factures/{invoice}/avoirs', [CreditNoteWebController::class, 'store'])
+        ->whereUuid('invoice')->middleware(RequireActiveOrganization::class.':billing.creditnote.create')->name('invoices.credit-notes.store');
 
     Route::middleware(RequireActiveOrganization::class.':afree.modules.afree_billing.read')->group(function (): void {
         Route::middleware(RequireActiveOrganization::class.':billing.payment.read')->group(function (): void {

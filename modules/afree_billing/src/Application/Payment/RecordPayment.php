@@ -178,7 +178,11 @@ final class RecordPayment
                         ->where('invoice_id', $invoice->id)
                         ->sum('amount');
 
-                    $newStatus = InvoiceStatus::resolveForAmounts((int) $invoice->total_amount, $paidSum);
+                    $newStatus = InvoiceStatus::resolveForAmounts(
+                        (int) $invoice->total_amount,
+                        $paidSum,
+                        $invoice->computedCreditedAmount(),
+                    );
                     $invoice->status = $newStatus->value;
                     $invoice->save();
 
@@ -363,7 +367,7 @@ final class RecordPayment
                 ->where('organization_id', $organizationId)
                 ->where('invoice_id', $invoice->id)
                 ->sum('amount');
-            $balanceBefore = max(0, (int) $invoice->total_amount - $paidBefore);
+            $balanceBefore = max(0, (int) $invoice->total_amount - $paidBefore - $invoice->computedCreditedAmount());
 
             $status = InvoiceStatus::tryFrom((string) $invoice->status);
             if ($status === null || ! $status->isPayable() || $balanceBefore <= 0) {

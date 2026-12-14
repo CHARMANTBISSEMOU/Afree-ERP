@@ -36,12 +36,14 @@ final class PurchaseContractsTest extends TestCase
         $productId = $this->createProduct($orgA, 'SKU-CON-1', '2500');
         $creator = $this->createUserWithPermissions($orgA, ['purchase.order.create']);
 
+        $deliveryDate = now()->addDays(4)->toDateString();
         $order = app(PurchaseOrderService::class)->create(
             $orgA,
             $supplierId,
             'XAF',
             [['product_id' => $productId, 'ordered_qty' => '4', 'negotiated_unit_price' => '2500', 'tax_rate' => '0']],
-            (int) $creator->id
+            (int) $creator->id,
+            $deliveryDate
         );
 
         $query = app(PurchaseOrderQuery::class);
@@ -52,6 +54,7 @@ final class PurchaseContractsTest extends TestCase
         $this->assertSame('10000.00', $summary->totalInclTax);
         $this->assertCount(1, $summary->lines);
         $this->assertSame('SKU-CON-1', $summary->lines[0]->productSku);
+        $this->assertSame($deliveryDate, $summary->expectedDeliveryDate);
 
         $this->assertNull($query->findById($orgB, $order->id));
     }
