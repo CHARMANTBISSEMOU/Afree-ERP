@@ -16,6 +16,9 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsurePurchaseActiv
         Route::get('/', static fn () => redirect()->route('purchase.orders.index'))->name('index');
 
         Route::get('commandes', [PurchaseOrderController::class, 'index'])->name('orders.index');
+        Route::get('commandes/creer', [PurchaseOrderController::class, 'create'])->name('orders.create');
+        Route::get('approbations', [PurchaseOrderController::class, 'approvals'])->name('approvals.index');
+        Route::get('receptions', [PurchaseOrderController::class, 'receipts'])->name('receipts.index');
         Route::post('commandes', [PurchaseOrderController::class, 'store'])->middleware('throttle:30,1')->name('orders.store');
         Route::get('commandes/{order}', [PurchaseOrderController::class, 'show'])->whereUuid('order')->name('orders.show');
         Route::post('commandes/{order}/soumettre', [PurchaseOrderController::class, 'submit'])->whereUuid('order')->middleware('throttle:30,1')->name('orders.submit');

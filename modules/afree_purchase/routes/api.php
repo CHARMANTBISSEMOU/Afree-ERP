@@ -13,6 +13,8 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsurePurchaseActiv
     ->name('purchase.api.')
     ->group(function (): void {
         Route::get('orders', [PurchaseOrderController::class, 'index'])->name('orders.index');
+        Route::get('approvals', [PurchaseOrderController::class, 'approvals'])->name('approvals.index');
+        Route::get('receipts', [PurchaseOrderController::class, 'receipts'])->name('receipts.index');
         Route::post('orders', [PurchaseOrderController::class, 'store'])->middleware('throttle:30,1')->name('orders.store');
         Route::get('orders/{order}', [PurchaseOrderController::class, 'show'])->whereUuid('order')->name('orders.show');
         Route::post('orders/{order}/submit', [PurchaseOrderController::class, 'submit'])->whereUuid('order')->middleware('throttle:30,1')->name('orders.submit');

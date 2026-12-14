@@ -8,6 +8,7 @@ paths:
   /orders:
     get:
       summary: Lister les commandes fournisseurs
+      description: Filtres facultatifs par status, supplier_id, from et to (dates ISO 8601).
       responses:
         '200': { description: Liste paginée }
         '401': { description: Non authentifié }
@@ -59,6 +60,18 @@ paths:
         '404': { description: Commande introuvable }
         '409': { description: Conflit d'idempotence }
         '422': { description: Dépassement du reste ou refus de StockReceiver }
+  /approvals:
+    get:
+      summary: Lister les commandes en attente d'approbation
+      responses:
+        '200': { description: Commandes de l'organisation active }
+        '403': { description: Permission manquante }
+  /receipts:
+    get:
+      summary: Lister les commandes ouvertes à réception
+      responses:
+        '200': { description: Commandes ouvertes ou partiellement reçues }
+        '403': { description: Permission manquante }
   /approval-rules:
     get:
       summary: Lister les règles de seuil d'approbation
