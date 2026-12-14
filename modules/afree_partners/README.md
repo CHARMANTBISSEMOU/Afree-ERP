@@ -152,9 +152,38 @@ Les événements publics se trouvent dans `src/Contracts/Events/`. `PartnerEvent
 
 Les tests de `tests/Unit/` vérifient les règles et les faux ; `tests/Feature/Partner/` vérifie écrans, API, permissions et cycle de vie ; `tests/Contract/` vérifie les promesses publiques ; `tests/Integration/` vérifie les branchements avec la base et le socle. `tests/Support/PartnersTestHelpers.php` partage les préparatifs de tests.
 
+## Installation, droits et données de démonstration
+
+1. Jouer les migrations du socle et du module : `php artisan migrate`.
+2. Initialiser les permissions du module en local (repli D3) : `php artisan partners:permissions --role=admin`.
+3. Permissions déclarées dans `module.json` :
+   - `partners.customer.read`, `partners.customer.create`, `partners.customer.update`, `partners.customer.archive`
+   - `partners.supplier.read`, `partners.supplier.create`, `partners.supplier.update`, `partners.supplier.archive`
+   - `partners.import.run`, `partners.settings.manage`
+4. Charger les données fictives de démonstration (thème Papeterie : école cliente, 2 fournisseurs, 1 tiers mixte) : voir [`docs/demo.md`](docs/demo.md) et `database/seeders/DemoSeeder.php`.
+
+## Tests et qualité
+
+```bash
+# Suite complète du module (SQLite en mémoire)
+php artisan test modules/afree_partners/tests
+
+# Vérification sur PostgreSQL (base dédiée, jamais la base de développement)
+DB_CONNECTION=pgsql DB_DATABASE=afree_test php artisan test modules/afree_partners/tests
+
+# Vérification du style PER-CS (Pint)
+vendor/bin/pint --test modules/afree_partners
+```
+
+## Documentation complémentaire
+
+- [`CHANGELOG.md`](CHANGELOG.md) : historique des versions et PR du module.
+- [`docs/demo.md`](docs/demo.md) : scénario de démonstration pas à pas sur base neuve.
+- [`docs/maquettes-m2-b.md`](docs/maquettes-m2-b.md) : maquettes des onglets Contacts, Adresses et de l'écran Réglages.
+- [`docs/contracts.md`](docs/contracts.md) et [`docs/openapi.yaml`](docs/openapi.yaml) : contrats publics et spécification API.
+
 ## Points qui restent à confirmer
 
-- Les tables et écrans dédiés aux contacts et aux adresses ne sont pas dans les migrations actuelles ; les décisions de l’ADR 0001 les prévoient comme travaux séparés.
 - L’import CSV n’est pas implémenté dans ce module malgré le code de permission présent dans le manifeste.
-- `PaymentTermQuery` a son contrat et un faux en mémoire, mais pas de service Eloquent réel dans ce paquet.
+- `PaymentTermQuery` a son contrat et un faux en mémoire, en attente du branchement Eloquent sur `partners_payment_terms` (B4).
 - La checklist d’intégration `docs/integration-m2-c.md` contient encore des cases ouvertes, notamment pour l’API, la navigation et la recette sur les deux bases.

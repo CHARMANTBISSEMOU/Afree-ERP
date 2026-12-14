@@ -508,6 +508,11 @@ final class CatalogFeatureTest extends TestCase
             $partners[$flag] = $partner;
             $this->get('/espace/afree_partners/fiche/'.$partner)->assertOk()->assertSee($name);
         }
+        $this->assertTrue(interface_exists(\Afree\Partners\Contracts\Services\CustomerQuery::class));
+        $this->assertInstanceOf(\Afree\Partners\Infrastructure\Queries\EloquentCustomerQuery::class,
+            app(\Afree\Partners\Contracts\Services\CustomerQuery::class));
+        $this->assertInstanceOf(\Afree\Partners\Infrastructure\Queries\EloquentPartnerSearch::class,
+            app(\Afree\Partners\Contracts\Services\PartnerSearch::class));
         $customers = app(\Afree\Partners\Contracts\Services\CustomerQuery::class);
         $customer = $customers->requireActive($org, $partners['is_customer']);
         $this->assertSame('Client recette', $customer->name);
