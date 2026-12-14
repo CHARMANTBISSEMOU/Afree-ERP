@@ -32,6 +32,7 @@
 @if(\Illuminate\Support\Facades\Route::has('inventory.movements.receipt.create'))
 <a href="{{ route('inventory.movements.receipt.create') }}" @if(request()->routeIs('inventory.movements.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Enregistrer une entrée</span></a>
 @endif
+<a href="{{ route('inventory.reservations.index') }}" @if(request()->routeIs('inventory.reservations.*')) aria-current="page" @endif><span>{{ __('inventory::inventory.nav.reservations') }}</span></a>
 <a href="{{ route('inventory.adjustments.index') }}" @if(request()->routeIs('inventory.adjustments.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Inventaires</span></a>
 <a href="{{ route('inventory.warehouses.index') }}" @if(request()->routeIs('inventory.warehouses.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'organisation', 'size' => 28])<span>Entrepôts</span></a>
 </nav>
