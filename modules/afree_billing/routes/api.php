@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Billing\Http\Controllers\Api\InvoiceApiController;
+use Afree\Billing\Http\Controllers\Api\InvoicePdfController;
 use Afree\Billing\Http\Controllers\Api\PaymentApiController;
 use Afree\Billing\Http\Controllers\Api\ReceivablesApiController;
 use Afree\Billing\Http\Middleware\BillingApiProblemResponses;
@@ -21,6 +22,10 @@ Route::middleware([
         ->whereUuid('invoice')
         ->middleware('throttle:30,1')
         ->name('invoices.issue');
+
+    Route::get('invoices/{invoice}/pdf', [InvoicePdfController::class, 'show'])
+        ->whereUuid('invoice')
+        ->name('invoices.pdf');
 
     Route::get('payments', [PaymentApiController::class, 'index'])->name('payments.index');
     Route::post('payments', [PaymentApiController::class, 'store'])

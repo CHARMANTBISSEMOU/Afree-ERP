@@ -156,7 +156,7 @@ final class BillingEventsTest extends TestCase
         self::assertSame('30000', $events[0]->balance);
         self::assertSame(12, $events[0]->daysOverdue);
 
-        Artisan::call('migrate:rollback', ['--path' => 'modules/afree_billing/migrations', '--step' => 1]);
+        Artisan::call('migrate:rollback', ['--path' => 'modules/afree_billing/migrations', '--step' => 2]);
         self::assertFalse(Schema::hasTable('billing_payments'));
         Artisan::call('migrate', ['--path' => 'modules/afree_billing/migrations']);
         self::assertTrue(Schema::hasTable('billing_payments'));
