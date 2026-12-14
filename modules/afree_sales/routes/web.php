@@ -26,6 +26,16 @@ Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.
 
 // === Membre 2 : commandes ===
 
+Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.read')->group(function (): void {
+    Route::get('/commandes', [\Afree\Sales\Http\Controllers\OrderController::class, 'index'])->name('orders.index');
+    Route::get('/commandes/{orderId}', [\Afree\Sales\Http\Controllers\OrderController::class, 'show'])->whereUuid('orderId')->name('orders.show');
+    Route::post('/devis/{quoteId}/commande', [\Afree\Sales\Http\Controllers\OrderController::class, 'fromQuote'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.create')
+        ->whereUuid('quoteId')->name('orders.from-quote');
+    Route::post('/commandes/{orderId}/valider', [\Afree\Sales\Http\Controllers\OrderController::class, 'validateOrder'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.validate')
+        ->whereUuid('orderId')->name('orders.validate');
+});
 // === fin Membre 2 ===
 
 // === Membre 3 : liaison stock ===
