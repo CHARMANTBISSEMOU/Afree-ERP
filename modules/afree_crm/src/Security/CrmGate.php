@@ -19,6 +19,7 @@ final class CrmGate
         'crm.lead.read', 'crm.lead.create', 'crm.lead.update', 'crm.lead.convert',
         'crm.opportunity.read', 'crm.opportunity.create', 'crm.opportunity.update',
         'crm.activity.manage', 'crm.target.manage',
+        'crm.followup.read', 'crm.followup.schedule', 'crm.followup.cancel',
     ];
 
     public function __construct(private readonly OrganizationContext $context) {}
