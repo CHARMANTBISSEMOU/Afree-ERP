@@ -30,18 +30,20 @@ Route::middleware([
     Route::post('factures/{invoice}/annuler', [InvoiceController::class, 'cancel'])
         ->whereUuid('invoice')->middleware(RequireActiveOrganization::class.':billing.invoice.cancel')->name('invoices.cancel');
 
-    Route::middleware(RequireActiveOrganization::class.':billing.payment.read')->group(function (): void {
-        Route::get('paiements', [PaymentWebController::class, 'index'])->name('payments.index');
-        Route::get('paiements/nouveau', [PaymentWebController::class, 'create'])->name('payments.create');
-        Route::get('paiements/{payment}', [PaymentWebController::class, 'show'])->whereUuid('payment')->name('payments.show');
-        Route::get('impayes', [ReceivablesWebController::class, 'index'])->name('receivables.index');
+    Route::middleware(RequireActiveOrganization::class.':afree.modules.afree_billing.read')->group(function (): void {
+        Route::middleware(RequireActiveOrganization::class.':billing.payment.read')->group(function (): void {
+            Route::get('paiements', [PaymentWebController::class, 'index'])->name('payments.index');
+            Route::get('paiements/nouveau', [PaymentWebController::class, 'create'])->name('payments.create');
+            Route::get('paiements/{payment}', [PaymentWebController::class, 'show'])->whereUuid('payment')->name('payments.show');
+            Route::get('impayes', [ReceivablesWebController::class, 'index'])->name('receivables.index');
+        });
+        Route::middleware(RequireActiveOrganization::class.':billing.payment.create')->group(function (): void {
+            Route::post('paiements', [PaymentWebController::class, 'store'])->middleware('throttle:30,1')->name('payments.store');
+            Route::post('paiements/{payment}/imputer', [PaymentWebController::class, 'allocate'])
+                ->whereUuid('payment')->middleware('throttle:30,1')->name('payments.allocate');
+        });
+        Route::post('impayes/verifier', [ReceivablesWebController::class, 'detectOverdue'])
+            ->middleware([RequireActiveOrganization::class.':billing.payment.read', 'throttle:10,1'])
+            ->name('receivables.detect');
     });
-    Route::middleware(RequireActiveOrganization::class.':billing.payment.create')->group(function (): void {
-        Route::post('paiements', [PaymentWebController::class, 'store'])->middleware('throttle:30,1')->name('payments.store');
-        Route::post('paiements/{payment}/imputer', [PaymentWebController::class, 'allocate'])
-            ->whereUuid('payment')->middleware('throttle:30,1')->name('payments.allocate');
-    });
-    Route::post('impayes/verifier', [ReceivablesWebController::class, 'detectOverdue'])
-        ->middleware([RequireActiveOrganization::class.':billing.payment.read', 'throttle:10,1'])
-        ->name('receivables.detect');
 });

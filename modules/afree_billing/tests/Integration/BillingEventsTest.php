@@ -11,7 +11,6 @@ use Afree\Billing\Contracts\Events\InvoicePaid;
 use Afree\Billing\Contracts\Events\PaymentReceived;
 use Afree\Billing\Tests\Support\BillingTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
@@ -156,10 +155,11 @@ final class BillingEventsTest extends TestCase
         self::assertSame('30000', $events[0]->balance);
         self::assertSame(12, $events[0]->daysOverdue);
 
-        // Roll back the complete billing migration set, including the invoice foundation, before reapplying it.
-        Artisan::call('migrate:rollback', ['--path' => 'modules/afree_billing/migrations', '--step' => 4]);
+        // Exercise this specific migration; other modules may add migrations later.
+        $migration = require base_path('modules/afree_billing/migrations/2026_12_18_000100_create_billing_payment_tables.php');
+        $migration->down();
         self::assertFalse(Schema::hasTable('billing_payments'));
-        Artisan::call('migrate', ['--path' => 'modules/afree_billing/migrations']);
+        $migration->up();
         self::assertTrue(Schema::hasTable('billing_payments'));
     }
 }

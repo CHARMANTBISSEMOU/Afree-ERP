@@ -180,6 +180,7 @@ final class ModuleLifecycleTest extends TestCase
             $this->grantToAdmin('billing.invoice.create');
         }
         if (\Illuminate\Support\Facades\Route::has('billing.payments.index')) {
+            $this->get(route('billing.payments.index'))->assertForbidden();
             $this->grantToAdmin('billing.payment.read');
         }
         foreach ($entries as $key=>$module) {
