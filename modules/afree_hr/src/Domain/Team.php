@@ -8,8 +8,9 @@ use Afree\Hr\Domain\Exceptions\TeamRuleViolation;
 
 /**
  * Concepts POO / PHP utilisés :
- * - Constructeur privé et méthode statique create() : on ne peut pas fabriquer une équipe invalide,
- *   car toute création passe par les règles.
+ * - Constructeur privé et méthodes statiques create() et restore() : on ne peut pas fabriquer
+ *   une équipe invalide. create() applique les règles ; restore() reconstruit une équipe
+ *   déjà enregistrée, dont les données ont déjà été validées.
  * - Promotion de propriétés du constructeur : les paramètres deviennent directement des propriétés.
  * - readonly : l'identifiant et l'organisation ne changent jamais après la création.
  *
@@ -47,6 +48,21 @@ final class Team
             self::cleanDescription($description),
             $leadUserId,
         );
+    }
+
+    /**
+     * Reconstruit une équipe à partir de données déjà enregistrées.
+     * Les règles ne sont pas rejouées : ce que la base contient a déjà été validé à la création.
+     */
+    public static function restore(
+        string $id,
+        string $organizationId,
+        string $departmentId,
+        string $name,
+        ?string $description,
+        ?int $leadUserId,
+    ): self {
+        return new self($id, $organizationId, $departmentId, $name, $description, $leadUserId);
     }
 
     public function rename(string $name): void

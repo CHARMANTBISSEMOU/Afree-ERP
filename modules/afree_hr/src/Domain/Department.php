@@ -9,8 +9,9 @@ use DateTimeImmutable;
 
 /**
  * Concepts POO / PHP utilisés :
- * - Constructeur privé et méthode statique create() : on ne peut pas fabriquer un département invalide,
- *   car toute création passe par les règles.
+ * - Constructeur privé et méthodes statiques create() et restore() : on ne peut pas fabriquer
+ *   un département invalide. create() applique les règles ; restore() reconstruit un département
+ *   déjà enregistré, dont les données ont déjà été validées.
  * - Promotion de propriétés du constructeur : les paramètres deviennent directement des propriétés.
  * - readonly : l'identifiant et l'organisation ne changent jamais après la création.
  * - Immutabilité de la date (DateTimeImmutable) : une date ne peut pas être modifiée par erreur.
@@ -48,6 +49,21 @@ final class Department
             $managerUserId,
             null,
         );
+    }
+
+    /**
+     * Reconstruit un département à partir de données déjà enregistrées.
+     * Les règles ne sont pas rejouées : ce que la base contient a déjà été validé à la création.
+     */
+    public static function restore(
+        string $id,
+        string $organizationId,
+        string $name,
+        ?string $description,
+        ?int $managerUserId,
+        ?DateTimeImmutable $deletedAt,
+    ): self {
+        return new self($id, $organizationId, $name, $description, $managerUserId, $deletedAt);
     }
 
     public function rename(string $name): void
