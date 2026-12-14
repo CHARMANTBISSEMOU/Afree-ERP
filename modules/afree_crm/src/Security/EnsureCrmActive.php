@@ -8,6 +8,7 @@ use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\HttpFoundation\Response;
 
 final class EnsureCrmActive
@@ -28,6 +29,39 @@ final class EnsureCrmActive
             ModuleLifecycle::permission('afree_crm'),
         ), 403);
 
+        $tables = $request->routeIs('crm.opportunities.*', 'crm.api.opportunities.*')
+            ? ['crm_leads', 'crm_opportunities', 'crm_activities']
+            : ['crm_leads'];
+
+        foreach ($tables as $table) {
+            if (! Schema::hasTable($table)) {
+                return $this->needsDatabaseUpdate($request);
+            }
+        }
+
+        if ($request->routeIs('crm.leads.conversion', 'crm.leads.convert', 'crm.api.leads.convert')
+            && ! Schema::hasColumns('crm_leads', ['converted_at', 'converted_by'])) {
+            return $this->needsDatabaseUpdate($request);
+        }
+
         return $next($request);
+    }
+
+    private function needsDatabaseUpdate(Request $request): Response
+    {
+        $title = 'Cette rubrique du CRM n’est pas encore disponible.';
+        $detail = 'Une mise à jour de la base de données est nécessaire. Demandez à la personne qui administre Afree-ERP de l’appliquer, puis réessayez.';
+
+        if ($request->expectsJson() || $request->routeIs('crm.api.*')) {
+            return response()->json([
+                'type' => 'about:blank',
+                'title' => $title,
+                'status' => 503,
+                'detail' => $detail,
+            ], 503, ['Content-Type' => 'application/problem+json', 'Cache-Control' => 'no-store']);
+        }
+
+        return response()->view('crm::indisponible', compact('title', 'detail'), 503)
+            ->header('Cache-Control', 'no-store');
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Inventory\Http\Controllers\AdjustmentController;
+use Afree\Inventory\Http\Controllers\MovementController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
 use Afree\Inventory\Http\Controllers\WarehouseController;
 use Afree\Inventory\Security\EnsureInventoryActive;
@@ -32,6 +33,10 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
             ->whereUuid('warehouse')
             ->middleware('throttle:30,1')
             ->name('warehouses.default');
+
+        Route::get('movements', [MovementController::class, 'index'])->name('movements.index');
+        Route::post('movements', [MovementController::class, 'store'])
+            ->middleware('throttle:30,1')->name('movements.store');
 
         Route::get('adjustments', [AdjustmentController::class, 'index'])->name('adjustments.index');
         Route::post('adjustments', [AdjustmentController::class, 'store'])->middleware('throttle:30,1')->name('adjustments.store');

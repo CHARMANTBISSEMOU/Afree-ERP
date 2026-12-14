@@ -284,6 +284,8 @@ final class UiExtensionRegistry
             permission: $permission,
             order: $order,
             children: $children,
+            section: is_string($row['section'] ?? null) ? $row['section'] : null,
+            icon: is_string($row['icon'] ?? null) ? $row['icon'] : null,
         );
     }
 
@@ -321,6 +323,8 @@ final class UiExtensionRegistry
             permission: $item->permission,
             order: $item->order,
             children: $children,
+            section: $item->section,
+            icon: $item->icon,
         );
     }
 
