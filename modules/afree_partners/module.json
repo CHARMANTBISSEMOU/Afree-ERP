@@ -91,5 +91,11 @@
     "partners.supplier.archived",
     "partners.supplier.reactivated"
   ],
+  "schedules": [
+    {
+      "command": "partners:purge-imports",
+      "cron": "0 * * * *"
+    }
+  ],
   "openapi": "docs/openapi.yaml"
 }
