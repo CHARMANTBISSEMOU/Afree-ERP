@@ -156,8 +156,8 @@ final class BillingEventsTest extends TestCase
         self::assertSame('30000', $events[0]->balance);
         self::assertSame(12, $events[0]->daysOverdue);
 
-        // The payment migration is followed by the invoice sequence and issue-metadata migrations.
-        Artisan::call('migrate:rollback', ['--path' => 'modules/afree_billing/migrations', '--step' => 3]);
+        // Roll back the complete billing migration set, including the invoice foundation, before reapplying it.
+        Artisan::call('migrate:rollback', ['--path' => 'modules/afree_billing/migrations', '--step' => 4]);
         self::assertFalse(Schema::hasTable('billing_payments'));
         Artisan::call('migrate', ['--path' => 'modules/afree_billing/migrations']);
         self::assertTrue(Schema::hasTable('billing_payments'));
