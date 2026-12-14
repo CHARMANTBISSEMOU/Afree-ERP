@@ -1,0 +1,66 @@
+{
+  "id": "afree_billing",
+  "name": "Facturation",
+  "version": "0.1.0",
+  "table_prefix": "billing_",
+  "provider": "Afree\\Billing\\BillingServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_sales": "^1.0"
+    },
+    "optional": {
+      "afree_org": "^1.0"
+    }
+  },
+  "permissions": [
+    "billing.invoice.read",
+    "billing.invoice.create",
+    "billing.invoice.issue",
+    "billing.invoice.cancel"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.billing",
+      "id": "billing.invoices",
+      "label": "Factures",
+      "route": "billing.invoices.index",
+      "permission": "billing.invoice.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.billing",
+      "id": "billing.invoices.create",
+      "label": "Créer une facture",
+      "route": "billing.invoices.create",
+      "permission": "billing.invoice.create",
+      "order": 15
+    }
+  ],
+  "menus": [
+    {
+      "id": "billing.invoices",
+      "label": "Factures",
+      "route": "billing.invoices.index",
+      "permission": "billing.invoice.read",
+      "order": 10
+    },
+    {
+      "id": "billing.invoices.create",
+      "label": "Créer une facture",
+      "route": "billing.invoices.create",
+      "permission": "billing.invoice.create",
+      "order": 15
+    }
+  ],
+  "services": [
+    "Afree\\Billing\\Contracts\\Services\\InvoiceQuery"
+  ],
+  "events": [
+    "billing.invoice.generated",
+    "billing.invoice.cancelled",
+    "billing.invoice.issued"
+  ],
+  "openapi": "docs/openapi.yaml"
+}

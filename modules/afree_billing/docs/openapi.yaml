@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: Afree Billing API
+  version: 0.1.0
+  description: Factures du module Afree Billing. Toutes les opérations sont limitées à l’organisation active de l’utilisateur authentifié.
+servers:
+  - url: /api/v1/billing
+security:
+  - sessionAuth: []
+paths:
+  /invoices:
+    get:
+      operationId: listInvoices
+      summary: Lister les factures de l’organisation
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+      responses:
+        '200':
+          description: Page de factures
+    post:
+      operationId: createManualInvoice
+      summary: Créer un brouillon manuel
+      responses:
+        '201': { description: Brouillon créé }
+        '422': { description: Données invalides }
+  /invoices/{invoice}:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    get:
+      operationId: getInvoice
+      summary: Consulter une facture
+      responses:
+        '200': { description: Détail de la facture }
+        '404': { description: Facture absente de l’organisation active }
+  /invoices/{invoice}/pdf:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    get:
+      operationId: downloadInvoicePdf
+      summary: Télécharger le PDF d’une facture émise
+      responses:
+        '200':
+          description: Document PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { description: Facture absente ou non émise }
+        '409': { description: Profil Organisation à compléter }
+  /invoices/{invoice}/issue:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      operationId: issueInvoice
+      summary: Émettre un brouillon
+      responses:
+        '200': { description: Facture émise }
+        '409': { description: Brouillon non émissible }
+  /invoices/{invoice}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      operationId: cancelDraftInvoice
+      summary: Annuler un brouillon avec motif
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Brouillon annulé }
+        '422': { description: Motif invalide }
+        '409': { description: Seul un brouillon peut être annulé }
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: afree_session
+  parameters:
+    InvoiceId:
+      in: path
+      name: invoice
+      required: true
+      schema: { type: string, format: uuid }
