@@ -21,8 +21,14 @@ final class EvaluateLowStock
     ) {}
 
     /** Retourne true si une nouvelle alerte a été créée. */
-    public function handle(string $organizationId, string $productId, string $productName, string $available): bool
-    {
+    public function handle(
+        string $organizationId,
+        string $productId,
+        string $productName,
+        string $available,
+        ?string $warehouseId = null,
+        ?string $inventoryThreshold = null,
+    ): bool {
         $setting = $this->settings->find($organizationId, LowStockRule::CODE)
             ?? AlertRuleSetting::defaultFor($organizationId, LowStockRule::CODE);
 
@@ -30,12 +36,18 @@ final class EvaluateLowStock
             return false;
         }
 
+        $threshold = $setting->threshold ?? AlertRuleSetting::DEFAULT_LOW_STOCK_THRESHOLD;
+        if ($inventoryThreshold !== null && bccomp($inventoryThreshold, $threshold, 3) < 0) {
+            $threshold = $inventoryThreshold;
+        }
+
         $candidate = (new LowStockRule())->evaluate(
             $organizationId,
             $productId,
             $productName,
             $available,
-            $setting->threshold ?? AlertRuleSetting::DEFAULT_LOW_STOCK_THRESHOLD,
+            $threshold,
+            $warehouseId,
         );
 
         return $candidate !== null && $this->alerts->createIfAbsent($candidate);

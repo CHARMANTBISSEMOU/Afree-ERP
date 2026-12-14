@@ -17,6 +17,7 @@ final class LowStockRule
         string $productName,
         string $available,
         string $threshold,
+        ?string $warehouseId = null,
     ): ?AlertCandidate {
         if (! is_numeric($available) || ! is_numeric($threshold)) {
             throw new InvalidArgumentException('Le stock disponible et le seuil doivent être des nombres.');
@@ -26,11 +27,17 @@ final class LowStockRule
             return null;
         }
 
+        // Les UUID concaténés dépassent la colonne source_id (64 caractères).
+        $source = $warehouseId === null ? $productId : hash('sha256', $productId.':'.$warehouseId);
+        $message = $warehouseId === null
+            ? sprintf('Stock bas : %s (%s restants, seuil %s)', $productName, $available, $threshold)
+            : sprintf('Stock bas : %s (%s restants, seuil %s) – entrepôt %s', mb_strimwidth($productName, 0, 100, '…', 'UTF-8'), $available, $threshold, $warehouseId);
+
         return new AlertCandidate(
             self::CODE,
             $organizationId,
-            $productId,
-            sprintf('Stock bas : %s (%s restants, seuil %s)', $productName, $available, $threshold),
+            $source,
+            $message,
         );
     }
 }

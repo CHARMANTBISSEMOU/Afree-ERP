@@ -1,34 +1,9 @@
-# Alertes du Pilotage (lot « alertes »)
+# Alertes de Pilotage
 
-Ce lot détecte deux situations et enregistre une alerte, sans doublon.
+Le lien Voir les alertes du socle montre les alertes enregistrées pour l’organisation active. Pilotage doit être activé (clé du catalogue : afree_reports) ; l’accès exige le droit de lecture du module et reporting.alert.read.
 
-| Règle | Code | Condition |
-|---|---|---|
-| Stock sous seuil | `low_stock` | disponible **strictement inférieur** au seuil (à égalité : pas d'alerte) |
-| Facture en retard | `overdue_invoice` | solde > 0 et date du jour **après** l'échéance (plus un délai de grâce éventuel) |
+Le raccord utilise l’événement public StockLevelLow, émis par Stocks après validation de sa transaction. Pilotage n'accède pas aux tables de Stocks ; le nom du produit vient du contrat du Catalogue. Une seule alerte active est permise par organisation, produit et entrepôt. La règle Pilotage doit être active ; la quantité doit être strictement en dessous du plus bas des deux seuils (Stocks et Pilotage).
 
-## Déduplication
-Une alerte est identifiée par `code de la règle : identifiant de la source` (par exemple `low_stock:prd-1`).
-La table `reporting_alerts` a un index unique sur `(organization_id, dedup_key)` : un même événement reçu deux fois ne crée qu'une alerte.
+Stocks émet actuellement cet événement lors du réglage du seuil, pas à chaque mouvement ni lors du retour à la normale. Le raccord ne clôture aucune alerte automatiquement. Une alerte clôturée par le cas d’usage existant ne bloque pas une nouvelle occurrence.
 
-## Tables
-- `reporting_alert_rules` : réglages par organisation (seuil, délai de grâce, règle active).
-- `reporting_alerts` : alertes créées (statut `open`, `acknowledged` ou `closed`).
-
-## Structure
-- `src/Domain/Alert` : règles pures (`LowStockRule`, `OverdueInvoiceRule`), `AlertCandidate`, interface `AlertRepository`.
-- `src/Application/Alert/RaiseAlert.php` : cas d'usage qui enregistre l'alerte.
-- `src/Infrastructure/Alert/DatabaseAlertRepository.php` : enregistrement en base.
-
-## Limites actuelles
-- Le socle n'a pas encore de moteur de notifications : les alertes sont enregistrées dans la base du module, l'envoi (courriel, écran) viendra plus tard.
-- Une alerte déjà créée pour une source n'est pas recréée : la réouverture après résolution reste à prévoir.
-- Les routes (`/notification-rules`) et les listeners d'événements ne sont pas encore écrits.
-
-## Tests
-`php artisan test modules\afree_reporting\tests\Unit`
-
-## Événements attendus (à confirmer avec les groupes 4 et 8)
-- Stocks (groupe 4) : événement « stock bas » avec organizationId, productId, nom du produit, quantité disponible, seuil.
-- Facturation (groupe 8) : événement « facture émise ou en retard » avec organizationId, invoiceId, numéro, date d'échéance, solde, devise.
-Les règles `LowStockRule` et `OverdueInvoiceRule` prennent déjà ces champs en paramètres : il restera à écrire les écouteurs (listeners) quand ces événements existeront.
+Le flux Facturation reste à raccorder. Aucun événement fictif de Facturation n’est émis en production. Aucun envoi de courriel ou de notification n’est implémenté.
