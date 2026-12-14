@@ -6,6 +6,7 @@ namespace Afree\Hr\Application\Attendance;
 
 use Afree\Hr\Domain\Attendance\AttendanceException;
 use Afree\Hr\Domain\Attendance\AttendanceRecord;
+use Afree\Hr\Infrastructure\Models\AttendanceCorrectionModel;
 use Afree\Hr\Infrastructure\Models\AttendanceRecordModel;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -56,6 +57,60 @@ final class AttendanceService
             // La règle métier refuse un départ avant l'arrivée.
             $this->toDomain($row)->checkOut($at);
             $row->update(['check_out_at' => $at, 'status' => 'closed', 'updated_by' => $userId]);
+
+            return $row;
+        });
+    }
+
+    /**
+     * Corrige un pointage et enregistre la trace (qui, quand, motif, anciennes et nouvelles valeurs)
+     * dans la même transaction : pas de correction sans trace.
+     */
+    public function correct(
+        string $organizationId,
+        string $recordId,
+        ?DateTimeImmutable $newCheckIn,
+        ?DateTimeImmutable $newCheckOut,
+        string $reason,
+        DateTimeImmutable $now,
+        int $userId,
+    ): AttendanceRecordModel {
+        return DB::transaction(function () use ($organizationId, $recordId, $newCheckIn, $newCheckOut, $reason, $now, $userId): AttendanceRecordModel {
+            $row = AttendanceRecordModel::query()
+                ->where('organization_id', $organizationId)
+                ->where('id', $recordId)
+                ->lockForUpdate()
+                ->first();
+            if ($row === null) {
+                throw AttendanceException::notFound();
+            }
+
+            // La règle métier valide la correction (motif, futur, ordre, changement réel).
+            $corrected = $this->toDomain($row)->corrected($newCheckIn, $newCheckOut, $reason, $now);
+            $newOut = $corrected->checkOutAt();
+            $newStatus = $newOut === null ? 'open' : 'corrected';
+
+            AttendanceCorrectionModel::create([
+                'organization_id' => $organizationId,
+                'attendance_record_id' => $row->id,
+                'employee_id' => $row->employee_id,
+                'old_check_in_at' => $row->check_in_at,
+                'old_check_out_at' => $row->check_out_at,
+                'old_status' => $row->status,
+                'new_check_in_at' => $corrected->checkInAt,
+                'new_check_out_at' => $newOut,
+                'new_status' => $newStatus,
+                'reason' => trim($reason),
+                'corrected_by' => $userId,
+            ]);
+
+            $row->update([
+                'check_in_at' => $corrected->checkInAt,
+                'check_out_at' => $newOut,
+                'work_on' => $corrected->checkInAt->setTimezone($this->timezone())->format('Y-m-d'),
+                'status' => $newStatus,
+                'updated_by' => $userId,
+            ]);
 
             return $row;
         });
