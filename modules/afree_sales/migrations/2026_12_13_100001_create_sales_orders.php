@@ -14,11 +14,15 @@ return new class extends Migration {
             $t->uuid('quote_id')->nullable();
             $t->uuid('customer_id');
             $t->string('customer_name', 160);
+            $t->string('customer_reference', 80)->nullable();
+            $t->string('customer_tax_id', 80)->nullable();
+            $t->json('billing_address_snapshot')->nullable();
+            $t->unsignedSmallInteger('payment_term_days')->default(0);
             $t->string('status', 24);
             $t->string('currency', 3);
-            $t->decimal('total_excl_tax', 12, 2);
-            $t->decimal('tax_total', 12, 2);
-            $t->decimal('total_incl_tax', 12, 2);
+            $t->decimal('subtotal', 18, 4);
+            $t->decimal('tax_total', 18, 4);
+            $t->decimal('total', 18, 4);
             $t->timestamp('validated_at')->nullable();
             $t->timestamp('cancelled_at')->nullable();
             $t->string('cancel_reason', 255)->nullable();
@@ -44,3 +48,4 @@ return new class extends Migration {
         Schema::dropIfExists('sales_orders');
     }
 };
+
