@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class SyncReportingPermissions extends Command
 {
-    public const CODES = ['reporting.alert.read', 'reporting.rule.manage'];
+    public const CODES = ['reporting.dashboard.read', 'reporting.alert.read', 'reporting.rule.manage'];
 
     protected $signature = 'reporting:permissions {--role=admin : Code du rôle qui reçoit toutes les permissions}';
 

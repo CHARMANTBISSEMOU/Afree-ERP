@@ -11,6 +11,7 @@
     }
   },
   "permissions": [
+    "reporting.dashboard.read",
     "reporting.alert.read",
     "reporting.rule.manage"
   ]

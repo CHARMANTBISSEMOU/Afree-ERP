@@ -9,6 +9,9 @@ use Afree\Reporting\Domain\Alert\AlertRepository;
 use Afree\Reporting\Domain\Alert\AlertRuleSettingRepository;
 use Afree\Reporting\Infrastructure\Alert\DatabaseAlertRepository;
 use Afree\Reporting\Infrastructure\Alert\DatabaseAlertRuleSettingRepository;
+use Afree\Reporting\Listeners\RecordPaymentReceived;
+use Afree\Reporting\Testing\FakePaymentReceived;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,6 +29,11 @@ final class ReportingServiceProvider extends ServiceProvider
     {
         $root = dirname(__DIR__);
         $this->loadMigrationsFrom($root.'/migrations');
+
+        // Recette uniquement : aucun evenement reel de Facturation ne sera simule en production.
+        if ($this->app->environment('testing')) {
+            Event::listen(FakePaymentReceived::class, RecordPaymentReceived::class);
+        }
 
         // Routes chargées dans boot(), comme le module Partenaires : elles passent avant la route générique d'aperçu du socle.
         if (! $this->app->routesAreCached()) {
