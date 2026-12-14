@@ -85,4 +85,18 @@ return [
         'invalid_data' => 'Le module Partenaires a refusé les coordonnées du prospect. Corrigez la fiche prospect puis réessayez.',
         'not_convertible' => 'Seul un prospect qualifié peut être converti en client.',
     ],
+    'opportunities' => [
+        'index_title' => 'Opportunités', 'create_title' => 'Nouvelle opportunité', 'edit_title' => 'Modifier l’opportunité',
+        'create_action' => 'Ajouter une opportunité', 'edit_action' => 'Modifier', 'save' => 'Enregistrer',
+        'title' => 'Intitulé', 'lead' => 'Prospect', 'stage' => 'Étape', 'next_action' => 'Prochaine action',
+        'next_action_on' => 'Date de la prochaine action', 'result' => 'Résultat', 'closed_at' => 'Clôturée le',
+        'empty' => 'Aucune opportunité pour le moment.', 'created' => 'Opportunité créée.', 'updated' => 'Opportunité mise à jour.',
+        'stages' => ['new' => 'Nouvelle', 'qualified' => 'Qualifiée', 'proposal' => 'Proposition', 'negotiation' => 'Négociation'],
+        'results' => ['all' => 'Toutes', 'open' => 'En cours', 'won' => 'Gagnée', 'lost' => 'Perdue'],
+    ],
+    'activities' => [
+        'history' => 'Historique des activités', 'type' => 'Type', 'occurred_at' => 'Date et heure', 'content' => 'Compte rendu',
+        'add' => 'Ajouter à l’historique', 'empty' => 'Aucune activité enregistrée.', 'created' => 'Activité ajoutée.',
+        'types' => ['call' => 'Appel', 'note' => 'Note', 'meeting' => 'Rendez-vous', 'follow_up' => 'Relance manuelle'],
+    ],
 ];

@@ -84,7 +84,8 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
     .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
 }
 @media print{.shell>.rail{position:static;height:auto;overflow:visible}}
-</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=6"></head><body class="afree-wallpaper-preview">
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=8"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
+@include('afree::layouts.wallpaper-birds')
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -95,7 +96,6 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 
 @php($allowed = $lifecycle->visible($uid,$org))
 @php($nav = app(\Afree\Base\Modules\WorkspaceNavigation::class))
-@include('afree::layouts.wallpaper-birds')
 <div class="shell">
 <aside class="rail">
 <a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
@@ -105,7 +105,8 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @include('afree::modules.photo-icon',['name' => isset($allowed['afree_reports']) ? 'tableau-de-bord' : 'accueil'])
 {{ isset($allowed['afree_reports'])?'Tableau de bord':'Accueil' }}</a>
 </div>
-@php($canUseWorkspaceTab = fn ($module, $tab) => $module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read'))
+@php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
+@php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
 @foreach($nav->visibleGroups($allowed, $canUseWorkspaceTab) as $group=>$links)
 <div class="nav-group"><div class="nav-label">{{ $group }}</div>
 @foreach($links as $link)
@@ -116,6 +117,14 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @endforeach
 </div>
 @endforeach
+@php($uiMenus = $uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))
+@if($uiMenus !== [])
+<div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
+@foreach($uiMenus as $menu)
+@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
+@endforeach
+</div>
+@endif
 </nav>
 </aside>
 <div class="workspace">
@@ -163,11 +172,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </main>
 </div></div>
 @else
-<header class="public-head"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a><button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endif
 @else
-<header class="public-head"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a><button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endauth
 </body></html>

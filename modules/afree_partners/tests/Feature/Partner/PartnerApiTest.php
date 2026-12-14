@@ -9,6 +9,11 @@ use Afree\Partners\Tests\Support\PartnersTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * Vérifie les réponses JSON, le filtrage par organisation, les permissions et la validation des listes.
+ *
+ * Concepts POO : hérite de `TestCase` et réutilise les traits de préparation et de base de données pour isoler les scénarios.
+ */
 final class PartnerApiTest extends TestCase
 {
     use PartnersTestHelpers;

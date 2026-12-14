@@ -9,6 +9,11 @@ use Afree\Partners\Tests\Support\PartnersTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * Vérifie les filtres de recherche, le tri et la limite de pagination de l'annuaire web.
+ *
+ * Concepts POO : réutilise les traits `PartnersTestHelpers` et `RefreshDatabase` pour préparer des scénarios cohérents.
+ */
 final class PartnerDirectoryFiltersTest extends TestCase
 {
     use PartnersTestHelpers;

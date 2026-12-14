@@ -1,0 +1,184 @@
+openapi: 3.0.3
+info:
+  title: Afree-ERP — API Organisation
+  version: 1.1.0
+  description: >
+    Consultation et mise à jour du profil officiel de l'organisation active.
+    L'organisation est toujours résolue côté serveur depuis la session authentifiée.
+paths:
+  /api/v1/org/profile:
+    get:
+      summary: Consulter le profil officiel de l'organisation active
+      description: >
+        Requiert la permission `org.profil.lire` (ou rôle `admin` / accès `afree.home.read`).
+        Si le profil n'a pas encore été initialisé, `initialized` vaut `false` et `data` vaut `null`.
+      responses:
+        '200':
+          description: Profil officiel (ou état non initialisé)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProfileEnvelope'
+        '401':
+          description: Utilisateur non authentifié
+        '403':
+          description: Permission insuffisante ou organisation inactive
+        '503':
+          description: La base locale doit être mise à jour avant de pouvoir ouvrir la fiche.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [type, title, status, detail]
+                properties:
+                  type: { type: string }
+                  title: { type: string }
+                  status: { type: integer, example: 503 }
+                  detail: { type: string }
+    put:
+      summary: Initialiser ou mettre à jour le profil officiel de l'organisation active
+      description: >
+        Requiert la permission `org.profil.modifier` (ou rôle `admin`).
+        Tout champ `organization_id` envoyé par le client est ignoré.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationProfileInput'
+      responses:
+        '200':
+          description: Profil enregistré
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProfileEnvelope'
+        '401':
+          description: Utilisateur non authentifié
+        '403':
+          description: Permission `org.profil.modifier` manquante
+        '422':
+          description: Données invalides
+        '503':
+          description: La base locale doit être mise à jour avant de pouvoir ouvrir la fiche.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [type, title, status, detail]
+                properties:
+                  type: { type: string }
+                  title: { type: string }
+                  status: { type: integer, example: 503 }
+                  detail: { type: string }
+components:
+  schemas:
+    OrganizationProfileEnvelope:
+      type: object
+      required:
+        - initialized
+        - data
+      properties:
+        initialized:
+          type: boolean
+        data:
+          nullable: true
+          $ref: '#/components/schemas/OrganizationProfile'
+    OrganizationProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        organization_id:
+          type: string
+          format: uuid
+        legal_name:
+          type: string
+        tax_id:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+        city:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        currency:
+          type: string
+          example: XAF
+        latitude:
+          type: number
+          format: float
+          nullable: true
+        longitude:
+          type: number
+          format: float
+          nullable: true
+        logo_file_id:
+          type: string
+          format: uuid
+          nullable: true
+        has_logo:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+    UpdateOrganizationProfileInput:
+      type: object
+      required:
+        - raison_sociale
+        - devise
+      properties:
+        raison_sociale:
+          type: string
+          maxLength: 150
+        numero_identification:
+          type: string
+          maxLength: 50
+          nullable: true
+        adresse:
+          type: string
+          maxLength: 255
+          nullable: true
+        pays:
+          type: string
+          maxLength: 100
+          nullable: true
+        ville:
+          type: string
+          maxLength: 100
+          nullable: true
+        courriel:
+          type: string
+          format: email
+          maxLength: 255
+          nullable: true
+        telephone:
+          type: string
+          maxLength: 35
+          nullable: true
+        devise:
+          type: string
+          enum: [XAF, XOF, CDF, NGN, GHS, MAD, TND, ZAR, EUR, USD, GBP, CAD, CHF, KES, GNF, RWF, MGA]
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+          nullable: true
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+          nullable: true

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+// Dictionnaire français des libellés et messages utilisés par les vues et contrôleurs du module.
 return [
     'module' => 'Partenaires',
     'home' => 'Vue d’ensemble',
