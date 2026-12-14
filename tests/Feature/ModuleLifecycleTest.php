@@ -171,6 +171,13 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('reporting.alerts.index'))->assertForbidden();
             $this->grantToAdmin('reporting.alert.read');
         }
+        if (\Illuminate\Support\Facades\Route::has('reporting.reports.index')) {
+            $url = route('reporting.reports.index');
+            $this->get($url)->assertForbidden();
+            $this->get('/accueil')->assertOk()->assertDontSee('Consulter les rapports');
+            $this->grantToAdmin('reporting.report.run');
+            $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports');
+        }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
@@ -256,6 +263,9 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/accueil')->assertOk()->assertSee('Raccourcis de l’espace')->assertSee($admin->name)
             ->assertSee('Profil')->assertSee('Se déconnecter')->assertSee('Télécharger les extensions')->assertDontSee('Voir les alertes');
         app(ModuleLifecycle::class)->enablePreviews($org);
+        if (\Illuminate\Support\Facades\Route::has('reporting.reports.index')) {
+            $this->grantToAdmin('reporting.report.run');
+        }
         $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports')->assertSee('Voir les alertes');
         $this->actingAs($this->member($org))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertDontSee('Télécharger les extensions')->assertDontSee('Voir les alertes');
