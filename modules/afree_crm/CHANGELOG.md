@@ -1,5 +1,12 @@
 # Journal des changements
 
+## 1.3.0
+
+- Relances e-mail programmées (`crm_scheduled_followups`), stockage UTC, confirmation explicite avant programmation et annulation atomique avant prise en charge.
+- Commande planifiée `php artisan crm:dispatch-followups` (prise en charge atomique anti-doublon, contrôle de l'état et de l'e-mail du prospect avant émission, trace de transport et d'erreur sans exposer le contenu du message).
+- Droits distincts `crm.followup.read`, `crm.followup.schedule`, `crm.followup.cancel`.
+- Écrans web (`/espace/afree_crm/relances`) et API (`/api/v1/crm/followups`, `POST /leads/{id}/followups`, `POST /followups/{id}/cancel`) documentés dans `docs/openapi.yaml`.
+
 ## 1.2.0
 
 - Contrats publics `OpportunityQuery` et `OpportunityOutcomeRecorder`, DTO `OpportunitySummary`, exceptions `OpportunityNotFound` et `OpportunityAlreadyClosed`.
