@@ -21,8 +21,7 @@ final class InvitationController
     {
         $org=$r->attributes->get('organization_id');
         abort_unless($ctx->hasRole((int)$r->user()->id,$org,'admin'),403);
-        // The manual delivery preview is only enabled for the local demo.
-        abort_unless(app()->environment('local','testing'),503);
+        abort_unless(app()->environment('local','testing') || config('invitations.telegram.enabled'),503);
         return $org;
     }
 
@@ -41,8 +40,17 @@ final class InvitationController
                 $row->attempts>=5 => 'Bloquée',
                 default => 'En attente',
             };
+            $row->telegram_delivery = match ($row->telegram_delivery_status) {
+                'sent' => 'Envoyé',
+                'unreachable' => 'Non envoyé : numéro non joignable',
+                'not_configured', 'not_connected', 'url_invalid', 'unavailable' => 'Non envoyé : configuration à vérifier',
+                'rate_limited' => 'Non envoyé : limite Telegram atteinte',
+                'unknown' => 'Non confirmé',
+                'sending' => 'En cours ou non confirmé',
+                default => 'Aucun envoi automatique',
+            };
             $row->preview=null;
-            if ($row->status==='En attente' && (int)$row->inviter_id===$uid && $row->encrypted_preview!==null) {
+            if (app()->environment('local','testing') && $row->status==='En attente' && (int)$row->inviter_id===$uid && $row->encrypted_preview!==null) {
                 try {
                     $preview=Crypt::decrypt($row->encrypted_preview, false);
                     $payload=json_decode($preview, true);
@@ -61,10 +69,13 @@ final class InvitationController
         ]);
     }
 
-    public function invite(Request $r, OrganizationContext $ctx): RedirectResponse
+    public function invite(Request $r, OrganizationContext $ctx, TelegramInvitationDelivery $telegram): RedirectResponse
     {
         $org=$this->office($r,$ctx);
         $channel=$r->validate(['channel'=>['required',Rule::in(['email','telegram'])]])['channel'];
+        $local=app()->environment('local','testing');
+        abort_unless($local || $channel==='telegram',422,'L’envoi par e-mail n’est pas configuré.');
+        $sendTelegram=$channel==='telegram' && config('invitations.telegram.enabled');
         $recipient=$r->input('recipient');
         if (is_string($recipient)) {
             $recipient=$channel==='email' ? strtolower(trim($recipient)) : preg_replace('/[\s().-]+/u','',trim($recipient));
@@ -78,12 +89,28 @@ final class InvitationController
         }
         $token=bin2hex(random_bytes(32));
         $code=sprintf('%06d',random_int(0,999999));
-        DB::table('base_invitations')->insert([
+        $id=DB::table('base_invitations')->insertGetId([
             'organization_id'=>$org,'inviter_id'=>$r->user()->id,'channel'=>$channel,'recipient'=>$recipient,
             'token_hash'=>hash('sha256',$token),'code_hash'=>Hash::make($code),'expires_at'=>now()->addHours(24),'created_at'=>now(),
-            'encrypted_preview'=>Crypt::encryptString(json_encode(['token'=>$token,'code'=>$code],JSON_THROW_ON_ERROR)),
+            'encrypted_preview'=>$local ? Crypt::encryptString(json_encode(['token'=>$token,'code'=>$code],JSON_THROW_ON_ERROR)) : null,
+            'telegram_delivery_status'=>$sendTelegram ? 'sending' : null,
         ]);
-        return redirect()->route('afree.invite.index')->with('module_status','Invitation créée. Aucun message n’a été envoyé.');
+        $status='Invitation créée. Aucun message n’a été envoyé.';
+        if ($sendTelegram) {
+            $result=$telegram->send($recipient,$token,$code);
+            DB::table('base_invitations')->where('id',$id)->where('organization_id',$org)
+                ->update(['telegram_delivery_status'=>$result]);
+            $status=match ($result) {
+                'sent' => 'Invitation envoyée par Telegram.',
+                'unreachable' => 'Invitation non envoyée : Telegram ne peut pas joindre ce numéro.',
+                'not_connected' => 'Invitation non envoyée : reconnectez le compte Telegram dédié.',
+                'not_configured', 'unavailable' => 'Invitation non envoyée : configurez le compte Telegram dédié et son logiciel d’envoi.',
+                'url_invalid' => 'Invitation non envoyée : configurez une adresse HTTPS accessible aux membres.',
+                'rate_limited' => 'Invitation non envoyée : Telegram limite temporairement les envois.',
+                default => 'L’envoi Telegram n’a pas pu être confirmé. Vérifiez le compte expéditeur avant de réessayer.',
+            };
+        }
+        return redirect()->route('afree.invite.index')->with('module_status',$status);
     }
 
     private function invitation(string $token, bool $lock=false): object
