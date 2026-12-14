@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Application;
 
-use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Inventory\Domain\InventoryDomainException;
+use Afree\Inventory\Domain\Quantity;
 use Afree\Inventory\Domain\InventoryException;
 use Afree\Inventory\Infrastructure\Models\StockMovement;
 use Closure;
@@ -14,16 +15,15 @@ use Illuminate\Support\Str;
 
 final class MovementService
 {
-    public function __construct(private ProductQuery $products) {}
+    public function __construct(private CatalogProductValidator $products) {}
 
     /** Entrée : ajoute $quantity au stock physique. */
     public function receive(string $org, string $productId, string $warehouseId, string $quantity, string $reason, ?string $sourceRef, string $key, ?int $userId): StockMovement
     {
-        $payload = ['receipt', $productId, $warehouseId, $quantity, $sourceRef];
+        $payload = ['receipt', $productId, $warehouseId, $quantity, $reason, $sourceRef];
 
         return $this->idempotent($org, $key, $payload, function (string $hash) use ($org, $productId, $warehouseId, $quantity, $reason, $sourceRef, $key, $userId) {
-            $this->checkQuantity($quantity);
-            $this->checkProduct($org, $productId);
+            $this->checkQuantity($org, $productId, $quantity);
             $this->checkWarehouse($org, $warehouseId);
 
             $level = $this->lockLevel($org, $productId, $warehouseId);
@@ -36,11 +36,10 @@ final class MovementService
     /** Sortie : retire $quantity, refusée si le disponible (physique - réservé) ne suffit pas. */
     public function issue(string $org, string $productId, string $warehouseId, string $quantity, string $reason, ?string $sourceRef, string $key, ?int $userId): StockMovement
     {
-        $payload = ['issue', $productId, $warehouseId, $quantity, $sourceRef];
+        $payload = ['issue', $productId, $warehouseId, $quantity, $reason, $sourceRef];
 
         return $this->idempotent($org, $key, $payload, function (string $hash) use ($org, $productId, $warehouseId, $quantity, $reason, $sourceRef, $key, $userId) {
-            $this->checkQuantity($quantity);
-            $this->checkProduct($org, $productId);
+            $this->checkQuantity($org, $productId, $quantity);
             $this->checkWarehouse($org, $warehouseId);
 
             $level = $this->lockLevel($org, $productId, $warehouseId);
@@ -54,14 +53,13 @@ final class MovementService
     /** Transfert : sortie de A + entrée dans B, liées, dans la même transaction. */
     public function transfer(string $org, string $productId, string $fromId, string $toId, string $quantity, string $reason, ?string $sourceRef, string $key, ?int $userId): Collection
     {
-        $payload = ['transfer', $productId, $fromId, $toId, $quantity, $sourceRef];
+        $payload = ['transfer', $productId, $fromId, $toId, $quantity, $reason, $sourceRef];
 
         $out = $this->idempotent($org, $key, $payload, function (string $hash) use ($org, $productId, $fromId, $toId, $quantity, $reason, $sourceRef, $key, $userId) {
-            $this->checkQuantity($quantity);
             if ($fromId === $toId) {
                 throw new InventoryException('inventory.same_warehouse', 'Le transfert demande deux entrepôts différents.');
             }
-            $this->checkProduct($org, $productId);
+            $this->checkQuantity($org, $productId, $quantity);
             $this->checkWarehouse($org, $fromId);
             $this->checkWarehouse($org, $toId);
 
@@ -80,7 +78,7 @@ final class MovementService
 
             $group = (string) Str::uuid();
             $out = $this->record($org, $productId, $fromId, 'transfer_out', $quantity, $reason, $sourceRef, $key, $hash, $group, $userId);
-            $this->record($org, $productId, $toId, 'transfer_in', $quantity, $reason, $sourceRef, $key.':in', $hash, $group, $userId);
+            $this->record($org, $productId, $toId, 'transfer_in', $quantity, $reason, $sourceRef, null, $hash, $group, $userId);
 
             return $out;
         });
@@ -129,19 +127,18 @@ final class MovementService
 
     // ---------- Vérifications ----------
 
-    private function checkQuantity(string $quantity): void
+    private function checkQuantity(string $org, string $productId, string $quantity): void
     {
-        $valid = preg_match('/^\d{1,11}(\.\d{1,3})?$/', $quantity) === 1;
-        if (!$valid || (float) $quantity <= 0) {
-            throw new InventoryException('inventory.invalid_quantity', 'La quantité doit être positive (3 décimales au plus).');
-        }
-    }
-
-    private function checkProduct(string $org, string $productId): void
-    {
-        $product = $this->products->findActive($org, $productId);
-        if ($product === null || $product->archived || !$product->isStockable()) {
-            throw new InventoryException('inventory.product_not_stockable', 'Article introuvable, archivé ou non stockable.');
+        try {
+            $product = $this->products->requireActiveStockable($org, $productId);
+            if (preg_match('/^\d{1,11}(?:\.\d{1,3})?$/D', $quantity) !== 1) {
+                throw new \InvalidArgumentException('La quantité doit avoir au plus 11 chiffres et 3 décimales.');
+            }
+            Quantity::parse($quantity, $product['allowedDecimals']);
+        } catch (InventoryDomainException $e) {
+            throw new InventoryException($e->errorCode, $e->getMessage());
+        } catch (\InvalidArgumentException $e) {
+            throw new InventoryException('inventory.invalid_quantity', $e->getMessage());
         }
     }
 
@@ -161,7 +158,7 @@ final class MovementService
     {
         $enough = DB::table('inventory_stock_levels')
             ->where('id', $levelId)
-           ->whereRaw('physical_qty - reserved_qty >= CAST(? AS numeric)', [$quantity])
+           ->whereRaw('ROUND(physical_qty - reserved_qty, 3) >= CAST(? AS numeric)', [$quantity])
             ->exists();
         if (!$enough) {
             throw new InventoryException('inventory.insufficient_stock', 'Stock disponible insuffisant.', 409);
@@ -175,7 +172,7 @@ final class MovementService
     {
         DB::statement(
            'INSERT INTO inventory_stock_levels (id, organization_id, product_id, warehouse_id, physical_qty, reserved_qty, created_at, updated_at)
-             VALUES (?, ?, ?, ?, 0, 0, now(), now())
+             VALUES (?, ?, ?, ?, 0, 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
              ON CONFLICT (organization_id, product_id, warehouse_id) DO NOTHING',
             [(string) Str::uuid(), $org, $productId, $warehouseId]
         );
@@ -192,12 +189,12 @@ final class MovementService
     private function changePhysical(string $levelId, string $delta): void
     {
         DB::update(
-            'UPDATE inventory_stock_levels SET physical_qty = physical_qty + CAST(? AS numeric), updated_at = now() WHERE id = ?',
+            'UPDATE inventory_stock_levels SET physical_qty = ROUND(physical_qty + CAST(? AS numeric), 3), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
             [$delta, $levelId]
         );
     }
 
-    private function record(string $org, string $productId, string $warehouseId, string $type, string $quantity, string $reason, ?string $sourceRef, string $key, string $hash, ?string $group, ?int $userId): StockMovement
+    private function record(string $org, string $productId, string $warehouseId, string $type, string $quantity, string $reason, ?string $sourceRef, ?string $key, string $hash, ?string $group, ?int $userId): StockMovement
     {
         return StockMovement::create([
             'organization_id' => $org,
