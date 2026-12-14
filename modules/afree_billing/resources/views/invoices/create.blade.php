@@ -1,8 +1,14 @@
 @extends('afree::layouts.app')
 @section('page_title', 'Nouvelle facture | Afree-ERP')
 @section('content')
-<p><a href="{{ route('billing.invoices.index') }}">← Retour aux factures</a></p>
+@if($canReadInvoices)
+    <p><a href="{{ route('billing.invoices.index') }}">← Retour aux factures</a></p>
+@endif
 <h1>Nouvelle facture</h1>
+
+@if(session('billing_draft_saved'))
+    <p role="status">Le brouillon a été enregistré.</p>
+@endif
 
 @if($errors->any())
     <ul style="color:#b00020">
@@ -28,7 +34,7 @@
                 <legend>Article {{ $i + 1 }}</legend>
                 <input name="lines[{{ $i }}][label]" value="{{ old("lines.$i.label") }}" placeholder="Libellé" aria-label="Libellé">
                 <input type="number" step="0.001" min="0.001" name="lines[{{ $i }}][quantity]" value="{{ old("lines.$i.quantity") }}" placeholder="Quantité" aria-label="Quantité">
-                <input type="number" step="1" min="0" name="lines[{{ $i }}][unit_price]" value="{{ old("lines.$i.unit_price") }}" placeholder="Prix unitaire (FCFA)" aria-label="Prix unitaire">
+                <input type="number" step="1" min="0" name="lines[{{ $i }}][unit_price]" value="{{ old("lines.$i.unit_price") }}" placeholder="Prix unitaire ({{ $currency }})" aria-label="Prix unitaire">
                 <input type="number" step="0.001" min="0" max="100" name="lines[{{ $i }}][tax_rate]" value="{{ old("lines.$i.tax_rate") }}" placeholder="Taxe %" aria-label="Taxe en %">
             </fieldset>
         @endfor

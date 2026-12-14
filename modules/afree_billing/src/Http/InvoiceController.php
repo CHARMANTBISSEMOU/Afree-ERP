@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Billing\Http;
 
+use Afree\Base\Tenancy\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ final class InvoiceController
         'cancelled' => 'Annulée',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request, OrganizationContext $context): View
     {
         $organization = $request->attributes->get('organization_id');
         $search = trim($request->string('q')->toString());
@@ -39,6 +40,7 @@ final class InvoiceController
             'statuses' => self::STATUSES,
             'search' => $search,
             'status' => $status,
+            'canCreateInvoice' => $context->permits((int) $request->user()->id, $organization, 'billing.invoice.create'),
         ]);
     }
 

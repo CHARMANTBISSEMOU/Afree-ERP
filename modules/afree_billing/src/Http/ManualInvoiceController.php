@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Afree\Billing\Http;
 
+use Afree\Base\Tenancy\OrganizationContext;
+use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Partners\Contracts\Services\CustomerQuery;
 use Afree\Partners\Contracts\Services\PartnerSearch;
 use Illuminate\Http\RedirectResponse;
@@ -17,16 +19,18 @@ use Throwable;
 /** Création manuelle d'une facture en brouillon, sans numéro. */
 final class ManualInvoiceController
 {
-    public function create(Request $request, PartnerSearch $partners): View
+    public function create(Request $request, PartnerSearch $partners, OrganizationProfileQuery $profiles, OrganizationContext $context): View
     {
         $organization = $request->attributes->get('organization_id');
 
         return view('billing::invoices.create', [
             'customers' => $partners->search($organization, '', 'customer', 100),
+            'currency' => $profiles->currencyFor($organization),
+            'canReadInvoices' => $context->permits((int) $request->user()->id, $organization, 'billing.invoice.read'),
         ]);
     }
 
-    public function store(Request $request, CustomerQuery $customers): RedirectResponse
+    public function store(Request $request, CustomerQuery $customers, OrganizationProfileQuery $profiles, OrganizationContext $context): RedirectResponse
     {
         $organization = $request->attributes->get('organization_id');
 
@@ -75,8 +79,9 @@ final class ManualInvoiceController
 
         $id = (string) Str::uuid();
         $address = $customer->billingAddress;
+        $currency = $profiles->currencyFor($organization);
 
-        DB::transaction(function () use ($request, $organization, $customer, $address, $lines, $subtotal, $tax, $id): void {
+        DB::transaction(function () use ($request, $organization, $customer, $address, $lines, $subtotal, $tax, $id, $currency): void {
             DB::table('billing_invoices')->insert([
                 'id' => $id,
                 'organization_id' => $organization,
@@ -86,7 +91,7 @@ final class ManualInvoiceController
                 'customer_name' => $customer->name,
                 'customer_tax_id' => $customer->taxId,
                 'customer_address' => $address ? trim($address->line1.', '.$address->city) : null,
-                'currency' => 'XAF',
+                'currency' => $currency,
                 'subtotal_amount' => $subtotal,
                 'tax_amount' => $tax,
                 'total_amount' => $subtotal + $tax,
@@ -102,6 +107,10 @@ final class ManualInvoiceController
             }
         });
 
-        return redirect()->route('billing.invoices.show', $id);
+        $response = $context->permits((int) $request->user()->id, $organization, 'billing.invoice.read')
+            ? redirect()->route('billing.invoices.show', $id)
+            : redirect()->route('billing.invoices.create');
+
+        return $response->with('billing_draft_saved', true);
     }
 }

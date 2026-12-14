@@ -7,6 +7,7 @@
   "dependencies": {
     "required": {
       "afree_base": "^1.0",
+      "afree_org": "^1.0",
       "afree_partners": "^1.0"
     }
   },
