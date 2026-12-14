@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Tests\Feature;
 
+use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Tests\Support\InventoryTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -51,18 +53,49 @@ final class MovementTest extends TestCase
         $this->assertSame(10.0, $balance($first));
 
         $post('issue', ['type' => 'issue', 'quantity' => '2'])->assertCreated();
-        $transfer = ['type' => 'transfer', 'quantity' => '3', 'to_warehouse_id' => $second];
+        $transfer = ['type' => 'transfer', 'quantity' => '2', 'to_warehouse_id' => $second];
+        $this->putJson('/api/v1/inventory/stock/threshold', [
+            'product_id' => $product, 'warehouse_id' => $first, 'alert_threshold' => '2',
+        ])->assertOk();
+        $events = [];
+        Event::listen(StockLevelLow::class, static function (StockLevelLow $event) use (&$events): void {
+            $events[] = $event;
+        });
+
+        DB::beginTransaction();
+        $post('rolled-back', $transfer)->assertCreated();
+        $this->assertSame([], $events);
+        DB::rollBack();
+        $this->assertSame([], $events);
+        $this->assertSame(8.0, $balance($first));
+
+        DB::beginTransaction();
         $moved = $post('transfer', $transfer)->assertCreated()->assertJsonCount(2, 'data')->json('data');
+        $this->assertSame([], $events);
+        DB::commit();
+        $this->assertCount(1, $events);
+        $this->assertSame($first, $events[0]->warehouseId);
+        $this->assertSame('2.000', $events[0]->availableQuantity);
+        $this->assertSame('2.000', $events[0]->alertThreshold);
         $post('transfer', $transfer)->assertCreated()->assertJsonPath('data.0.id', $moved[0]['id']);
+        $this->assertCount(1, $events);
+        $this->assertSame(6.0, $balance($first));
+        $this->assertSame(2.0, $balance($second));
+
+        $below = ['type' => 'issue', 'quantity' => '1'];
+        $post('below', $below)->assertCreated();
         $this->assertSame(5.0, $balance($first));
-        $this->assertSame(3.0, $balance($second));
-        $this->assertDatabaseCount('inventory_movements', 4);
+        $this->assertCount(2, $events);
+        $this->assertSame('1.000', $events[1]->availableQuantity);
+        $post('below', $below)->assertCreated();
+        $this->assertCount(2, $events);
+        $this->assertDatabaseCount('inventory_movements', 5);
         $this->getJson($url.'?warehouse_id='.$second)->assertOk()->assertJsonCount(1, 'data');
         $this->getJson($url.'?from=incorrect')->assertUnprocessable();
 
         $this->loginWithPermissions($org, ['inventory.stock.read']);
         $this->getJson($url)->assertOk();
         $post('denied', ['type' => 'issue', 'quantity' => '1'])->assertForbidden();
-        $this->assertDatabaseCount('inventory_movements', 4);
+        $this->assertDatabaseCount('inventory_movements', 5);
     }
 }

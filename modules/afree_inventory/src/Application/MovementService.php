@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Application;
 
+use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Domain\InventoryDomainException;
 use Afree\Inventory\Domain\Quantity;
 use Afree\Inventory\Domain\InventoryException;
@@ -45,6 +46,7 @@ final class MovementService
             $level = $this->lockLevel($org, $productId, $warehouseId);
             $this->checkAvailable($level->id, $quantity);
             $this->changePhysical($level->id, '-'.$quantity);
+            $this->signalLowStockCrossing($level);
 
             return $this->record($org, $productId, $warehouseId, 'issue', $quantity, $reason, $sourceRef, $key, $hash, null, $userId);
         });
@@ -75,6 +77,7 @@ final class MovementService
             $this->checkAvailable($levels[$fromId]->id, $quantity);
             $this->changePhysical($levels[$fromId]->id, '-'.$quantity);
             $this->changePhysical($levels[$toId]->id, $quantity);
+            $this->signalLowStockCrossing($levels[$fromId]);
 
             $group = (string) Str::uuid();
             $out = $this->record($org, $productId, $fromId, 'transfer_out', $quantity, $reason, $sourceRef, $key, $hash, $group, $userId);
@@ -192,6 +195,33 @@ final class MovementService
             'UPDATE inventory_stock_levels SET physical_qty = ROUND(physical_qty + CAST(? AS numeric), 3), updated_at = CURRENT_TIMESTAMP WHERE id = ?',
             [$delta, $levelId]
         );
+    }
+
+    private function signalLowStockCrossing(object $before): void
+    {
+        if ($before->alert_threshold === null) {
+            return;
+        }
+
+        $threshold = Quantity::fromDatabase($before->alert_threshold);
+        $reserved = Quantity::fromDatabase($before->reserved_qty);
+        $previous = Quantity::fromDatabase($before->physical_qty)->availableAfterReserving($reserved);
+        $physical = DB::table('inventory_stock_levels')->where('id', $before->id)->value('physical_qty');
+        $available = Quantity::fromDatabase($physical)->availableAfterReserving($reserved);
+
+        $reachesThreshold = !$previous->isLessThanOrEqual($threshold) && $available->isLessThanOrEqual($threshold);
+        // Some consumers define low stock strictly below the threshold.
+        $fallsBelowThreshold = !$previous->isLessThan($threshold) && $available->isLessThan($threshold);
+        if ($reachesThreshold || $fallsBelowThreshold) {
+            // The public StockLevelLow contract defers publication until the outer commit.
+            event(new StockLevelLow(
+                organizationId: $before->organization_id,
+                productId: $before->product_id,
+                warehouseId: $before->warehouse_id,
+                availableQuantity: $available->toDatabase(),
+                alertThreshold: $threshold->toDatabase(),
+            ));
+        }
     }
 
     private function record(string $org, string $productId, string $warehouseId, string $type, string $quantity, string $reason, ?string $sourceRef, ?string $key, string $hash, ?string $group, ?int $userId): StockMovement
