@@ -27,6 +27,7 @@
     if (!template) return;
     const stage = scene.querySelector('.afree-bird-stage');
     const toggle = document.querySelector('[data-bird-toggle]');
+    const once = scene.hasAttribute('data-bird-once');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
     const colors = [
@@ -36,7 +37,7 @@
         ['#9e5144','#d39168','#523637'],
         ['#526d99','#9c849e','#304058'],
     ];
-    let paused=false, timer=0;
+    let paused=false, played=false, timer=0;
     try { paused = localStorage.getItem('afree-birds-paused') === '1'; } catch {}
 
     function clear() {
@@ -45,10 +46,11 @@
         stage.replaceChildren();
     }
     function schedule(ms) {
-        if (!paused && !reduce.matches && !document.hidden) timer=window.setTimeout(flock,ms);
+        if (!(once && played) && !paused && !reduce.matches && !document.hidden) timer=window.setTimeout(flock,ms);
     }
     function flock() {
-        if (paused || reduce.matches || document.hidden) return;
+        if ((once && played) || paused || reduce.matches || document.hidden) return;
+        played=true;
         const width=document.documentElement.clientWidth;
         const height=window.innerHeight;
         const rail=width>760 ? (document.querySelector('.shell>.rail')?.getBoundingClientRect().width ?? 0) : 0;
@@ -64,7 +66,7 @@
         for (let i=0;i<count;i++) {
             const bird=template.content.firstElementChild.cloneNode(true);
             const color=colors[Math.floor(Math.random()*colors.length)];
-            const duration=timings.duration+Math.round(between(-800,1700));
+            const duration=once ? Math.round(between(2850,3350)) : timings.duration+Math.round(between(-800,1700));
 
             const dx=(i%columns-(columns-1)/2)*(size*.62)+between(-6,6);
             const dy=(Math.floor(i/columns)-(count>columns ?.5 : 0))*(size*.42)+between(-11,10);
@@ -85,7 +87,7 @@
             Object.entries(props).forEach(([key,value])=>bird.style.setProperty(key,value));
             birds.append(bird);
             last=Math.max(last,duration+delay);
-            delay+=Math.round(between(270,620));
+            delay+=once ? 90 : Math.round(between(270,620));
         }
         stage.replaceChildren(birds);
         timer=window.setTimeout(()=>{stage.replaceChildren(); schedule(timings.rest);},last);
@@ -96,7 +98,7 @@
             toggle.hidden=reduce.matches;
             toggle.textContent=paused ? 'Reprendre les animations du décor' : 'Mettre en pause les animations du décor';
         }
-        schedule(Math.round(between(500,1600)));
+        schedule(once ? 200 : Math.round(between(500,1600)));
     }
     toggle?.addEventListener('click',()=>{
         paused=!paused;

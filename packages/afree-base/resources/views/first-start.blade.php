@@ -19,8 +19,8 @@
     <form method="post" action="{{ route('afree.first-start.create') }}">
       @csrf
       <label for="workspace">Identifiant de l’entreprise</label>
-      <input id="workspace" name="workspace" value="{{ old('workspace') }}" placeholder="papeterie" aria-describedby="workspace-help" required>
-      <small id="workspace-help">De 2 à 61 caractères : commencez par une lettre minuscule et utilisez des lettres minuscules, chiffres ou tirets.</small>
+      <input id="workspace" name="workspace" value="{{ old('workspace') }}" placeholder="Papeterie-Centre" aria-describedby="workspace-help" minlength="2" maxlength="61" required>
+      <small id="workspace-help">De 2 à 61 caractères. Commencez par une lettre, puis utilisez des lettres, des chiffres ou des tirets.</small>
       <label for="name">Votre nom</label>
       <input id="name" name="name" value="{{ old('name') }}" autocomplete="name" maxlength="120" required>
       <label for="email">Votre adresse e-mail de connexion</label>
@@ -36,6 +36,7 @@
   </div>
 </div>
 <style>
+  .login-art-panel .erp-art-note { animation-iteration-count:1; }
   .password-feedback { display:block; margin:.25rem 0 .8rem; }
   .password-feedback [aria-hidden] { display:inline-block; min-width:1em; font-weight:800; }
   .password-feedback[data-state="invalid"] { color:#a4262c; }

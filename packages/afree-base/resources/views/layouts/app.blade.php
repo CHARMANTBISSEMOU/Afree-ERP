@@ -185,11 +185,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </main>
 </div></div>
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a><button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a>@unless(request()->routeIs('afree.first-start'))<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>@endunless</header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endif
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a><button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a>@unless(request()->routeIs('afree.first-start'))<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>@endunless</header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endauth
 </body></html>
