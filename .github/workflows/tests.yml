@@ -49,13 +49,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: afree_erp_test
+          POSTGRES_DB: afree_m03_test_ci
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d afree_erp_test"
+          --health-cmd "pg_isready -U postgres -d afree_m03_test_ci"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -66,7 +66,7 @@ jobs:
       DB_CONNECTION: pgsql
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
-      DB_DATABASE: afree_erp_test
+      DB_DATABASE: afree_m03_test_ci
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
     steps:
