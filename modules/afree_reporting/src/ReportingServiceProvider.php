@@ -14,6 +14,12 @@ use Afree\Reporting\Infrastructure\Alert\DatabaseAlertRuleSettingRepository;
 use Afree\Reporting\Listeners\RecordPaymentReceived;
 use Afree\Reporting\Listeners\RecordStockLevelLow;
 use Afree\Reporting\Testing\FakePaymentReceived;
+use Afree\Reporting\Listeners\RecordOrderValidated;
+use Afree\Reporting\Testing\FakeOrderValidated;
+use Afree\Reporting\Listeners\RecordInvoiceIssued;
+use Afree\Reporting\Testing\FakeInvoiceIssued;
+use Afree\Reporting\Listeners\RecordStockMovementRecorded;
+use Afree\Reporting\Testing\FakeStockMovementRecorded;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -45,6 +51,9 @@ final class ReportingServiceProvider extends ServiceProvider
         // Recette uniquement : aucun evenement reel de Facturation ne sera simule en production.
         if ($this->app->environment('testing')) {
             Event::listen(FakePaymentReceived::class, RecordPaymentReceived::class);
+            Event::listen(FakeOrderValidated::class, RecordOrderValidated::class);
+            Event::listen(FakeInvoiceIssued::class, RecordInvoiceIssued::class);
+            Event::listen(FakeStockMovementRecorded::class, RecordStockMovementRecorded::class);
         }
 
         // Routes chargées dans boot(), comme le module Partenaires : elles passent avant la route générique d'aperçu du socle.
