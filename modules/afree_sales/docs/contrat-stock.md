@@ -7,7 +7,7 @@ Ce document décrit le socle de liaison utilisé par le **Groupe 5 (Ventes)** po
 - Ventes ne lit ni ne modifie jamais les tables `inventory_*` ou `catalog_*`.
 - Tous les appels passent par le port `Afree\Sales\Contracts\Services\StockBridge`.
 - Dès que `afree_inventory` (`StockReservationGateway`, `StockQuery`) et `afree_catalog` (`ProductQuery`) sont enregistrés dans le conteneur Laravel, `SalesServiceProvider` branche automatiquement `ModuleStockAdapter`.
-- En environnement `local` ou `testing` sans `afree_inventory`, `SalesServiceProvider` bascule sur `SimulatedStockBridge` pour permettre les tests isolés.
+- Sans Stocks ou Catalogue raccordé, le module refuse la réservation. Les tests isolés instancient explicitement SimulatedStockBridge.
 
 ## 2. Correspondance avec les contrats réels (`afree_inventory` & `afree_catalog`)
 
