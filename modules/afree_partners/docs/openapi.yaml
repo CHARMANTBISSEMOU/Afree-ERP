@@ -306,7 +306,7 @@ paths:
     parameters:
         - { $ref: '#/components/parameters/partner' }
     get:
-      operationId: listAddresss
+      operationId: listAddresses
       summary: Lister les adresses d'une fiche
       description: Droit `read` sur l'un des rôles de la fiche (client ou fournisseur).
       responses:
