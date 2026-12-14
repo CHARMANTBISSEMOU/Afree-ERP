@@ -24,7 +24,7 @@ final class RecordInvoiceIssued
                 return;
             }
         }
-
+        // Le vrai événement nomme le montant totalAmount, le fictif amount.
         $amount = $real ? $event->totalAmount : $event->amount;
 
         // La trace et le fait réussissent ensemble ou échouent ensemble.

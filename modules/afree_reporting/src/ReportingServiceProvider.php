@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Reporting;
 
+use Afree\Billing\Contracts\Events\InvoiceIssued;
 use Afree\Billing\Contracts\Events\PaymentReceived;
 use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Reporting\Console\SyncReportingPermissions;
@@ -46,6 +47,10 @@ final class ReportingServiceProvider extends ServiceProvider
 
         if (class_exists(PaymentReceived::class)) {
             Event::listen(PaymentReceived::class, RecordPaymentReceived::class);
+        }
+
+        if (class_exists(InvoiceIssued::class)) {
+            Event::listen(InvoiceIssued::class, RecordInvoiceIssued::class);
         }
 
         // Recette uniquement : aucun evenement reel de Facturation ne sera simule en production.
