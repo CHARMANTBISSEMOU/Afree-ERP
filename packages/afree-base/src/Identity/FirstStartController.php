@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Afree\Base\Identity;
 
+use Afree\Base\Modules\ManifestRegistry;
+use Afree\Base\Modules\SyncModulePermissions;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,6 +85,8 @@ final class FirstStartController
                 $permission = DB::table('base_permissions')->where('code', $code)->value('id');
                 DB::table('base_role_permissions')->insertOrIgnore(['role_id' => $role, 'permission_id' => $permission]);
             }
+
+            SyncModulePermissions::sync(app(ManifestRegistry::class), base_path('modules'));
 
             return [$user, $organization];
         });

@@ -5,8 +5,8 @@ Le module `afree_catalog` requiert `afree_base ^1.0`. Les huit migrations prépa
 ## Installation et droits
 
 1. Depuis le clone de recette, configurez une **base dédiée** et exécutez `php artisan migrate`, puis `php artisan afree:modules:list`.
-2. Depuis **Extensions**, installez **Catalogue**. Le socle donne au rôle administrateur le droit de visibilité `afree.modules.afree_catalog.read`. Une fois le droit catalog.product.read attribué (étape suivante), le menu **Produits et services** ouvre `/espace/afree_catalog/produits`. Les onglets internes ouvrent les Services et les Paramètres. Le raccourci `/espace/afree_catalog/nouveau-produit` est raccordé.
-3. Enregistrez les droits par `php artisan catalog:permissions`. Attribuez explicitement les droits voulus à un rôle existant. Les rôles du socle sont partagés par l’ensemble des entreprises de la base. Exemple pour un administrateur de recette :
+2. Depuis **Extensions**, installez **Catalogue**. Le premier administrateur reçoit les droits déclarés au démarrage. Le menu **Produits et services** ouvre `/espace/afree_catalog/produits`. Les autres rôles ont besoin des droits Catalogue correspondants.
+3. Sur un espace déjà créé, appliquez les migrations avec `php artisan migrate` pour compléter les droits Catalogue du rôle administrateur. Pour attribuer explicitement des droits à un autre rôle, utilisez la commande ci-dessous en adaptant le rôle et les droits :
 
 ```powershell
 php artisan catalog:permissions --role=admin --grant=catalog.product.read --grant=catalog.product.create --grant=catalog.product.update --grant=catalog.product.archive --grant=catalog.price.update --grant=catalog.category.manage --grant=catalog.unit.manage --grant=catalog.taxrate.manage
