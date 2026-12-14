@@ -72,14 +72,14 @@ final class PurchaseOrder extends Model
 
     protected static function booted(): void
     {
-        static::updating(function (self $order): void {
+        self::updating(function (self $order): void {
             $raw = $order->getRawOriginal('status');
             if (is_string($raw) && in_array($raw, [PurchaseOrderStatus::Received->value, PurchaseOrderStatus::Cancelled->value], true)) {
                 throw new LogicException('Une commande reçue ou annulée est figée.');
             }
         });
 
-        static::deleting(function (): void {
+        self::deleting(function (): void {
             throw new LogicException('Une commande fournisseur ne se supprime pas : annulez-la.');
         });
     }
