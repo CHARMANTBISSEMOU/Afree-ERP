@@ -36,6 +36,9 @@ Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.
     Route::post('/commandes/{orderId}/valider', [\Afree\Sales\Http\Controllers\OrderController::class, 'validateOrder'])
         ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.validate')
         ->whereUuid('orderId')->name('orders.validate');
+    Route::post('/commandes/{orderId}/annuler', [\Afree\Sales\Http\Controllers\OrderController::class, 'cancelOrder'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.cancel')
+        ->whereUuid('orderId')->name('orders.cancel');
 });
 // === fin Membre 2 ===
 
