@@ -47,6 +47,28 @@ final class Quote
         return new self($id, $organizationId, $number, $customer, $issuedOn, $validUntil, QuoteStatus::Draft, $currency, $lines, self::totalsOf($lines), $notes);
     }
 
+    /**
+     * Reconstitue un devis lu en base. Aucune règle de transition n'est rejouée.
+     *
+     * @param list<PricedQuoteLine> $lines
+     */
+    public static function restore(
+        string $id,
+        string $organizationId,
+        string $number,
+        CustomerSnapshot $customer,
+        DateTimeImmutable $issuedOn,
+        DateTimeImmutable $validUntil,
+        QuoteStatus $status,
+        string $currency,
+        array $lines,
+        ?string $notes,
+        ?DateTimeImmutable $acceptedAt,
+        ?DateTimeImmutable $refusedAt,
+    ): self {
+        return new self($id, $organizationId, $number, $customer, $issuedOn, $validUntil, $status, $currency, $lines, self::totalsOf($lines), $notes, $acceptedAt, $refusedAt);
+    }
+
     /** @param list<PricedQuoteLine> $lines */
     public function replaceContent(DateTimeImmutable $issuedOn, DateTimeImmutable $validUntil, array $lines, ?string $notes): void
     {

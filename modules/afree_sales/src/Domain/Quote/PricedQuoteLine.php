@@ -19,5 +19,6 @@ final readonly class PricedQuoteLine
         public string $quantity,
         public string $discountPercent,
         public QuoteLineTotals $totals,
+        public ?string $lineId = null, // renseigné quand la ligne vient de la base
     ) {}
 }

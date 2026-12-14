@@ -7,7 +7,7 @@ namespace Afree\Sales\Application;
 use Afree\Catalog\Contracts\Services\PriceResolver;
 use Afree\Catalog\Contracts\Services\ProductQuery;
 use Afree\Catalog\Contracts\Services\UnitQuery;
-use Afree\Sales\Domain\Quote\Decimal;
+use Afree\Sales\Domain\Quote\Money;
 use Afree\Sales\Domain\Quote\PricedQuoteLine;
 use Afree\Sales\Domain\Quote\QuoteCalculator;
 use Afree\Sales\Domain\Quote\QuoteLineException;
@@ -20,9 +20,6 @@ use DateTimeImmutable;
  */
 final class QuoteLinePricer
 {
-    /** Décimales de la plus petite unité par devise (défaut : 2). */
-    private const CURRENCY_DECIMALS = ['XAF' => 0, 'XOF' => 0, 'JPY' => 0];
-
     public function __construct(
         private readonly ProductQuery $products,
         private readonly PriceResolver $prices,
@@ -54,9 +51,8 @@ final class QuoteLinePricer
             throw QuoteLineException::currencyMismatch($expectedCurrency, $price->currency);
         }
 
-        $decimals = self::CURRENCY_DECIMALS[$price->currency] ?? 2;
         // Prix lu avec 4 décimales, puis arrondi (demi supérieur) à la plus petite unité de la devise.
-        $unitPriceMinor = Decimal::divRound(Decimal::parse($price->unitPriceExclTax, 4, 'prix'), 10 ** (4 - $decimals));
+        $unitPriceMinor = Money::toMinor($price->unitPriceExclTax, $price->currency);
 
         $totals = $this->calculator->line(new QuoteLineInput($unitPriceMinor, $quantity, $discountPercent, $price->taxRate));
         $unit = $this->units->findUnit($organizationId, $product->unitId);
