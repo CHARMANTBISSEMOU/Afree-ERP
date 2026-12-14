@@ -98,6 +98,29 @@ final class AttendanceCorrectionApiTest extends TestCase
         $this->assertSame(0, DB::table('hr_attendance_corrections')->count());
     }
 
+    public function test_overlap_is_refused_without_changing_the_record_or_audit_and_adjacent_times_are_allowed(): void
+    {
+        $org = $this->organization();
+        $employee = (string) Str::uuid();
+        $first = $this->service()->checkIn($org, $employee, $this->utc('2026-01-05 08:00'));
+        $this->service()->checkOut($org, $employee, $this->utc('2026-01-05 09:00'));
+        $this->service()->checkIn($org, $employee, $this->utc('2026-01-05 10:00'));
+        $this->service()->checkIn($org, (string) Str::uuid(), $this->utc('2026-01-05 09:30'));
+        $this->actAs($this->memberWith($org, ['hr.attendance.correct']), $org);
+        $url = '/api/v1/hr/attendance/'.$first->id;
+
+        $this->patchJson($url, ['check_out_at' => '2026-01-05T10:01:00Z', 'reason' => 'Correction'])
+            ->assertConflict()->assertJsonPath('code', 'hr.attendance.overlap');
+        $this->assertDatabaseCount('hr_attendance_corrections', 0);
+        $this->assertSame('09:00', $first->fresh()->check_out_at->format('H:i'));
+
+        $this->patchJson($url, ['check_out_at' => '2026-01-05T11:00:00+01:00', 'reason' => 'Correction'])
+            ->assertOk()->assertJsonPath('data.check_out_at', '2026-01-05T10:00:00Z');
+        $this->assertDatabaseCount('hr_attendance_corrections', 1);
+        $this->assertSame('10:00', $first->fresh()->check_out_at->format('H:i'));
+    }
+
+
     public function test_a_reason_is_required(): void
     {
         $org = $this->organization();

@@ -31,6 +31,46 @@ components:
       properties:
         message: {type: string}
 paths:
+  /attendance/{record}:
+    patch:
+      operationId: correctAttendance
+      summary: Corriger les heures d’un pointage et enregistrer le motif
+      description: Exige hr.attendance.correct. Les heures omises sont conservées.
+      parameters:
+        - {name: record, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              anyOf:
+                - required: [check_in_at]
+                - required: [check_out_at]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 500}
+                check_in_at: {type: string, format: date-time}
+                check_out_at: {type: string, format: date-time}
+      responses:
+        '200': {description: Pointage corrigé}
+        '401': {description: Authentification requise}
+        '403': {description: Permission hr.attendance.correct requise}
+        '404': {description: Pointage introuvable dans l’organisation active}
+        '409': {description: Chevauchement avec un autre pointage du salarié}
+        '422': {description: Heures ou motif invalides}
+  /attendance/{record}/corrections:
+    get:
+      operationId: listAttendanceCorrections
+      summary: Consulter les corrections d’un pointage
+      description: Exige hr.attendance.correct. Retourne les anciennes et nouvelles valeurs, le motif, l’auteur et la date.
+      parameters:
+        - {name: record, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Historique des corrections}
+        '401': {description: Authentification requise}
+        '403': {description: Permission hr.attendance.correct requise}
+        '404': {description: Pointage introuvable dans l’organisation active}
   /employees:
     get:
       summary: Lister, rechercher et filtrer les employés
