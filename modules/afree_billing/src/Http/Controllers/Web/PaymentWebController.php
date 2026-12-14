@@ -126,7 +126,7 @@ final class PaymentWebController
         $methods = RecordPayment::ensureDefaultMethods($organizationId);
         $openInvoices = BillingInvoice::query()
             ->where('organization_id', $organizationId)
-            ->whereIn('status', ['issued', 'partially_paid'])
+            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
             ->withSum('allocations', 'amount')
             ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END ASC')
             ->orderBy('due_date')
@@ -264,7 +264,7 @@ final class PaymentWebController
                 ->where('organization_id', $organizationId)
                 ->where('customer_id', $summary->customerId)
                 ->where('currency', $summary->currency)
-                ->whereIn('status', ['issued', 'partially_paid'])
+                ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
                 ->withSum('allocations', 'amount')
                 ->when($alreadyAllocatedInvoiceIds !== [], static function ($q) use ($alreadyAllocatedInvoiceIds): void {
                     $q->whereNotIn('id', $alreadyAllocatedInvoiceIds);

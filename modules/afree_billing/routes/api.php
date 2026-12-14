@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Billing\Http\Controllers\Api\InvoiceApiController;
+use Afree\Billing\Http\Controllers\Api\CreditNoteApiController;
 use Afree\Billing\Http\Controllers\Api\PaymentApiController;
 use Afree\Billing\Http\Controllers\Api\ReceivablesApiController;
 use Afree\Billing\Http\InvoiceController;
@@ -35,6 +36,10 @@ Route::middleware([
         ->whereUuid('invoice')
         ->middleware([RequireActiveOrganization::class.':billing.invoice.cancel', 'throttle:30,1'])
         ->name('invoices.cancel');
+    Route::post('invoices/{invoice}/credit-notes', [CreditNoteApiController::class, 'store'])
+        ->whereUuid('invoice')
+        ->middleware([RequireActiveOrganization::class.':billing.creditnote.create', 'throttle:30,1'])
+        ->name('invoices.credit-notes.store');
 
     Route::middleware(RequireActiveOrganization::class.':billing.payment.read')->group(function (): void {
         Route::get('payments', [PaymentApiController::class, 'index'])->name('payments.index');
