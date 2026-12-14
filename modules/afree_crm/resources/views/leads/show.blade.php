@@ -7,6 +7,7 @@
 <div class="breadcrumb"><a href="{{ route('crm.leads.index') }}">{{ __('crm::crm.leads.index_title') }}</a> / {{ $lead->name }}</div>
 <header class="crm-show-head"><div><div class="eyebrow">{{ __('crm::crm.common.eyebrow') }}</div><h1>{{ $lead->name }}</h1><p><span class="pill">{{ __('crm::crm.leads.statuses.'.$lead->status) }}</span></p></div>
     <div class="crm-contact-actions" style="margin-top:0">
+    @if($canReadOpportunities)<a class="btn secondary" href="{{ route('crm.opportunities.index', ['prospect' => $lead->id]) }}">{{ __('crm::crm.opportunities.index_title') }}</a>@endif
     @if($canUpdate)<a class="btn" href="{{ route('crm.leads.edit', $lead->id) }}">{{ __('crm::crm.leads.edit_action') }}</a>@endif
     @if($canConvert && $lead->converted_partner_id === null && $lead->status === 'qualified')<a class="btn" href="{{ route('crm.leads.conversion', $lead->id) }}">{{ __('crm::crm.conversion.action') }}</a>@endif
     </div>

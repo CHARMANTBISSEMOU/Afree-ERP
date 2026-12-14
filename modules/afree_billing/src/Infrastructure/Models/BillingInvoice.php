@@ -31,6 +31,8 @@ final class BillingInvoice extends Model
             'total_amount' => 'integer',
             'issue_date' => 'date:Y-m-d',
             'due_date' => 'date:Y-m-d',
+            'issued_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 

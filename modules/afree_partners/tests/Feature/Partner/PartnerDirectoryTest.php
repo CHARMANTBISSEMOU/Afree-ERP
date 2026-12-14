@@ -7,8 +7,15 @@ namespace Afree\Partners\Tests\Feature\Partner;
 use Afree\Partners\Domain\Partner\Partner;
 use Afree\Partners\Tests\Support\PartnersTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
+/**
+ * Vérifie les annuaires web : rôle, organisation, état, droits et affichage des coordonnées contextuelles.
+ *
+ * Concepts POO : hérite de `TestCase` et réutilise les traits Laravel et le trait des préparatifs partagés.
+ */
 final class PartnerDirectoryTest extends TestCase
 {
     use PartnersTestHelpers, RefreshDatabase;
@@ -33,6 +40,33 @@ final class PartnerDirectoryTest extends TestCase
         $this->actAs($this->memberWith($org, ['partners.supplier.read', 'partners.supplier.create']), $org);
         $this->get(route('partners.suppliers.index'))->assertOk()->assertSee('Fournisseur papier')
             ->assertSee('Ajouter un fournisseur')->assertDontSee('Ajouter un client');
+    }
+
+    public function test_an_outdated_contacts_schema_explains_refusal_and_keeps_lists_available(): void
+    {
+        $org = $this->organization();
+        $this->actAs($this->memberWith($org, $this->allPartnerPermissions()), $org);
+        Schema::table('partners_partners', static function (Blueprint $table): void {
+            $table->renameColumn('customer_billing_email', 'ancien_courriel_facturation');
+        });
+
+        try {
+            $this->get(route('partners.customers.index'))->assertOk();
+            $this->get(route('partners.customers.create'))->assertStatus(503)
+                ->assertSee('Une mise à jour de la base de données est nécessaire.')
+                ->assertDontSee('SQLSTATE');
+            $this->postJson(route('partners.customers.store'), [
+                'kind' => 'company', 'name' => 'Librairie de recette', 'is_customer' => true,
+            ])->assertStatus(503)->assertHeader('Content-Type', 'application/problem+json');
+            $this->assertDatabaseMissing('partners_partners', ['name' => 'Librairie de recette']);
+
+            $reader = $this->memberWith($org, ['partners.customer.read']);
+            $this->actAs($reader, $org)->get(route('partners.customers.create'))->assertForbidden();
+        } finally {
+            Schema::table('partners_partners', static function (Blueprint $table): void {
+                $table->renameColumn('ancien_courriel_facturation', 'customer_billing_email');
+            });
+        }
     }
 
     public function test_creation_keeps_only_the_contextual_contact_and_shows_the_record(): void

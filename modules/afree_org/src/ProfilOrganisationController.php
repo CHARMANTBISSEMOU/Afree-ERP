@@ -44,13 +44,17 @@ final class ProfilOrganisationController
             'raison_sociale','numero_identification','adresse','pays','ville','courriel','telephone',
             'devise','latitude','longitude','fichier_logo_id','modifie_le',
         ]);
+        $lifecycle = app(ModuleLifecycle::class);
         $links = [];
-        foreach (app(ModuleLifecycle::class)->visible($uid, $org) as $id => $module) {
+        foreach ($lifecycle->visible($uid, $org) as $id => $module) {
             foreach ($module['preview']['extensions']['afree_org'] ?? [] as $target) {
                 if (isset($module['preview']['tabs'][$target])) {
                     $links[] = ['label'=>$module['preview']['tabs'][$target], 'url'=>route('afree.module.page', [$id,$target])];
                 }
             }
+        }
+        foreach (app(\Afree\Base\Ui\UiExtensionRegistry::class)->extensionsFor('organization.profile.tabs', $uid, $org, $lifecycle->activeModuleIds($org)) as $ext) {
+            $links[] = ['id' => $ext->id, 'label' => $ext->label, 'url' => $ext->url()];
         }
         return view('org::profil', [
             'outils' => $links,

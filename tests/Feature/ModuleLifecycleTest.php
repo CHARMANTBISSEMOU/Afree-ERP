@@ -36,7 +36,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->post('/modules/'.$id.'/installer')->assertRedirect('/modules/'.$id.'/prete')->assertSessionHasNoErrors();
         $this->get('/modules/'.$id.'/prete')->assertOk()->assertSee('Ouvrir l’extension')->assertSee('Fermer');
     }
-    private function grantCatalogToAdmin(string ...$codes): void
+    private function grantToAdmin(string ...$codes): void
     {
         $role = DB::table('base_roles')->where('code', 'admin')->value('id');
         foreach ($codes as $code) {
@@ -57,7 +57,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($org,true))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertSee('Télécharger les extensions')->assertSee('/espace/afree_org',false);
         $this->get('/modules')->assertOk()->assertSee('/modules/afree_catalog',false)->assertDontSee('/modules/afree_org',false);
-        $this->get('/espace/afree_org')->assertOk();
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk();
         $this->post('/modules/afree_org/installer')->assertForbidden();
         $this->get('/modules/afree_org/desinstaller')->assertForbidden();
         $this->post('/modules/afree_org/desinstaller')->assertForbidden();
@@ -72,11 +72,11 @@ final class ModuleLifecycleTest extends TestCase
             $this->get('/accueil')->assertOk()->assertDontSee('/espace/afree_catalog/produits', false);
             $this->get('/espace/afree_catalog/produits')->assertForbidden();
             $this->get('/espace/afree_catalog/nouveau-produit')->assertForbidden();
-            $this->grantCatalogToAdmin('catalog.product.read');
+            $this->grantToAdmin('catalog.product.read');
             $this->get('/accueil')->assertOk()->assertSee('/espace/afree_catalog/produits', false);
             $this->get('/espace/afree_catalog/produits')->assertOk()->assertSee('<h1>Produits</h1>', false);
             $this->get('/espace/afree_catalog/nouveau-produit')->assertForbidden();
-            $this->grantCatalogToAdmin('catalog.product.create');
+            $this->grantToAdmin('catalog.product.create');
             $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Nouveau produit</h1>', false);
         } else {
             $this->get('/espace/afree_catalog/nouveau-produit')->assertOk()->assertSee('<h1>Ajouter un produit</h1>', false);
@@ -91,6 +91,29 @@ final class ModuleLifecycleTest extends TestCase
         $this->install('afree_catalog');
         $this->assertDatabaseCount('base_module_previews',1);
     }
+    public function test_catalogue_preview_only_offers_actions_available_to_the_current_role(): void
+    {
+        $org = $this->org();
+        $this->actingAs($this->member($org, true))->withSession(['organization_id' => $org]);
+        $this->install('afree_catalog');
+
+        $this->get('/espace/afree_catalog')->assertOk()
+            ->assertSee('Demandez les droits Catalogue correspondants')
+            ->assertDontSee(route('catalog.products.index'), false);
+        $this->get('/espace/afree_catalog/produits')->assertForbidden();
+
+        $this->grantToAdmin('catalog.product.read');
+        $this->get('/espace/afree_catalog')->assertOk()
+            ->assertSee(route('catalog.products.index'), false)
+            ->assertDontSee(route('catalog.special-prices.index'), false);
+        $this->get('/espace/afree_catalog/produits')->assertOk();
+        $this->get('/espace/afree_catalog/tarifs-speciaux')->assertForbidden();
+
+        $this->grantToAdmin('catalog.price.update');
+        $this->get('/espace/afree_catalog')->assertOk()
+            ->assertSee(route('catalog.special-prices.index'), false);
+    }
+
     public function test_home_prompts_only_authorized_users_before_first_extension(): void
     {
         $org=$this->org();
@@ -142,13 +165,29 @@ final class ModuleLifecycleTest extends TestCase
         $entries=app(ModuleLifecycle::class)->entries($org);
         $this->assertCount(10,$entries);
         if (\Illuminate\Support\Facades\Route::has('catalog.products.index')) {
-            $this->grantCatalogToAdmin('catalog.product.read', 'catalog.product.create', 'catalog.price.update', 'catalog.category.manage', 'catalog.unit.manage', 'catalog.taxrate.manage');
+            $this->grantToAdmin('catalog.product.read', 'catalog.product.create', 'catalog.price.update', 'catalog.category.manage', 'catalog.unit.manage', 'catalog.taxrate.manage');
+        }
+        if (\Illuminate\Support\Facades\Route::has('reporting.alerts.index')) {
+            $this->get(route('reporting.alerts.index'))->assertForbidden();
+            $this->grantToAdmin('reporting.alert.read');
+        }
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
+            $this->get(route('billing.invoices.index'))->assertForbidden();
+            $this->grantToAdmin('billing.invoice.read');
         }
         foreach ($entries as $key=>$module) {
             $this->assertSame('active',$module['state']);
-            foreach (array_keys($module['preview']['tabs']) as $slug) { $this->get('/espace/'.$key.'/'.$slug)->assertOk(); }
+            foreach (array_keys($module['preview']['tabs']) as $slug) {
+                $response = $this->get('/espace/'.$key.'/'.$slug);
+                if ($key === 'afree_org' && $slug === 'apercu-du-profil') {
+                    $response->assertRedirectToRoute('organisation.profil.voir');
+                    $this->get(route('organisation.profil.voir'))->assertOk();
+                } else {
+                    $response->assertOk();
+                }
+            }
         }
-        $this->get('/espace/afree_org')->assertSee('/espace/afree_partners/clients',false);
+        $this->followingRedirects()->get('/espace/afree_org')->assertSee('/espace/afree_partners/clients',false);
         $this->get('/espace/afree_billing/creer-facture')->assertOk()->assertSee('<h1>Créer une facture</h1>',false);
         $this->get('/modules/afree_partners/desinstaller')->assertOk()->assertSee('/modules/afree_billing/desinstaller',false)->assertSee('Tout désinstaller');
         $stamp=$this->stamp($org,'afree_partners');
@@ -161,7 +200,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/espace/afree_billing')->assertNotFound();
         $this->get('/espace/afree_catalog')->assertOk();
         $this->get('/espace/afree_hr')->assertOk();
-        $this->get('/espace/afree_org')->assertOk()->assertDontSee('/espace/afree_partners/clients',false);
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk()->assertDontSee('/espace/afree_partners/clients',false);
         $this->assertDatabaseHas('base_module_previews',['organization_id'=>$org,'module_id'=>'afree_billing']);
     }
     public function test_permission_and_tenant_boundary_apply_to_menu_and_direct_routes(): void
@@ -179,7 +218,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($other)->withSession(['organization_id'=>$b]);
         $this->get('/espace/afree_catalog')->assertNotFound();
         $this->get('/accueil')->assertDontSee('/espace/afree_catalog',false);
-        $this->get('/espace/afree_org')->assertOk();
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk();
         $this->assertDatabaseMissing('base_module_installations',['organization_id'=>$b]);
     }
     public function test_dashboard_navigation_and_pdf_follow_access_permissions(): void
@@ -188,10 +227,21 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($org,true))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertSee('<h1>Accueil</h1>',false)->assertDontSee('50 000 FCFA');
         app(ModuleLifecycle::class)->enablePreviews($org);
+        $personnel = '/espace/afree_hr/personnel';
+        if (\Illuminate\Support\Facades\Route::has('hr.employees.index')) {
+            $personnel = route('hr.employees.index');
+            $this->get($personnel)->assertForbidden();
+            $this->grantToAdmin('hr.employee.read');
+        }
         $this->get('/accueil')->assertOk()->assertSee('<h1>Tableau de bord</h1>',false)
             ->assertSee('30 000 FCFA')->assertSee('/espace/afree_billing/creer-facture',false)
-            ->assertSee('/espace/afree_partners/clients',false)->assertSee('/espace/afree_hr/personnel',false);
-        $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Générer le PDF d’exemple')->assertSee('EX-001');
+            ->assertSee('/espace/afree_partners/clients',false)->assertSee($personnel,false);
+        if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
+            $this->grantToAdmin('billing.invoice.read');
+            $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('<h1>Factures</h1>', false);
+        } else {
+            $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('Générer le PDF d’exemple')->assertSee('EX-001');
+        }
         $pdf=$this->get('/espace/afree_billing/factures/exemple-pdf')->assertOk()->assertHeader('Content-Type','application/pdf');
         $this->assertStringStartsWith('%PDF-1.4',$pdf->getContent());
         $this->assertStringContainsString('30 000 FCFA',$pdf->getContent());

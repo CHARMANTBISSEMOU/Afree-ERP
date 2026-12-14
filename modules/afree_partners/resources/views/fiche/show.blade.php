@@ -1,4 +1,5 @@
-{{-- Fiche partenaire (tâche A4). Les onglets Contacts / Adresses (M2-B) et l'alerte doublons (M2-D)
+{{-- Fichier d'affichage d'une fiche existante : identité, état, coordonnées et actions autorisées.
+     Les onglets Contacts / Adresses (M2-B) et l'alerte doublons (M2-D)
      s'affichent dès que leurs vues existent : partners::fiche.tabs.contacts, partners::fiche.tabs.addresses,
      partners::fiche.alerts.duplicates. Chaque vue reçoit $partner. --}}
 @extends('afree::layouts.app')
@@ -34,14 +35,17 @@
 <a href="#adresses">@includeIf('afree::modules.photo-icon',['name' => 'adresses', 'size' => 24])<span>{{ __($p.'tabs.addresses') }}</span></a>
 </nav>
 <div class="paper" id="resume">
+{{-- Identité et statut : ces informations sont communes aux parcours client et fournisseur. --}}
 <h2>{{ __($p.'show.identity') }}</h2>
 <dl class="partner-facts">
 <dt>{{ __($p.'fields.reference') }}</dt><dd>{{ $partner->reference }}</dd>
 <dt>{{ __($p.'fields.kind') }}</dt><dd>{{ __($p.'kind.'.$partner->kind->value) }}</dd>
 <dt>{{ __($p.'fields.trade_name') }}</dt><dd>{!! $partner->trade_name !== null ? e($partner->trade_name) : $missing !!}</dd>
 <dt>{{ __($p.'fields.tax_id') }}</dt><dd>{!! $partner->tax_id !== null ? e($partner->tax_id) : $missing !!}</dd>
+@if($showSalesRep ?? false)<dt>{{ __('partners::sales_rep.label') }}</dt><dd data-sales-rep-value>{!! ($salesRep ?? null) !== null ? e($salesRep->name.($salesRep->email ? ' ('.$salesRep->email.')' : '')) : $missing !!}</dd>@endif
 <dt>{{ __($p.'fields.created_at') }}</dt><dd>{{ $partner->created_at?->format('d/m/Y') }}</dd>
 </dl>
+{{-- Coordonnées générales puis courriels de facturation/commande selon les droits du rôle. --}}
 <h2 class="section-title">{{ __($p.'show.contact') }}</h2>
 <dl class="partner-facts">
 <dt>{{ __($p.'fields.email') }}</dt><dd>{!! $partner->email !== null ? '<a href="mailto:'.e($partner->email).'">'.e($partner->email).'</a>' : $missing !!}</dd>

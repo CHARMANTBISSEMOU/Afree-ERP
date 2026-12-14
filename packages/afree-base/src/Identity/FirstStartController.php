@@ -42,7 +42,21 @@ final class FirstStartController
                     $fail('Choisissez un mot de passe ne dépassant pas 72 octets, sans caractère nul.');
                 }
             }],
-        ], [], ['workspace' => 'identifiant de l’entreprise', 'name' => 'nom', 'email' => 'adresse e-mail']);
+        ], [
+            'workspace.required' => 'Saisissez un identifiant pour votre entreprise.',
+            'workspace.string' => 'Saisissez l’identifiant de votre entreprise sous forme de texte.',
+            'workspace.regex' => 'L’identifiant de l’entreprise doit contenir de 2 à 61 caractères, commencer par une lettre minuscule et ne contenir que des lettres minuscules, des chiffres ou des tirets. Exemple : papeterie-centre.',
+            'name.required' => 'Saisissez votre nom.',
+            'name.string' => 'Saisissez votre nom sous forme de texte.',
+            'name.max' => 'Le nom ne doit pas dépasser 120 caractères.',
+            'email.required' => 'Saisissez votre adresse e-mail.',
+            'email.email' => 'Saisissez une adresse e-mail valide, par exemple nom@exemple.com.',
+            'email.max' => 'L’adresse e-mail ne doit pas dépasser 255 caractères.',
+            'password.required' => 'Choisissez un mot de passe.',
+            'password.string' => 'Saisissez votre mot de passe sous forme de texte.',
+            'password.min' => 'Le mot de passe doit contenir au moins 12 caractères.',
+            'password.confirmed' => 'Saisissez le même mot de passe dans les deux champs.',
+        ]);
 
         [$user, $organization] = DB::transaction(function () use ($data): array {
             if (DB::connection()->getDriverName() === 'pgsql') {

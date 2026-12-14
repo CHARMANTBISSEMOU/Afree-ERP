@@ -1,15 +1,86 @@
 openapi: 3.1.0
 info:
-  title: Afree-ERP — API Facturation (Paiements et Impayés)
+  title: Afree-ERP — API Facturation
   version: 0.1.0
-  description: >
-    API REST du lot Paiements & Impayés (Mbunan — module afree_billing).
-    Toutes les routes exigent une session authentifiée, une organisation active,
-    le module afree_billing activé et les permissions billing.payment.*.
+  description: Factures, paiements et créances de l’organisation active.
+servers:
+  - url: /api/v1/billing
+security:
+  - sessionAuth: []
 paths:
-  /api/v1/billing/payments:
+  /invoices:
     get:
-      summary: Lister les paiements clients de l'organisation active
+      operationId: listInvoices
+      summary: Lister les factures
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string }
+      responses:
+        '200': { description: Page de factures de l’organisation active }
+    post:
+      operationId: createManualInvoice
+      summary: Créer un brouillon manuel
+      responses:
+        '201': { description: Brouillon créé }
+        '422': { description: Données invalides }
+  /invoices/{invoice}:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    get:
+      operationId: getInvoice
+      summary: Consulter une facture
+      responses:
+        '200': { description: Détail et lignes de la facture }
+        '404': { description: Facture absente de l’organisation active }
+  /invoices/{invoice}/pdf:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    get:
+      operationId: downloadInvoicePdf
+      summary: Télécharger le PDF d’une facture émise
+      responses:
+        '200':
+          description: Document PDF
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { description: Facture absente ou non émise }
+        '409': { description: Profil Organisation à compléter }
+  /invoices/{invoice}/issue:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      operationId: issueInvoice
+      summary: Émettre un brouillon
+      responses:
+        '201': { description: Facture émise }
+        '409': { description: Brouillon non émissible }
+  /invoices/{invoice}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/InvoiceId'
+    post:
+      operationId: cancelDraftInvoice
+      summary: Annuler un brouillon avec motif
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Brouillon annulé }
+        '422': { description: Motif invalide }
+        '409': { description: Seul un brouillon peut être annulé }
+  /payments:
+    get:
+      summary: Lister les paiements clients de l’organisation active
       parameters:
         - in: query
           name: customer_id
@@ -48,9 +119,9 @@ paths:
                 method_code: { type: string, enum: [cash, bank_transfer, check, mobile_money] }
                 amount: { type: integer, minimum: 1 }
                 currency: { type: string, enum: [XAF, XOF, EUR, USD] }
-                reference: { type: string, nullable: true, maxLength: 120 }
+                reference: { type: [string, 'null'], maxLength: 120 }
                 idempotency_key: { type: string, minLength: 1, maxLength: 120 }
-                notes: { type: string, nullable: true, maxLength: 1000 }
+                notes: { type: [string, 'null'], maxLength: 1000 }
                 allocations:
                   type: array
                   items:
@@ -61,29 +132,29 @@ paths:
                       amount: { type: integer, minimum: 1 }
       responses:
         '201': { description: Paiement enregistré et événement PaymentReceived publié après commit }
-        '200': { description: Rejeu idempotent (paiement déjà enregistré restitué sans doublon) }
+        '200': { description: Rejeu idempotent sans doublon }
         '403': { description: Permission billing.payment.create manquante }
-        '409': { description: Dépassement de solde, facture non payable ou conflit métier }
+        '409': { description: Dépassement de solde ou conflit métier }
         '422': { description: Paramètres invalides, devise ou client incohérent }
-  /api/v1/billing/payments/{payment}:
+  /payments/{payment}:
+    parameters:
+      - in: path
+        name: payment
+        required: true
+        schema: { type: string, format: uuid }
     get:
-      summary: Consulter le détail d'un paiement et ses imputations
-      parameters:
-        - in: path
-          name: payment
-          required: true
-          schema: { type: string, format: uuid }
+      summary: Consulter un paiement et ses imputations
       responses:
         '200': { description: Détail du paiement }
-        '404': { description: Paiement introuvable dans l'organisation active }
-  /api/v1/billing/payments/{payment}/allocations:
+        '404': { description: Paiement absent de l’organisation active }
+  /payments/{payment}/allocations:
+    parameters:
+      - in: path
+        name: payment
+        required: true
+        schema: { type: string, format: uuid }
     post:
-      summary: Imputer le reste disponible d'un paiement sur des factures ouvertes
-      parameters:
-        - in: path
-          name: payment
-          required: true
-          schema: { type: string, format: uuid }
+      summary: Imputer le reste disponible d’un paiement
       requestBody:
         required: true
         content:
@@ -103,11 +174,11 @@ paths:
                       amount: { type: integer, minimum: 1 }
       responses:
         '200': { description: Imputation enregistrée et soldes mis à jour }
-        '409': { description: Dépassement du reste disponible, dépassement de facture ou doublon }
+        '409': { description: Dépassement du reste disponible ou de la facture }
         '422': { description: Client ou devise incohérent }
-  /api/v1/billing/receivables:
+  /receivables:
     get:
-      summary: Lister les impayés ou factures en retard de l'organisation
+      summary: Lister les impayés
       parameters:
         - in: query
           name: customer_id
@@ -123,7 +194,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
       responses:
         '200': { description: Liste des factures impayées }
-  /api/v1/billing/receivables/detect-overdue:
+  /receivables/detect-overdue:
     post:
       summary: Détecter les factures échues et publier InvoiceOverdue (dédupliqué)
       requestBody:
@@ -136,3 +207,15 @@ paths:
                 as_of: { type: string, format: date }
       responses:
         '200': { description: Nombre et liste des nouveaux événements publiés }
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: cookie
+      name: afree_session
+  parameters:
+    InvoiceId:
+      in: path
+      name: invoice
+      required: true
+      schema: { type: string, format: uuid }

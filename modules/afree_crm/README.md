@@ -82,5 +82,41 @@ La suite couvre création, modification, liste, validation séparée, normalisat
 - `src/Contracts/Events/` : événements publics du CRM (`LeadConverted`).
 - `src/Http/` et `routes/` : contrôleurs, validation, pages web (`web.php`) et API (`api.php`).
 - `docs/openapi.yaml` : description de l’API `/api/v1/crm`.
+- `docs/contracts.md` : contrats PHP, événements et permissions publiés aux autres modules.
+- `docs/recette.md` : scénarios de recette finale avec les Groupes 1 et 2.
+- `src/Contracts/` : interfaces, DTO, exceptions et événements publics.
+- `src/Infrastructure/Queries/` : implémentation des lectures publiques.
 - `resources/views/` et `resources/lang/` : affichage et traductions.
 - `tests/` : tests unitaires, fonctionnels, d’intégration et de contrat.
+
+## Opportunités et activités
+
+Écrans sous `/espace/afree_crm/opportunites` (aussi accessibles depuis la fiche d’un prospect).
+
+- Étapes : nouvelle, qualifiée, proposition, négociation. Résultat : en cours, gagnée, perdue.
+- Activités : appel, note, rendez-vous, relance manuelle, en historique daté (ajout seulement).
+- Droits : `crm.opportunity.read`, `.create`, `.update` et `crm.activity.manage`.
+- Marquer une opportunité gagnée ne crée pas de client. Aucun devis ni e-mail n’est émis.
+- Tables : `crm_opportunities`, `crm_activities` (migrations réversibles).
+
+## Contrats, API et intégration (`feat/m07/contrats-tests`)
+
+- **Contrats publics** pour les autres modules, décrits dans `docs/contracts.md` :
+  `OpportunityQuery` (lecture des opportunités par prospect, par client ou par identifiant) et
+  `OpportunityOutcomeRecorder` (opportunité gagnée ou perdue, idempotent). Déclarés dans `module.json`.
+- **Événements** `crm.lead.created`, `crm.lead.converted`, `crm.opportunity.won`, `crm.opportunity.lost`,
+  émis après validation de la transaction, sans aucune coordonnée.
+- **API** `/api/v1/crm` décrite dans `docs/openapi.yaml` : `GET /leads`, `GET /leads/{id}`,
+  `POST /leads/{id}/convert`, `GET /opportunities?lead_id=|customer_id=`, `GET /opportunities/{id}`.
+  Données acceptées, erreurs (401, 403, 404, 409, 422, 429) et permission de chaque route y sont précisées.
+- **Vérifications automatiques** :
+  - chaque page et route d'API exige son droit (403 sans lui) ;
+  - une donnée d'une autre organisation répond 404, même avec tous les droits ;
+  - module CRM désactivé : 404 partout ;
+  - toutes les migrations `crm_*` s'annulent et se rejouent sans toucher aux autres tables ;
+  - le manifeste, les classes d'événements, les permissions du `CrmGate` et l'OpenAPI restent alignés ;
+  - la conversion sans doublon est prouvée avec le vrai module Partenaires (`LeadConversionWithPartnersTest`).
+- **Recette finale** avec les Groupes 1 et 2 : liste des scénarios dans `docs/recette.md`.
+- **Relances** : la tâche `feat/m07/relances-email` n'est pas encore livrée. Ses tests avec les vrais services
+  du socle (e-mail, échéances) et l'événement `crm.activity.due` seront ajoutés avec elle.
+
