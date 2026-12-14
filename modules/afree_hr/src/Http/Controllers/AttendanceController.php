@@ -13,6 +13,7 @@ use Afree\Hr\Security\AttendanceGate;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 final class AttendanceController
 {
@@ -30,6 +31,35 @@ final class AttendanceController
     public function checkOut(AttendanceRequest $request): JsonResponse
     {
         return $this->run($request, false);
+    }
+
+    /** État de la journée du compte connecté. */
+    public function today(Request $request): JsonResponse
+    {
+        $userId = (int) $request->user()->id;
+        $organizationId = (string) $request->attributes->get('organization_id');
+        abort_unless($this->gate->allows($userId, $organizationId, AttendanceGate::READ), 403);
+
+        $employeeId = $this->employees->employeeIdForUser($userId, $organizationId);
+        if ($employeeId === null) {
+            return $this->problem('Aucun dossier RH n\'est associé à ce compte.', 403, 'hr.attendance.no_employee');
+        }
+
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $timezone = $this->service->timezone();
+        $records = $this->service->day($organizationId, $employeeId, $now);
+
+        $state = 'none';
+        if ($records->isNotEmpty()) {
+            $state = $records->contains(fn (AttendanceRecordModel $r): bool => $r->check_out_at === null) ? 'open' : 'closed';
+        }
+
+        return response()->json(['data' => [
+            'date' => $now->setTimezone($timezone)->format('Y-m-d'),
+            'timezone' => $timezone->getName(),
+            'state' => $state,
+            'records' => $records->map(fn (AttendanceRecordModel $r): array => $this->dayPayload($r, $timezone))->values()->all(),
+        ]]);
     }
 
     private function run(AttendanceRequest $request, bool $in): JsonResponse
@@ -88,6 +118,19 @@ final class AttendanceController
             'status' => $record->status,
             'check_in_at' => $record->check_in_at->toIso8601ZuluString(),
             'check_out_at' => $record->check_out_at?->toIso8601ZuluString(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function dayPayload(AttendanceRecordModel $record, DateTimeZone $timezone): array
+    {
+        return [
+            'id' => $record->id,
+            'status' => $record->status,
+            'check_in_at' => $record->check_in_at->toIso8601ZuluString(),
+            'check_out_at' => $record->check_out_at?->toIso8601ZuluString(),
+            'check_in_local' => $record->check_in_at->copy()->setTimezone($timezone)->toIso8601String(),
+            'check_out_local' => $record->check_out_at?->copy()->setTimezone($timezone)->toIso8601String(),
         ];
     }
 }

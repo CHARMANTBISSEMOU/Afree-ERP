@@ -8,11 +8,19 @@ use Afree\Hr\Domain\Attendance\AttendanceException;
 use Afree\Hr\Domain\Attendance\AttendanceRecord;
 use Afree\Hr\Infrastructure\Models\AttendanceRecordModel;
 use DateTimeImmutable;
+use DateTimeZone;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 final class AttendanceService
 {
+    /** Fuseau d'affichage et de découpage des journées (config/hr.php, Douala par défaut). */
+    public function timezone(): DateTimeZone
+    {
+        return new DateTimeZone((string) config('hr.timezone', 'Africa/Douala'));
+    }
+
     public function checkIn(string $organizationId, string $employeeId, DateTimeImmutable $at, ?int $userId = null): AttendanceRecordModel
     {
         try {
@@ -24,7 +32,8 @@ final class AttendanceService
                 return AttendanceRecordModel::create([
                     'organization_id' => $organizationId,
                     'employee_id' => $employeeId,
-                    'work_on' => $at->format('Y-m-d'),
+                    // Le jour de travail est le jour local, pas le jour UTC.
+                    'work_on' => $at->setTimezone($this->timezone())->format('Y-m-d'),
                     'check_in_at' => $at,
                     'status' => 'open',
                     'created_by' => $userId,
@@ -50,6 +59,25 @@ final class AttendanceService
 
             return $row;
         });
+    }
+
+    /**
+     * Pointages du jour local de $now, plus un éventuel pointage resté ouvert depuis la veille.
+     *
+     * @return Collection<int, AttendanceRecordModel>
+     */
+    public function day(string $organizationId, string $employeeId, DateTimeImmutable $now): Collection
+    {
+        $date = $now->setTimezone($this->timezone())->format('Y-m-d');
+
+        return AttendanceRecordModel::query()
+            ->where('organization_id', $organizationId)
+            ->where('employee_id', $employeeId)
+            ->where(function ($query) use ($date): void {
+                $query->whereDate('work_on', $date)->orWhereNull('check_out_at');
+            })
+            ->orderBy('check_in_at')
+            ->get();
     }
 
     private function findOpen(string $organizationId, string $employeeId): ?AttendanceRecordModel

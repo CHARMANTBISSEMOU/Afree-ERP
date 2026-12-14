@@ -17,4 +17,5 @@ Route::middleware([
     // propres à chaque opération. Aucun écran fictif n'est déclaré.
     Route::post('attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.check-in');
     Route::post('attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
+    Route::get('attendance/today', [AttendanceController::class, 'today'])->name('attendance.today');
 });
