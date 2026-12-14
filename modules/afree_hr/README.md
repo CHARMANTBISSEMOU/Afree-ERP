@@ -1,30 +1,69 @@
-# Afree-ERP · Ressources humaines (Groupe 9)
+# Afree-ERP — Module Ressources humaines (M1)
 
-Ce squelette prépare le développement de RH. Il ne livre encore ni fiche employé, ni écran, ni migration métier. La carte RH du socle reste un aperçu.
+M1 couvre les dossiers du personnel : employés, postes, contrats, liaison facultative avec un compte existant, pièces contractuelles privées, événements et écran de consultation.
 
-## Installer le squelette dans un clone
+## Périmètre livré
 
-1. Partez d'une copie à jour de main, sur votre branche dédiée au squelette. Le dossier extrait doit se retrouver exactement à l'emplacement modules/afree_hr/.
-2. Suivez le guide de démarrage du socle dans docs/demarrage-socle.md pour les dépendances, la clé Laravel et la base locale. Ne copiez jamais la base d'un autre membre.
-3. Lancez php artisan afree:modules:list : afree_hr doit apparaître. Lancez php artisan migrate lorsque vous ajoutez des migrations. Le socle charge déjà le provider depuis le manifeste ; ne modifiez ni le Composer racine, ni bootstrap/providers.php.
-4. Après relecture et fusion du squelette par le groupe 1, chaque membre récupère main dans sa branche de travail, sans réécrire les commits déjà partagés.
+- Tables `hr_employees`, `hr_job_positions`, `hr_contracts` et `hr_sensitive_access_logs`.
+- Matricule, e-mail et compte uniques par organisation; `organization_id` indexé.
+- Modèles Eloquent UUID, relations, statuts employé (`active`, `terminated`) et contrat (`draft`, `active`, `ended`, `cancelled`).
+- Factories et `HrDemoSeeder` avec données fictives `example.test`.
+- API `/api/v1/hr` : employés (liste/recherche/filtres/pagination, création, lecture, modification, sortie, réembauche), postes et contrats.
+- Interface Personnel : liste, recherche, filtres, pagination et fiche employé.
+- Liaison `user_id` facultative via `base_memberships` active; aucun compte créé par M1.
+- Documents contractuels dans le disque privé, contrôles d'accès et journal technique des dépôts/téléchargements.
+- Contrats publics `EmployeeAccountResolver`, `EmployeeQuery` (retour DTO `EmployeeSummary`); événements `EmployeeCreated` et `EmployeeTerminated` après commit.
+- Traductions françaises et anglaises.
 
-## Répartition
+## Sécurité et isolation
 
-- feat/m09/dossiers-personnel : dossiers employés, postes et liaison facultative à un compte existant.
-- feat/m09/equipes-departements : tables hr_departments, hr_teams et, si nécessaire, hr_team_members ; responsables et affectations.
-- feat/m09/conges : types, soldes, demandes et décisions.
-- feat/m09/presences : arrivées, départs et historique.
-- feat/m09/contrats-tests : interfaces publiques, documentation et validation.
+Chaque lecture/écriture filtre par `organization_id` issu du middleware du socle. Les permissions M1 sont déclarées dans `module.json`; le gate n'accorde aucun repli implicite. Les routes héritent de `auth`, `RequireActiveOrganization` et `RequireHrActive`. Les identifiants d'organisation et d'acteur ne sont jamais acceptés depuis le corps de la requête.
 
-RH dépend d'afree_base, pas d'afree_org. Les équipes et départements appartiennent à RH. Utilisez l'organisation active fournie par le socle, jamais un identifiant envoyé par le navigateur pour choisir à quelle organisation appartiennent les données. Gardez la connexion PostgreSQL commune, les tables hr_ et des données fictives en local.
+Un utilisateur disposant de `hr.employee.read_self` ne peut consulter que le dossier résolu pour son propre compte. Les dossiers sont conservés lorsqu'un compte est désactivé; le résolveur renvoie alors `null` si l'adhésion est inactive.
 
-Les groupes de routes prévus vérifient la connexion, l'organisation, le droit de lecture du module et son activation. Ils ne remplacent pas les droits métier : chaque action doit aussi vérifier ses permissions et le périmètre (organisation, équipe ou propre dossier). Ne déclarez dans le manifeste que les entrées qui fonctionnent réellement.
+## Routes API
 
-## Vérifier le squelette
+- `GET/POST /api/v1/hr/employees`
+- `GET/PATCH /api/v1/hr/employees/{employee}`
+- `POST /api/v1/hr/employees/{employee}/terminate`
+- `POST /api/v1/hr/employees/{employee}/rehire`
+- `GET/POST/PATCH /api/v1/hr/positions`
+- `GET/POST/PATCH /api/v1/hr/contracts`
+- `POST/GET /api/v1/hr/contracts/{contract}/document`
 
-Avec APP_ENV=testing dans le terminal et la clé Laravel générée, depuis la racine du dépôt :
+Interface web : `/espace/afree_hr/employees`.
 
-    php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_hr/tests
+## Permissions
 
-Les contrôles du squelette vérifient le chargement du provider et le refus d'accès à un module inactif. Ajoutez des tests métier et complétez docs/openapi.yaml au fil des livraisons. Ne versionnez aucun fichier .env, identifiant, document RH ni export de base.
+`hr.employee.read`, `hr.employee.read_self`, `hr.employee.create`, `hr.employee.update`, `hr.employee.terminate`, `hr.employee.rehire`, `hr.position.read/create/update`, `hr.contract.read/create/update`, `hr.contract.read_document`, `hr.contract.upload_document`.
+
+Le permissionnement du module (`afree.modules.afree_hr.read`) reste géré par le socle. M5/groupe 1 doit attribuer les codes M1 aux rôles autorisés et confirmer la convention d'autorisation. M1 ne crée ni rôles ni permissions globales.
+
+## Installation / tests
+
+Depuis la racine du dépôt, avec PHP et Composer installés :
+
+```bash
+composer install
+php artisan migrate
+php artisan test
+# tests M1 uniquement (si le bootstrap PHPUnit du dépôt charge les tests du module)
+./vendor/bin/phpunit modules/afree_hr/tests
+```
+
+Les tests du module se trouvent dans `modules/afree_hr/tests`. Le socle doit charger l'autoload de module pour l'environnement `testing`. Vérifier également `php artisan afree:modules:validate` si la commande est disponible.
+
+## Seed de démonstration
+
+Après migration et création d'une organisation de démonstration, définir `HR_DEMO_ORGANIZATION_ID` avec son UUID, puis exécuter le seeder du module. Le seeder ne crée aucun compte et ne contient aucune donnée réelle.
+
+## Intégration M4
+
+Injecter `Afree\Hr\Contracts\Services\EmployeeAccountResolver` puis appeler `findEmployeeIdByUserId($userId, $organizationId): ?string`. Le résultat est l'UUID du dossier employé actif ou `null`. Ne jamais faire confiance à un `employee_id` client pour le pointage personnel.
+
+## Limites à valider avec M5 / groupe 1
+
+- Confirmation des permissions M1 dans le registre central et affectation aux rôles.
+- Confirmation du statut exact de désactivation d'un compte dans le socle. M1 se base actuellement sur `base_memberships.active`.
+- Le journal technique M1 est local au module; il devra être raccordé à l'AuditLogger central si le socle en fournit un.
+- Les écrans de création/édition HTML ne sont pas inclus : les opérations d'écriture sont exposées par l'API.

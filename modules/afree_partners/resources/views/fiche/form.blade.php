@@ -53,6 +53,7 @@
                 @include('partners::fiche.field', ['field'=>'website','label'=>__($p.'fields.website'),'type'=>'url','required'=>false,'max'=>190,'hint'=>''])
             </div>
         </section>
+        @includeIf('partners::referentiels._champ_responsable', ['partner' => $partner, 'panel' => true])
         @if($isCustomer)
         <section class="pt-panel"><h2>Ventes et facturation</h2>
             <div class="pt-form-grid">@include('partners::fiche.field', ['field'=>'customer_billing_email','label'=>'E-mail de facturation','type'=>'email','required'=>false,'max'=>190,'hint'=>'À renseigner si les destinataires des factures sont différents du contact principal. Aucun e-mail ne sera envoyé.'])</div>
