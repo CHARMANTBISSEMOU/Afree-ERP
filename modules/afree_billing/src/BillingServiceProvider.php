@@ -19,6 +19,7 @@ final class BillingServiceProvider extends ServiceProvider
     {
         $root = dirname(__DIR__);
         $this->loadMigrationsFrom($root.'/migrations');
+        $this->loadViewsFrom($root.'/resources/views', 'billing');
         $this->loadRoutesFrom($root.'/routes/web.php');
     }
 }
