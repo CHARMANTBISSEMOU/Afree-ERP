@@ -39,7 +39,7 @@ final class HrGate
             return true;
         }
 
-        if (! config('hr.permissions_fallback', false) || $this->codeExists($code)) {
+        if (str_starts_with($code, 'hr.leave.') || ! config('hr.permissions_fallback', false) || $this->codeExists($code)) {
             return false;
         }
 

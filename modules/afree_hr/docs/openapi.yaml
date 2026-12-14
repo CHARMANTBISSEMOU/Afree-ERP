@@ -119,3 +119,70 @@ paths:
         '200': {description: Fichier téléchargé}
         '403': {description: Permission refusée}
         '404': {description: Pièce absente}
+  /leaves:
+    get:
+      summary: Lister les demandes de congé
+      parameters:
+        - {name: employee_id, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Liste paginée}
+        '401': {description: Authentification requise}
+        '403': {description: Permission ou périmètre refusé}
+    post:
+      summary: Soumettre une demande de congé
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [leave_type_id, starts_on, ends_on]
+              properties:
+                employee_id: {type: string, format: uuid, nullable: true}
+                leave_type_id: {type: string, format: uuid}
+                starts_on: {type: string, format: date}
+                ends_on: {type: string, format: date}
+                reason: {type: string, maxLength: 2000, nullable: true}
+      responses:
+        '201': {description: Demande créée et jours réservés}
+        '401': {description: Authentification requise}
+        '403': {description: Permission refusée ou dossier absent}
+        '422': {description: Période, chevauchement ou solde invalide}
+  /leaves/{leaveRequest}/approve:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Approuver une demande après vérification du périmètre
+      responses:
+        '200': {description: Demande approuvée et jours débités}
+        '403': {description: Permission ou périmètre refusé}
+        '404': {description: Demande absente de l'organisation}
+        '422': {description: Transition ou solde invalide}
+  /leaves/{leaveRequest}/reject:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: Refuser une demande après vérification du périmètre
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision_note]
+              properties:
+                decision_note: {type: string, maxLength: 2000}
+      responses:
+        '200': {description: Demande refusée et jours réservés libérés}
+        '403': {description: Permission ou périmètre refusé}
+        '404': {description: Demande absente de l'organisation}
+        '422': {description: Transition invalide ou motif absent}
+  /leaves/{leaveRequest}/history:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Lire l'historique d'une demande autorisée
+      responses:
+        '200': {description: Journal des transitions et soldes}
+        '403': {description: Permission ou périmètre refusé}
+        '404': {description: Demande absente de l'organisation}
