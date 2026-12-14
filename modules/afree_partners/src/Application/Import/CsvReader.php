@@ -11,7 +11,7 @@ namespace Afree\Partners\Application\Import;
  * Concepts POO / PHP utilisés :
  * - Constantes de classe : limites du format (taille, lignes, colonnes) définies une seule fois.
  * - Méthodes statiques d'aide privées : découpage du travail en petites étapes testables.
- * - Flux (fopen / fgetcsv) : le fichier est lu ligne par ligne, sans le charger entièrement en mémoire.
+ * - Flux (fopen / fgets) : le fichier est lu ligne par ligne, sans le charger entièrement en mémoire.
  * - Lever une exception (throw) : un fichier invalide est refusé en bloc avec un code d'erreur stable.
  */
 final class CsvReader
@@ -81,30 +81,96 @@ final class CsvReader
             throw CsvReadException::empty();
         }
         $separator = self::detectSeparator($firstLine);
-        if (! mb_check_encoding($firstLine, 'UTF-8')) {
-            throw CsvReadException::invalidEncoding(1);
-        }
-        $headers = self::normalizeHeaders(str_getcsv(rtrim($firstLine, "\r\n"), $separator, '"', ''));
+        $line = 0;
+        $headers = self::normalizeHeaders($this->readRecord($stream, $separator, $line, $firstLine) ?? []);
         $this->assertHeaders($headers);
 
         $rows = [];
-        $line = 1;
-        while (($record = fgetcsv($stream, null, $separator, '"', '')) !== false) {
-            $line++;
-            // Ligne vide : fgetcsv renvoie [null], on l'ignore.
+        while (true) {
+            $recordLine = $line + 1;
+            $record = $this->readRecord($stream, $separator, $line);
+            if ($record === null) {
+                break;
+            }
             if ($record === [null]) {
                 continue;
             }
             if (count($rows) >= self::MAX_ROWS) {
                 throw CsvReadException::tooManyRows(self::MAX_ROWS);
             }
-            $rows[] = $this->buildRow($line, $headers, $record);
+            $rows[] = $this->buildRow($recordLine, $headers, $record);
         }
         if ($rows === []) {
             throw CsvReadException::empty();
         }
 
         return new CsvDocument($headers, $rows, $separator);
+    }
+
+    /**
+     * Contrôle les guillemets avant décodage : str_getcsv tolère une cellule non fermée.
+     *
+     * @param  resource  $stream
+     * @return list<?string>|null
+     */
+    private function readRecord($stream, string $separator, int &$line, ?string $firstLine = null): ?array
+    {
+        $record = '';
+        $atFieldStart = true;
+        $openedAt = null;
+        $closedQuote = false;
+
+        while (($physicalLine = $firstLine ?? fgets($stream)) !== false) {
+            $firstLine = null;
+            $line++;
+            if (! mb_check_encoding($physicalLine, 'UTF-8')) {
+                throw CsvReadException::invalidEncoding($line);
+            }
+
+            $record .= $physicalLine;
+            $content = rtrim($physicalLine, "\r\n");
+            for ($i = 0, $length = strlen($content); $i < $length; $i++) {
+                $char = $content[$i];
+                if ($openedAt !== null) {
+                    if ($char === '"') {
+                        if (($content[$i + 1] ?? null) === '"') {
+                            $i++;
+                        } else {
+                            $openedAt = null;
+                            $closedQuote = true;
+                        }
+                    }
+
+                    continue;
+                }
+
+                if ($char === $separator) {
+                    $atFieldStart = true;
+                    $closedQuote = false;
+                } elseif ($char === '"' && $atFieldStart && ! $closedQuote) {
+                    $openedAt = $line;
+                    $atFieldStart = false;
+                } elseif ($char !== ' ' && $char !== "\t") {
+                    if ($closedQuote || $char === '"') {
+                        throw CsvReadException::invalidQuoting($line);
+                    }
+                    $atFieldStart = false;
+                }
+            }
+
+            if ($openedAt === null) {
+                return str_getcsv(rtrim($record, "\r\n"), $separator, '"', '');
+            }
+        }
+
+        if ($openedAt !== null) {
+            throw CsvReadException::invalidQuoting($openedAt, unclosed: true);
+        }
+        if (! feof($stream)) {
+            throw CsvReadException::unreadable();
+        }
+
+        return null;
     }
 
     /** Le séparateur le plus fréquent de l'en-tête gagne : « ; » (Excel français) ou « , ». */
@@ -142,11 +208,6 @@ final class CsvReader
      */
     private function buildRow(int $line, array $headers, array $record): CsvRow
     {
-        foreach ($record as $cell) {
-            if ($cell !== null && ! mb_check_encoding($cell, 'UTF-8')) {
-                throw CsvReadException::invalidEncoding($line);
-            }
-        }
         $problem = null;
         if (count($record) !== count($headers)) {
             $problem = 'partners.import.column_count';
