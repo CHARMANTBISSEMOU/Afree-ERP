@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Partners\Tests\Feature\Export;
 
 use Afree\Partners\Domain\Partner\Partner;
+use Afree\Partners\Domain\Referential\PartnerCategory;
 use Afree\Partners\Tests\Support\PartnersTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -77,6 +78,76 @@ final class PartnerExportTest extends TestCase
         $this->assertStringContainsString('Fournisseur Actif', $default);
         $this->assertStringNotContainsString('Ancien Fournisseur', $default);
         $this->assertStringContainsString('Ancien Fournisseur', $all);
+    }
+
+    public function test_both_directory_links_keep_filters_and_sort_without_pagination(): void
+    {
+        $category = PartnerCategory::factory()->forOrganization($this->org)->create();
+        $this->partner(['name' => 'Alpha Client', 'category_id' => $category->id]);
+        $this->partner(['name' => 'Zulu Client', 'category_id' => $category->id]);
+        Partner::factory()->supplier()->forOrganization($this->org)->create([
+            'name' => 'Supplier One', 'category_id' => $category->id, 'tax_id' => null,
+        ]);
+        $this->reader();
+
+        foreach ([['clients', 'customers', 'Client'], ['fournisseurs', 'suppliers', 'Supplier']] as [$path, $routeName, $term]) {
+            $query = [
+                'q' => $term,
+                'state' => 'all',
+                'category_id' => $category->id,
+                'sort' => 'reference',
+                'direction' => 'desc',
+                'per_page' => 30,
+                'page' => 2,
+            ];
+            $response = $this->get(self::WEB.'/'.$path.'?'.http_build_query($query))->assertOk();
+            $exportUrl = route('partners.'.$routeName.'.export', [
+                'q' => $term, 'state' => 'all', 'category_id' => $category->id,
+                'sort' => 'reference', 'direction' => 'desc',
+            ]);
+            $response->assertSee('href="'.e($exportUrl).'"', false)
+                ->assertSee('Exporter en CSV');
+            $this->assertStringNotContainsString('per_page=', html_entity_decode($exportUrl));
+            $this->assertStringNotContainsString('page=', html_entity_decode($exportUrl));
+        }
+    }
+
+    public function test_client_and_supplier_downloads_apply_filters_and_sorting(): void
+    {
+        $category = PartnerCategory::factory()->forOrganization($this->org)->create();
+        $otherCategory = PartnerCategory::factory()->forOrganization($this->org)->create();
+        $this->partner(['name' => 'Alpha Client', 'category_id' => $category->id]);
+        $this->partner(['name' => 'Zulu Client', 'category_id' => $category->id]);
+        $this->partner(['name' => 'Other Client', 'category_id' => $otherCategory->id]);
+        Partner::factory()->supplier()->forOrganization($this->org)->archived()->create([
+            'name' => 'Alpha Supplier', 'category_id' => $category->id, 'tax_id' => null,
+        ]);
+        Partner::factory()->supplier()->forOrganization($this->org)->create([
+            'name' => 'Zulu Supplier', 'category_id' => $category->id, 'tax_id' => null,
+        ]);
+        Partner::factory()->supplier()->forOrganization($this->org)->create([
+            'name' => 'Other Supplier', 'category_id' => $otherCategory->id, 'tax_id' => null,
+        ]);
+        $this->reader();
+
+        $cases = [
+            [self::WEB, 'clients', 'Client', 'desc', 'Zulu Client', 'Alpha Client', 'Other Client'],
+            [self::API, 'clients', 'Client', 'desc', 'Zulu Client', 'Alpha Client', 'Other Client'],
+            [self::WEB, 'fournisseurs', 'Supplier', 'asc', 'Alpha Supplier', 'Zulu Supplier', 'Other Supplier'],
+            [self::API, 'fournisseurs', 'Supplier', 'asc', 'Alpha Supplier', 'Zulu Supplier', 'Other Supplier'],
+        ];
+
+        foreach ($cases as [$base, $role, $term, $direction, $first, $second, $excluded]) {
+            $csv = $this->get($base.'/'.$role.'/export?'.http_build_query([
+                'q' => $term, 'status' => 'all', 'category_id' => $category->id,
+                'sort' => 'name', 'direction' => $direction,
+            ]))->assertOk()->streamedContent();
+
+            $this->assertStringContainsString($first, $csv);
+            $this->assertStringContainsString($second, $csv);
+            $this->assertLessThan(strpos($csv, $second), strpos($csv, $first));
+            $this->assertStringNotContainsString($excluded, $csv);
+        }
     }
 
     public function test_export_requires_the_read_permission_of_the_exported_role(): void

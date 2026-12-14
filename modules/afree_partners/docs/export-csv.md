@@ -18,6 +18,11 @@ La pagination (`page`, `per_page`) est ignorée : le fichier contient toute la l
 - 10 téléchargements par minute et par utilisateur.
 - Le journal note l'organisation, l'utilisateur, le rôle et le nombre de lignes, jamais le contenu.
 
+## Export volumineux et réimport
+
+Un export contient au plus **10 000 fiches**. L'import CSV accepte au plus **1 000 lignes de données par fichier** (hors en-tête) et 2 Mo.
+Pour réimporter un export de plus de 1 000 fiches, découpez-le en plusieurs fichiers de 1 000 lignes de données au plus, recopiez l'en-tête dans chaque fichier et vérifiez que chacun reste sous 2 Mo. Les colonnes `reference`, `status` et `created_at` sont ignorées par l'import.
+
 ## Format
 
 UTF-8 avec BOM, séparateur `;`, nom de fichier `clients-AAAA-MM-JJ.csv` ou `fournisseurs-AAAA-MM-JJ.csv`.
@@ -31,12 +36,6 @@ Rôles écrits `oui` / `non`, statut `active` / `archived`, date au format `AAAA
 Une cellule de texte qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot reçoit une apostrophe devant (`'=1+1`) : Excel l'affiche comme du texte et ne l'exécute pas.
 Seule exception : un numéro de téléphone international composé uniquement de chiffres, espaces, points, parenthèses et tirets (`+237 600 00 00 01`) reste lisible tel quel.
 
-## Pour M2-C : lien « Exporter » dans l'annuaire
+Le lien « Exporter en CSV » est affiché dans les deux annuaires et conserve les filtres et le tri courants. La pagination n'est pas transmise, car l'export porte sur tous les résultats filtrés.
 
-Dans `resources/views/directory/index.blade.php`, à côté des filtres :
-
-```blade
-<a href="{{ route('partners.'.($role === 'customer' ? 'customers' : 'suppliers').'.export', request()->only(['q', 'state', 'status', 'category_id', 'sort', 'direction'])) }}">Exporter en CSV</a>
-```
-
-Pour OpenAPI (`docs/openapi.yaml`) : les deux routes API ci-dessus, réponse `text/csv`, codes 401, 403, 422, 429.
+Les routes API sont décrites dans `docs/openapi.yaml` : réponse `text/csv` et codes 401, 403, 404, 422 et 429.
