@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Afree\Sales\Tests\Feature;
+
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Inventory\Contracts\Services\StockReservationGateway;
+use Afree\Inventory\Tests\Support\InventoryTestHelpers;
+use Afree\Sales\Contracts\Events\OrderDelivered;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class DeliveryStockFlowTest extends TestCase
+{
+    use InventoryTestHelpers;
+    use RefreshDatabase;
+
+    public function test_partial_delivery_keeps_remaining_stock_reserved_and_replay_is_safe(): void
+    {
+        $org = $this->createOrganization();
+        $this->setModuleState($org, 'afree_sales', 'active');
+        $user = $this->loginWithPermissions($org, [
+            ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
+            'sales.order.read', 'sales.delivery.create',
+        ]);
+        $product = $this->createCatalogProduct($this->createCatalogUnit());
+        $warehouse = $this->postJson('/api/v1/inventory/warehouses', [
+            'code' => 'VENTES', 'name' => 'Entrepôt Ventes', 'is_default' => true,
+        ])->assertCreated()->json('data.id');
+
+        // Fixtures d'ouverture ; la réservation et les livraisons utilisent les services réels.
+        DB::table('inventory_stock_levels')->insert([
+            'id' => (string) Str::uuid(), 'organization_id' => $org, 'product_id' => $product,
+            'warehouse_id' => $warehouse, 'physical_qty' => '40.000', 'reserved_qty' => '0.000',
+            'product_archived' => false, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $order = (string) Str::uuid();
+        $line = (string) Str::uuid();
+        $customer = (string) Str::uuid();
+        $reserve = app(StockReservationGateway::class)->reserve(
+            $org, $product, $warehouse, '30', "sales:$order:$line", 'reserve-30', (int) $user->id,
+        );
+        DB::table('sales_orders')->insert([
+            'id' => $order, 'organization_id' => $org, 'number' => 'CMD-030',
+            'status' => 'validated', 'customer_id' => $customer, 'customer_name' => 'Papeterie recette',
+            'currency' => 'XAF', 'subtotal' => '30000', 'tax_total' => '0', 'total' => '30000',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('sales_order_lines')->insert([
+            'id' => $line, 'organization_id' => $org, 'order_id' => $order, 'position' => 1,
+            'product_id' => $product, 'sku_snapshot' => 'CAH-030', 'label_snapshot' => 'Cahiers',
+            'type_snapshot' => 'stockable', 'unit_snapshot' => 'PC', 'unit_price_snapshot' => '1000',
+            'tax_rate_snapshot' => '0', 'quantity' => '30', 'line_subtotal' => '30000',
+            'line_tax' => '0', 'line_total' => '30000', 'reservation_reference' => $reserve->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->get(route('sales.deliveries.create', $order))->assertOk()->assertSee('Cahiers');
+        $this->get(route('sales.deliveries.create', (string) Str::uuid()))->assertNotFound();
+
+        $events = [];
+        Event::listen(OrderDelivered::class, static function (OrderDelivered $event) use (&$events): void {
+            $events[] = $event;
+        });
+
+        $payload = ['idempotency_key' => 'livraison-1', 'quantities' => [$line => '20']];
+        $action = route('sales.deliveries.store', $order);
+        $first = $this->post($action, $payload)->assertRedirect();
+        $this->post($action, $payload)->assertRedirect($first->headers->get('Location'));
+        $this->post($action, ['idempotency_key' => 'livraison-1', 'quantities' => [$line => '21']])
+            ->assertSessionHasErrors('quantities');
+        $this->assertDatabaseCount('sales_delivery_notes', 1);
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $stock = DB::table('inventory_stock_levels')->where('organization_id', $org)->where('product_id', $product)->first();
+        self::assertSame(20.0, (float) $stock->physical_qty);
+        self::assertSame(10.0, (float) $stock->reserved_qty);
+        $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'partially_delivered']);
+        $this->assertDatabaseHas('sales_order_lines', ['id' => $line, 'delivered_quantity' => 20]);
+        $this->assertDatabaseHas('sales_delivery_lines', ['quantity' => 20,
+            'reservation_reference' => $reserve->id,
+            'stock_movement_reference' => DB::table('inventory_movements')->value('id')]);
+        self::assertCount(1, $events);
+        self::assertFalse($events[0]->complete);
+        self::assertSame('20', $events[0]->lines[0]->quantity);
+        self::assertSame('XAF', $events[0]->currency);
+
+        $this->post($action, ['idempotency_key' => 'livraison-2', 'quantities' => [$line => '10']])->assertRedirect();
+        $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'delivered']);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 10, 'reserved_qty' => 0]);
+        self::assertCount(2, $events);
+        self::assertTrue($events[1]->complete);
+    }
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Sales\Http\Controllers;
 
 use Afree\Sales\Application\Services\CreateDeliveryService;
+use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Contracts\Services\OrderQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +60,11 @@ final class DeliveryController
         $organizationId = $request->attributes->get('organization_id');
         abort_unless(is_string($organizationId), 403);
 
-        $order = $this->orders->find($organizationId, $orderId);
+        try {
+            $order = $this->orders->find($organizationId, $orderId);
+        } catch (SalesException $e) {
+            abort(404, $e->getMessage());
+        }
 
         abort_unless(
             $order->organizationId === $organizationId && $order->id === $orderId,
@@ -113,13 +118,19 @@ final class DeliveryController
             ]);
         }
 
-        $delivery = $this->creator->create(
-            $organizationId,
-            $orderId,
-            $quantities,
-            $validated['notes'] ?? null,
-            $validated['idempotency_key'],
-        );
+        try {
+            $delivery = $this->creator->create(
+                $organizationId,
+                $orderId,
+                array_map('strval', $quantities),
+                $validated['notes'] ?? null,
+                $validated['idempotency_key'],
+                (int) $request->user()->id,
+            );
+        } catch (SalesException $e) {
+            abort_if($e->errorCode === 'sales.not_found', 404, $e->getMessage());
+            throw ValidationException::withMessages(['quantities' => $e->getMessage()]);
+        }
 
         return redirect()
             ->route('sales.deliveries.show', $delivery->id)

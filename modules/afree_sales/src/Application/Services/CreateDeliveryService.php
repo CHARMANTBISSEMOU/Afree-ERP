@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Afree\Sales\Application\Services;
 
+use Afree\Inventory\Contracts\Services\PartialStockReservationGateway;
+use Afree\Inventory\Domain\InventoryException;
+use Afree\Sales\Contracts\Dto\Decimal;
+use Afree\Sales\Contracts\Dto\DeliveredLine;
 use Afree\Sales\Contracts\Dto\OrderData;
 use Afree\Sales\Contracts\Events\OrderDelivered;
 use Afree\Sales\Contracts\Exceptions\SalesException;
@@ -29,6 +33,7 @@ final class CreateDeliveryService
         array $quantities,
         ?string $notes,
         string $idempotencyKey,
+        ?int $userId = null,
     ): object {
         if (trim($idempotencyKey) === '' || strlen($idempotencyKey) > 120) {
             throw new InvalidArgumentException('Clé d’idempotence invalide.');
@@ -39,7 +44,8 @@ final class CreateDeliveryService
             $orderId,
             $quantities,
             $notes,
-            $idempotencyKey
+            $idempotencyKey,
+            $userId,
         ): object {
             DB::table('sales_delivery_order_locks')->insertOrIgnore([
                 'id' => (string) Str::uuid(),
@@ -65,6 +71,14 @@ final class CreateDeliveryService
                     throw SalesException::conflict(
                         'Cette clé d’idempotence est déjà utilisée pour une autre commande.'
                     );
+                }
+
+                $recorded = DB::table('sales_delivery_lines')
+                    ->where('organization_id', $organizationId)
+                    ->where('delivery_note_id', $existing->id)
+                    ->pluck('quantity', 'order_line_id')->all();
+                if ($this->fingerprint($recorded) !== $this->fingerprint($quantities) || $existing->notes !== $notes) {
+                    throw SalesException::conflict('Cette livraison a déjà été enregistrée avec des données différentes.');
                 }
 
                 return $existing;
@@ -96,12 +110,41 @@ final class CreateDeliveryService
                 'updated_at' => $now,
             ]);
 
+            $snapshots = [];
             foreach ($order->lines as $line) {
                 $quantity = $calculated[$line->lineId]['to_deliver'];
 
                 if ($this->toInteger($quantity) === '0') {
                     continue;
                 }
+
+                $stored = DB::table('sales_order_lines')->where('organization_id', $organizationId)
+                    ->where('order_id', $orderId)->where('id', $line->lineId)->lockForUpdate()->firstOrFail();
+                $reservation = $stored->reservation_reference;
+                $movement = null;
+
+                if ($line->type !== 'service') {
+                    if (! is_string($reservation) || $reservation === '') {
+                        throw SalesException::conflict('Réservez le stock de cette ligne avant de la livrer.');
+                    }
+                    if (! app()->bound(PartialStockReservationGateway::class)) {
+                        throw SalesException::conflict('La sortie de stock pour cette livraison n’est pas disponible.');
+                    }
+                    $stockKey = 'sales-del-'.hash('sha256', $deliveryId.'|'.$line->lineId);
+                    try {
+                        $movement = app(PartialStockReservationGateway::class)
+                            ->commitPartial($organizationId, $reservation, $quantity, $stockKey, $userId);
+                    } catch (InventoryException $e) {
+                        throw SalesException::conflict($e->getMessage());
+                    }
+                }
+
+                DB::table('sales_order_lines')->where('organization_id', $organizationId)
+                    ->where('order_id', $orderId)->where('id', $line->lineId)->update([
+                        'delivered_quantity' => $this->subtract($line->quantity, $this->subtract($calculated[$line->lineId]['remaining'], $quantity)),
+                        'updated_at' => $now,
+                    ]);
+                $snapshots[] = DeliveredLine::fromOrderLine($line, $quantity);
 
                 DB::table('sales_delivery_lines')->insert([
                     'id' => (string) Str::uuid(),
@@ -114,8 +157,8 @@ final class CreateDeliveryService
                     'label' => $line->label,
                     'unit' => $line->unit,
                     'quantity' => $quantity,
-                    'reservation_reference' => null,
-                    'stock_movement_reference' => null,
+                    'reservation_reference' => $reservation,
+                    'stock_movement_reference' => $movement,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -135,6 +178,10 @@ final class CreateDeliveryService
                 }
             }
 
+            DB::table('sales_orders')->where('organization_id', $organizationId)->where('id', $orderId)
+                ->update(['status' => $complete ? 'delivered' : 'partially_delivered', 'updated_at' => $now]);
+
+            // SalesEvent implements ShouldDispatchAfterCommit, including nested transactions.
             event(new OrderDelivered(
                 $organizationId,
                 $idempotencyKey,
@@ -142,6 +189,8 @@ final class CreateDeliveryService
                 $order->customerId,
                 $deliveryId,
                 $complete,
+                $order->currency,
+                $snapshots,
             ));
 
             return DB::table('sales_delivery_notes')
@@ -149,6 +198,23 @@ final class CreateDeliveryService
                 ->where('id', $deliveryId)
                 ->firstOrFail();
         }, 3);
+    }
+
+    private function fingerprint(array $quantities): array
+    {
+        $canonical = [];
+        foreach ($quantities as $id => $quantity) {
+            $quantity = (string) $quantity;
+            try {
+                Decimal::assert($quantity);
+            } catch (InvalidArgumentException) {
+                throw SalesException::conflict('Une quantité livrée est invalide.');
+            }
+            $canonical[$id] = $this->toInteger($quantity);
+        }
+        ksort($canonical);
+
+        return $canonical;
     }
 
     private function withRecordedDeliveries(
