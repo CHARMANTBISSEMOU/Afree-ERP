@@ -69,7 +69,10 @@ final class PurchasePermissionsTest extends TestCase
         $this->get(self::WEB.'receptions')->assertForbidden();
 
         $this->actingAsWithPermissions($org, ['purchase.order.create']);
-        $this->get(self::WEB.'commandes/creer')->assertOk();
+        $this->get(self::WEB.'commandes/creer')->assertOk()
+            ->assertSee('WEB-PURCHASE')
+            ->assertSee('value="'.$supplier.'"', false)
+            ->assertDontSee('Il faut au moins un fournisseur actif');
         $deliveryDate = now()->addDays(7)->toDateString();
         $this->postJson(self::API.'orders', [
             'supplier_id' => $supplier,
@@ -85,6 +88,15 @@ final class PurchasePermissionsTest extends TestCase
 
         $this->actingAsWithPermissions($org, ['purchase.receipt.create']);
         $this->get(self::WEB.'receptions')->assertOk();
+    }
+
+    public function test_create_form_explains_when_no_supplier_or_article_is_available(): void
+    {
+        $org = $this->createOrganization();
+        $this->actingAsWithPermissions($org, ['purchase.order.create']);
+        $this->get(self::WEB.'commandes/creer')->assertOk()
+            ->assertSee('Il faut au moins un fournisseur actif et un article actif')
+            ->assertSee('disabled>Enregistrer le brouillon', false);
     }
 
     public function test_all_seven_permissions_are_strictly_enforced_without_hardcoded_role_bypass(): void
