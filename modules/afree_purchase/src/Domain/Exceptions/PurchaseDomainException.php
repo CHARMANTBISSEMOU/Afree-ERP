@@ -32,4 +32,19 @@ final class PurchaseDomainException extends RuntimeException
     {
         return new self("Supplier {} was not found.");
     }
+
+    public static function invalidReceiptQuantity(string , string , string ): self
+    {
+        return new self("Receipt quantity {} exceeds remaining quantity {} on line {}.");
+    }
+
+    public static function stockReceiptRejected(string , string ): self
+    {
+        return new self("Stock receiver rejected line {}: {}");
+    }
+
+    public static function orderNotReceivable(string ): self
+    {
+        return new self("Purchase order in status {} cannot accept receipts.");
+    }
 }
