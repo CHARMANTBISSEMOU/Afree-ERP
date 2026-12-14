@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use Afree\Base\Security\RequireActiveOrganization;
+use Afree\Purchase\Http\Controllers\ApprovalRuleController;
+use Afree\Purchase\Http\Controllers\PurchaseOrderController;
+use Afree\Purchase\Http\Controllers\PurchaseReceiptController;
+use Afree\Purchase\Security\EnsurePurchaseActive;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['auth', RequireActiveOrganization::class, EnsurePurchaseActive::class])
+    ->prefix('espace/afree_purchase')
+    ->name('purchase.')
+    ->group(function (): void {
+        Route::get('/', static fn () => redirect()->route('purchase.orders.index'))->name('index');
+
+        Route::get('commandes', [PurchaseOrderController::class, 'index'])->name('orders.index');
+        Route::post('commandes', [PurchaseOrderController::class, 'store'])->middleware('throttle:30,1')->name('orders.store');
+        Route::get('commandes/{order}', [PurchaseOrderController::class, 'show'])->whereUuid('order')->name('orders.show');
+        Route::post('commandes/{order}/soumettre', [PurchaseOrderController::class, 'submit'])->whereUuid('order')->middleware('throttle:30,1')->name('orders.submit');
+        Route::post('commandes/{order}/approuver', [PurchaseOrderController::class, 'approve'])->whereUuid('order')->middleware('throttle:30,1')->name('orders.approve');
+        Route::post('commandes/{order}/annuler', [PurchaseOrderController::class, 'cancel'])->whereUuid('order')->middleware('throttle:30,1')->name('orders.cancel');
+        Route::post('commandes/{order}/receptions', [PurchaseReceiptController::class, 'store'])->whereUuid('order')->middleware('throttle:30,1')->name('orders.receipts.store');
+
+        Route::get('regles-approbation', [ApprovalRuleController::class, 'index'])->name('approval_rules.index');
+        Route::post('regles-approbation', [ApprovalRuleController::class, 'store'])->middleware('throttle:30,1')->name('approval_rules.store');
+        Route::patch('regles-approbation/{rule}', [ApprovalRuleController::class, 'update'])->whereUuid('rule')->middleware('throttle:30,1')->name('approval_rules.update');
+    });
