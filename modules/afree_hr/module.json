@@ -8,5 +8,10 @@
     "required": {
       "afree_base": "^1.0"
     }
-  }
+  },
+  "permissions": [
+    "hr.attendance.read",
+    "hr.attendance.write",
+    "hr.attendance.correct"
+  ]
 }

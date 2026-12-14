@@ -105,7 +105,6 @@ final class AttendanceApiTest extends TestCase
     public function test_an_account_without_employee_record_is_refused(): void
     {
         $org = $this->organization();
-        $this->fakeLookup([]);
         $this->actAs($this->memberWith($org), $org);
 
         $this->postJson('/api/v1/hr/attendance/check-in')
