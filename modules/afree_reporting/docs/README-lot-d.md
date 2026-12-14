@@ -17,7 +17,7 @@ Responsable : **Ngono Meka Andy La Victoire** (Branche `feat/m10/rapports-export
    - Permissions vérifiées côté serveur : `reporting.report.run` (exécution/affichage) et `reporting.export.run` (export).
    - Cloisonnement strict par `organization_id` (un `run_id` ou des données d'une autre entreprise ne sont jamais visibles ni exportables).
    - Protection CSV anti-formules tableur (`CsvFormulaSanitizer`) neutralisant `=`, `+`, `-`, `@`, `\t`, `\r`, `\n`.
-   - Aucune lecture directe de table d'un autre module métier (`ReportDataSource` lit uniquement `reporting_fact_*` ou le jeu de démonstration fictif tant que les producteurs ne sont pas raccordés).
+   - Aucune lecture directe de table d'un autre module métier (`ReportDataSource` lit les projections `reporting_fact_*`. Sans projection, « Données indisponibles » s’affiche. Les chiffres de démonstration exigent `REPORTING_DATA_MODE=demo` et un environnement local ou de test).
 
 ## Lancer les tests du Lot D
 

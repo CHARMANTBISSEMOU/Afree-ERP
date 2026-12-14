@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Reporting\Application\Report;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Reporting\Domain\Report\ReportCode;
 use Afree\Reporting\Domain\Report\ReportFilter;
 use Afree\Reporting\Domain\Report\ReportResult;
@@ -20,6 +21,8 @@ use Illuminate\Support\Facades\Schema;
  */
 final class ReportDataSource
 {
+    public function __construct(private readonly ModuleLifecycle $modules) {}
+
     public function build(ReportCode $code, string $organizationId, ReportFilter $filter): ReportResult
     {
         return match ($code) {
@@ -54,7 +57,7 @@ final class ReportDataSource
             );
         }
 
-        if (Schema::hasTable('reporting_fact_sales') && config('reporting.data_mode', 'auto') !== 'demo') {
+        if (Schema::hasTable('reporting_fact_sales') && ! $this->usesDemoData()) {
             $records = DB::table('reporting_fact_sales')
                 ->where('organization_id', $organizationId)
                 ->whereBetween('occurred_at', [$filter->startUtc()->format('Y-m-d H:i:s'), $filter->endUtc()->format('Y-m-d H:i:s')])
@@ -143,7 +146,7 @@ final class ReportDataSource
             );
         }
 
-        if (Schema::hasTable('reporting_fact_invoices') && config('reporting.data_mode', 'auto') !== 'demo') {
+        if (Schema::hasTable('reporting_fact_invoices') && ! $this->usesDemoData()) {
             $records = DB::table('reporting_fact_invoices')
                 ->where('organization_id', $organizationId)
                 ->whereBetween('issued_at', [$filter->startUtc()->format('Y-m-d H:i:s'), $filter->endUtc()->format('Y-m-d H:i:s')])
@@ -240,31 +243,20 @@ final class ReportDataSource
 
     private function resolveSourceState(string $organizationId, string $sourceModuleId, string $factTable): string
     {
-        $mode = (string) config('reporting.data_mode', 'auto');
-        if ($mode === 'facts' && ! Schema::hasTable($factTable)) {
+        if (! in_array($sourceModuleId, $this->modules->activeModuleIds($organizationId), true)) {
             return 'unavailable';
         }
 
-        $override = config('reporting.source_overrides.'.$sourceModuleId);
-        if (is_string($override) && in_array($override, ['active', 'unavailable', 'delayed'], true)) {
-            return $override;
-        }
-
-        $installedState = DB::table('base_module_installations')
-            ->where('organization_id', $organizationId)
-            ->where('module_id', $sourceModuleId)
-            ->value('state');
-
-        if ($installedState === 'active') {
+        if ($this->usesDemoData()) {
             return 'active';
         }
 
-        // Si la table de faits existe déjà et contient des lignes pour cette organisation, la source est active.
-        if (Schema::hasTable($factTable) && DB::table($factTable)->where('organization_id', $organizationId)->exists()) {
-            return 'active';
-        }
+        return Schema::hasTable($factTable) ? 'active' : 'unavailable';
+    }
 
-        return 'unavailable';
+    private function usesDemoData(): bool
+    {
+        return app()->environment('local', 'testing') && config('reporting.data_mode') === 'demo';
     }
 
     private function finalizeStatus(string $baseState, int $rowCount): string

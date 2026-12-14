@@ -8,7 +8,6 @@ use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -28,26 +27,8 @@ final class EnsureReportingActive
         abort_unless(is_string($organizationId), 403);
 
         $moduleIds = array_map('strval', config('reporting.module_ids', ['afree_reporting', 'afree_reports']));
-        $entries = $this->modules->entries($organizationId);
-        $activeModuleId = null;
-
-        foreach ($moduleIds as $id) {
-            if (($entries[$id]['state'] ?? null) === 'active') {
-                $activeModuleId = $id;
-                break;
-            }
-        }
-
-        if ($activeModuleId === null) {
-            $dbActive = DB::table('base_module_installations')
-                ->where('organization_id', $organizationId)
-                ->whereIn('module_id', $moduleIds)
-                ->where('state', 'active')
-                ->value('module_id');
-            if (is_string($dbActive)) {
-                $activeModuleId = $dbActive;
-            }
-        }
+        $active = array_values(array_intersect($moduleIds, $this->modules->activeModuleIds($organizationId)));
+        $activeModuleId = $active[0] ?? null;
 
         abort_unless($activeModuleId !== null, 404);
 

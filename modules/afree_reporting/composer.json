@@ -3,7 +3,7 @@
     "description": "Afree-ERP, module 10 : pilotage, tableaux de bord, rapports et alertes.",
     "type": "library",
     "license": "MIT",
-          "require": {
+    "require": {
         "php": "^8.2",
         "ext-bcmath": "*",
         "laravel/framework": "^12.0"

@@ -22,6 +22,7 @@ final class ReportScreensTest extends ReportingTestCase
     {
         parent::setUp();
         $this->app->setLocale('fr');
+        config(['reporting.data_mode' => 'demo']);
         $this->org = $this->organization();
         $this->declareReportingPermissions();
     }
@@ -70,6 +71,21 @@ final class ReportScreensTest extends ReportingTestCase
             ->assertOk()
             ->assertSee('Données indisponibles')
             ->assertDontSee('0 FCFA');
+    }
+
+    public function test_an_active_source_without_a_projection_never_displays_fictitious_amounts(): void
+    {
+        config(['reporting.data_mode' => 'facts']);
+        $user = $this->memberWith($this->org, [ReportingGate::PERMISSION_REPORT_RUN]);
+        $this->actAs($user, $this->org);
+
+        foreach (['sales', 'invoices_payments'] as $code) {
+            $this->get('/espace/afree_reports/rapports/'.$code)
+                ->assertOk()
+                ->assertSee('Données indisponibles')
+                ->assertDontSee('75 000 FCFA')
+                ->assertDontSee('École Les Acacias');
+        }
     }
 
     public function test_access_requires_active_module_membership_and_report_permission(): void

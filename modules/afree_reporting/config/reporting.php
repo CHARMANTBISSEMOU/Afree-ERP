@@ -8,7 +8,7 @@ return [
      * par le socle ou le lot C, l'accès au module Pilotage autorise l'opération.
      * Dès qu'un code existe en base, seule son attribution réelle à un rôle compte.
      */
-    'permissions_fallback' => (bool) env('REPORTING_PERMISSIONS_FALLBACK', true),
+    'permissions_fallback' => (bool) env('REPORTING_PERMISSIONS_FALLBACK', false),
 
     /*
      * IDs acceptés dans base_module_installations en attendant la confirmation définitive
@@ -22,9 +22,8 @@ return [
 
     /*
      * Mode de source de données :
-     * - 'auto' : lit les tables reporting_fact_* si elles existent, sinon utilise les données fictives.
-     * - 'demo' : force l'utilisation du jeu de démonstration fictif (papeterie).
-     * - 'facts' : lit strictement les tables reporting_fact_* (retourne "Données indisponibles" si absentes).
+     * - 'facts' et 'auto' : données réelles uniquement, indisponibles en l'absence de projection.
+     * - 'demo' : données fictives explicites, uniquement en local ou en test.
      */
-    'data_mode' => env('REPORTING_DATA_MODE', 'auto'),
+    'data_mode' => env('REPORTING_DATA_MODE', 'facts'),
 ];

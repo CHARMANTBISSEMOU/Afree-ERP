@@ -27,12 +27,14 @@ final class ReportExportTest extends ReportingTestCase
     {
         parent::setUp();
         $this->app->setLocale('fr');
+        config(['reporting.data_mode' => 'demo']);
         $this->org = $this->organization();
         $this->declareReportingPermissions();
     }
 
     public function test_csv_and_pdf_exports_match_screen_filters_and_prevent_formula_injection(): void
     {
+        config(['reporting.data_mode' => 'facts']);
         Event::fake([ReportGenerated::class]);
 
         Schema::create('reporting_fact_sales', function (Blueprint $table): void {

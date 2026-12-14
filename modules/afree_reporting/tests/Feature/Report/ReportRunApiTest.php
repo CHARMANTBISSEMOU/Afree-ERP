@@ -27,6 +27,7 @@ final class ReportRunApiTest extends ReportingTestCase
     {
         parent::setUp();
         $this->app->setLocale('fr');
+        config(['reporting.data_mode' => 'demo']);
         $this->org = $this->organization();
         $this->declareReportingPermissions();
     }
@@ -89,6 +90,7 @@ final class ReportRunApiTest extends ReportingTestCase
 
     public function test_invoices_report_reads_fact_table_ignores_drafts_and_isolates_organizations(): void
     {
+        config(['reporting.data_mode' => 'facts']);
         Schema::create('reporting_fact_invoices', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->uuid('organization_id');
