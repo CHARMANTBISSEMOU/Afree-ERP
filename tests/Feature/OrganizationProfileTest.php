@@ -35,7 +35,7 @@ final class OrganizationProfileTest extends TestCase
         $org=$this->workspace('papeterie-demo');
         $this->actingAs($this->account($org,'admin'))->withSession(['organization_id'=>$org]);
         $url='/organisation/profil';
-        $this->get('/espace/afree_org')->assertOk()->assertSee('Raison sociale')->assertSee('org-pays-list')->assertSee('Choisir sur la carte');
+        $this->followingRedirects()->get('/espace/afree_org')->assertOk()->assertSee('Raison sociale')->assertSee('org-pays-list')->assertSee('Choisir sur la carte');
         $this->from($url)->put($url,['raison_sociale'=>'Papeterie du Centre','devise'=>'XAF','latitude'=>'3.86'])
             ->assertSessionHasErrors('longitude');
         $this->assertDatabaseCount('org_profils',0);
