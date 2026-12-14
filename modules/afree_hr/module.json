@@ -46,7 +46,8 @@
   "services": [
     "Afree\\Hr\\Contracts\\Services\\EmployeeAccountResolver",
     "Afree\\Hr\\Contracts\\Services\\EmployeeQuery",
-    "Afree\\Hr\\Contracts\\Services\\DepartmentQuery"
+    "Afree\\Hr\\Contracts\\Services\\DepartmentQuery",
+    "Afree\\Hr\\Contracts\\Services\\LeaveCalendarQuery"
   ],
   "events": [
     "hr.employee.created",
