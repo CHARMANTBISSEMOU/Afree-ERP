@@ -7,10 +7,12 @@ namespace Afree\Inventory;
 use Afree\Catalog\Contracts\Events\ProductArchived;
 use Afree\Catalog\Contracts\Events\ProductCreated;
 use Afree\Inventory\Application\EloquentStockQuery;
+use Afree\Inventory\Application\InventoryStockReceiptCommand;
 use Afree\Inventory\Application\NullExpectedStockProvider;
 use Afree\Inventory\Console\SyncInventoryPermissions;
 use Afree\Inventory\Contracts\Services\ExpectedStockProvider;
 use Afree\Inventory\Contracts\Services\StockQuery;
+use Afree\Inventory\Contracts\Services\StockReceiptCommand;
 use Afree\Inventory\Listeners\HandleCatalogProductArchived;
 use Afree\Inventory\Listeners\HandleCatalogProductCreated;
 use Illuminate\Support\Facades\Event;
@@ -27,6 +29,7 @@ final class InventoryServiceProvider extends ServiceProvider
 
         $this->app->bind(ExpectedStockProvider::class, NullExpectedStockProvider::class);
         $this->app->bind(StockQuery::class, EloquentStockQuery::class);
+        $this->app->bind(StockReceiptCommand::class, InventoryStockReceiptCommand::class);
     }
 
     public function boot(): void

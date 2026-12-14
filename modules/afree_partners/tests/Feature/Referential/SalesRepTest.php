@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Afree\Partners\Tests\Feature\Referential;
 
+use Afree\Base\Contracts\Events\UserDeactivated;
+use Afree\Base\Identity\DeactivateOrganizationMember;
 use Afree\Partners\Application\Partner\Actor;
 use Afree\Partners\Application\Referential\AssignSalesRep;
 use Afree\Partners\Domain\Partner\Partner;
@@ -135,30 +137,16 @@ final class SalesRepTest extends TestCase
             ->assertOk()
             ->assertSee('value="'.$awa->id.'" selected', false);
 
-        // 3a. Désactivation via l'événement écouté par le module -> l'affectation disparaît immédiatement.
-        event('org.user.deactivated', [(object) ['organizationId' => $this->org, 'userId' => $awa->id]]);
-        $this->assertNull($partner->fresh()->sales_rep_user_id);
-
-        $this->get('/espace/afree_partners/fiche/'.$partner->id)
-            ->assertOk()
-            ->assertDontSee('Awa Kom (awa@demo.test)');
-
-        // 3b. Réaffectation via le formulaire de modification, puis désactivation directe dans base_memberships
-        // (tant que le socle n'émet pas encore l'événement) -> à la réouverture, l'affectation disparaît aussi.
-        $this->put('/espace/afree_partners/fiche/'.$partner->id, [
-            'kind' => 'company',
-            'name' => 'Papeterie Les Acacias',
-            'is_customer' => '1',
-            'is_supplier' => '0',
-            'sales_rep_user_id' => (string) $awa->id,
-        ])->assertRedirect(route('partners.show', $partner->id));
-
-        $this->assertSame($awa->id, $partner->fresh()->sales_rep_user_id);
-
-        DB::table('base_memberships')
-            ->where('organization_id', $this->org)
-            ->where('user_id', $awa->id)
-            ->update(['active' => false]);
+        // 3. Appeler la vraie opération du socle et vérifier la fiche sans événement simulé.
+        $admin = $this->memberWith($this->org, []);
+        DB::table('base_roles')->insertOrIgnore(['code' => 'admin']);
+        DB::table('base_membership_roles')->insert([
+            'membership_id' => DB::table('base_memberships')->where('organization_id', $this->org)->where('user_id', $admin->id)->value('id'),
+            'role_id' => DB::table('base_roles')->where('code', 'admin')->value('id'),
+        ]);
+        $command = app(DeactivateOrganizationMember::class);
+        $this->assertTrue($command->execute($this->org, $admin->id, $awa->id));
+        $this->assertFalse($command->execute($this->org, $admin->id, $awa->id));
 
         $this->get('/espace/afree_partners/fiche/'.$partner->id)
             ->assertOk()
@@ -176,15 +164,15 @@ final class SalesRepTest extends TestCase
         $p2 = Partner::factory()->forOrganization($this->org)->create(['sales_rep_user_id' => 9999]);
         $foreign = Partner::factory()->forOrganization($otherOrg)->create(['sales_rep_user_id' => $salesRep->id]);
 
-        $payload = ['organization_id' => $this->org, 'user_id' => $salesRep->id];
-        event('base.user.deactivated', [$payload]);
+        $payload = new UserDeactivated($this->org, $salesRep->id);
+        event($payload);
 
         $this->assertNull($p1->fresh()->sales_rep_user_id);
         $this->assertSame(9999, $p2->fresh()->sales_rep_user_id);
         $this->assertSame($salesRep->id, $foreign->fresh()->sales_rep_user_id);
 
         // Rejeu idempotent sans erreur.
-        event('base.user.deactivated', [$payload]);
+        event($payload);
         $this->assertNull($p1->fresh()->sales_rep_user_id);
     }
 }
