@@ -19,7 +19,7 @@ Les autres modules n'utilisent que `Afree\Partners\Contracts`. Ils ne lisent jam
 
 Dans leurs tests, les autres modules peuvent aussi utiliser les faux de `Afree\Partners\Testing` (`InMemoryPartnerStore` et les cinq services `InMemory*`).
 
-`PaymentTermQuery` n'a pour l'instant que son faux : la vraie version attend la table de la tâche B4.
+`PaymentTermQuery` lit les conditions de l'organisation ; `listActive` les classe par délai puis par code.
 
 ## Création d'un client : identifiant de la demande
 
@@ -67,6 +67,7 @@ Les classes sont dans `Afree\Partners\Contracts\Events`. Elles sont envoyées ap
 - Une fiche qui perd son rôle client n'est plus renvoyée par `CustomerQuery`, même pour un ancien document (idem côté fournisseur). Faut-il la garder lisible ?
 - `NewCustomerData` refuse des données invalides avec `InvalidArgumentException`.
 - `CustomerCommand` ne vérifie pas les droits : le module appelant en est responsable.
-- Les adresses valent `null` tant que la tâche B3 n'est pas livrée.
+- Adresses : celle marquée par défaut pour le type, sinon la plus ancienne ; `null` s'il n'y en a aucune.
+- Condition supprimée : `paymentTermId` reste renseigné et `paymentTermDays` vaut `null`.
 
 Après le gel, tout changement passe par une issue `contract-change`.

@@ -11,6 +11,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
+/**
+ * Prépare les données de l'annuaire web d'un rôle client ou fournisseur.
+ *
+ * Concepts POO / PHP utilisés :
+ * - Contrôleur invocable : Laravel appelle `__invoke()` pour cette route.
+ * - Injection de dépendances par méthode : Laravel fournit la requête, le listing et le contrôle d'accès.
+ * - Responsabilité de présentation : prépare les données de la vue, tandis que `PartnerListing` construit la requête.
+ */
 final class PartnerDirectoryController
 {
     public function __invoke(PartnerListRequest $request, PartnerListing $listing, PartnersGate $gate, string $role): View

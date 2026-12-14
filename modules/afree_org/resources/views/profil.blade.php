@@ -27,9 +27,9 @@
     </header>
 
     @if($canInvite || $outils)
-        <nav class="org-tools" aria-label="Actions liées à l’organisation">
+        <nav class="org-tools" aria-label="Actions liées à l’organisation" data-ui-slot="organization.profile.tabs">
             @if($canInvite)<a class="btn secondary" href="{{ route('afree.invite.index') }}">Inviter un utilisateur</a>@endif
-            @foreach($outils as $outil)<a class="btn secondary" href="{{ $outil['url'] }}">{{ $outil['label'] }}</a>@endforeach
+            @foreach($outils as $outil)<a class="btn secondary" href="{{ $outil['url'] }}" @if(!empty($outil['id']))data-ui-ext="{{ $outil['id'] }}"@endif>{{ $outil['label'] }}</a>@endforeach
         </nav>
     @endif
     @if($canEdit)

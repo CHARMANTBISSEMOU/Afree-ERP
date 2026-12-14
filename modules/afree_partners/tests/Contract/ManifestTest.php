@@ -7,7 +7,12 @@ namespace Afree\Partners\Tests\Contract;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
-/** Tâche E6 : le manifeste ne déclare que ce qui existe dans le code. */
+/**
+ * Tâche E6 : vérifie que le manifeste ne déclare que des routes, services et ressources existants.
+ *
+ * Concepts POO : classe de test spécialisée par héritage de `TestCase` ; les méthodes privées regroupent
+ * les préparatifs, puis chaque méthode publique expose un scénario indépendant.
+ */
 final class ManifestTest extends TestCase
 {
     /** @return array<string, mixed> */

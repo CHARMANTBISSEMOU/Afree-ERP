@@ -1,0 +1,117 @@
+openapi: 3.0.3
+info:
+  title: Afree-ERP Ventes
+  version: 0.1.0
+  description: Squelette. Chaque membre complète ses chemins (aucun n'est encore codé).
+servers:
+  - url: /api/v1/sales
+paths:
+  /quotes:
+    get:
+      summary: À compléter par le Membre 1
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+    post:
+      summary: À compléter par le Membre 1
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /quotes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: À compléter par le Membre 1
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+    put:
+      summary: À compléter par le Membre 1
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /quotes/{id}/accept:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: À compléter par le Membre 1
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+        '404': { description: Devis introuvable }
+        '409': { description: État incompatible }
+  /quotes/{id}/reject:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: À compléter par le Membre 1
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+        '404': { description: Devis introuvable }
+        '409': { description: État incompatible }
+  /quotes/{id}/convert:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: À compléter par le Membre 2
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /orders:
+    get:
+      summary: À compléter par le Membre 2
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /orders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: À compléter par le Membre 2
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+    put:
+      summary: À compléter par le Membre 2
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /orders/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: À compléter par le Membre 2
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /orders/{id}/validate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: À compléter par le Membre 3
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /orders/{id}/deliveries:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: À compléter par le Membre 4
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /deliveries:
+    get:
+      summary: À compléter par le Membre 4
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
+  /deliveries/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: À compléter par le Membre 4
+      responses:
+        '401': { description: Non connecté }
+        '403': { description: Droit ou entreprise refusés }
