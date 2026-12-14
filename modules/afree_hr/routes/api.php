@@ -6,6 +6,7 @@ use Afree\Hr\Http\Controllers\Api\ContractController;
 use Afree\Hr\Http\Controllers\Api\ContractDocumentController;
 use Afree\Hr\Http\Controllers\Api\EmployeeController;
 use Afree\Hr\Http\Controllers\Api\JobPositionController;
+use Afree\Hr\Http\Controllers\AttendanceController;
 use Afree\Hr\Security\RequireHrActive;
 use Illuminate\Support\Facades\Route;
 Route::middleware(['web','auth',RequireActiveOrganization::class.':afree.modules.afree_hr.read',RequireHrActive::class])->prefix('api/v1/hr')->name('api.hr.')->group(function():void{
@@ -16,4 +17,7 @@ Route::middleware(['web','auth',RequireActiveOrganization::class.':afree.modules
  Route::apiResource('contracts',ContractController::class)->only(['index','show','store','update']);
  Route::post('contracts/{contract}/document',[ContractDocumentController::class,'upload'])->name('contracts.document.upload');
  Route::get('contracts/{contract}/document',[ContractDocumentController::class,'download'])->name('contracts.document.download');
+ Route::post('attendance/check-in', [AttendanceController::class, 'checkIn'])->name('attendance.check-in');
+ Route::post('attendance/check-out', [AttendanceController::class, 'checkOut'])->name('attendance.check-out');
+ Route::get('attendance/today', [AttendanceController::class, 'today'])->name('attendance.today');
 });
