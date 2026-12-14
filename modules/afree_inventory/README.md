@@ -12,6 +12,14 @@ Module du groupe 4. Dépend obligatoirement de `afree_base` (`^1.0`) et `afree_c
 - Contrat public `Afree\Inventory\Contracts\Services\StockQuery` et événement `Afree\Inventory\Contracts\Events\StockLevelLow` (`ShouldDispatchAfterCommit`).
 - Écoute des événements Catalogue `ProductCreated` et `ProductArchived` (conservation de l'historique).
 
+## Réservations
+
+Le contrat public `Afree\Inventory\Contracts\Services\StockReservationGateway` expose `reserve`, `release` et `commit`; chaque méthode retourne le DTO immuable `StockReservation`. Les appels portent l’entreprise active fournie par le module appelant, une référence source opaque et une clé `idempotency_key`. Une clé rejouée avec le même contenu retourne le résultat existant; la même clé avec un contenu différent renvoie `inventory.idempotency_conflict`.
+
+Réserver vérifie l’article stockable dans Catalogue, la précision de son unité et le disponible sous verrou de niveau de stock. Elle augmente `reserved_qty`, sans diminuer `physical_qty`. Libérer diminue uniquement `reserved_qty`. Confirmer une expédition diminue `physical_qty` et `reserved_qty`, passe la réservation à `committed` et crée un mouvement `issue` dans la même transaction. Les événements `StockReserved`, `StockReservationReleased` et `StockMovementRecorded` sont diffusés après commit.
+
+Routes API sous `/api/v1/inventory` : `GET/POST reservations`, `POST reservations/{id}/release` et `POST reservations/{id}/commit`. Les écritures exigent l’en-tête `Idempotency-Key` et `inventory.reservation.manage`. Le détail des schémas figure dans [OpenAPI](docs/openapi.yaml).
+
 ## Permissions
 
 Enregistrer et attribuer les droits avec :

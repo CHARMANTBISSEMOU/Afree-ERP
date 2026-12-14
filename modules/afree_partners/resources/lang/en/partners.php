@@ -25,6 +25,7 @@ return [
         'email' => 'Email address',
         'phone' => 'Phone',
         'website' => 'Website',
+        'sales_rep_user_id' => 'Sales representative',
         'notes' => 'Internal notes',
         'status' => 'Status',
         'archived_at' => 'Archived on',

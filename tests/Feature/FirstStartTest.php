@@ -35,6 +35,27 @@ final class FirstStartTest extends TestCase
         $this->assertDatabaseCount('base_organizations', 1);
     }
 
+    public function test_invalid_first_start_explains_what_to_correct(): void
+    {
+        $this->from('/premier-demarrage')->post('/premier-demarrage', [
+            'workspace' => 'Ma Papeterie',
+            'name' => '',
+            'email' => 'adresse-invalide',
+            'password' => 'court',
+            'password_confirmation' => 'different',
+        ])->assertRedirect('/premier-demarrage')->assertSessionHasErrors([
+            'workspace' => 'L’identifiant de l’entreprise doit contenir de 2 à 61 caractères, commencer par une lettre minuscule et ne contenir que des lettres minuscules, des chiffres ou des tirets. Exemple : papeterie-centre.',
+            'name' => 'Saisissez votre nom.',
+            'email' => 'Saisissez une adresse e-mail valide, par exemple nom@exemple.com.',
+            'password' => 'Le mot de passe doit contenir au moins 12 caractères.',
+        ]);
+
+        $this->get('/premier-demarrage')->assertOk()
+            ->assertSee('Exemple : papeterie-centre.')
+            ->assertDontSee('validation.regex');
+        $this->assertDatabaseCount('base_users', 0);
+    }
+
     public function test_remote_requests_cannot_create_the_first_admin(): void
     {
         $this->withServerVariables(['REMOTE_ADDR'=>'192.0.2.15']);

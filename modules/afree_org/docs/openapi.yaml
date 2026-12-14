@@ -23,6 +23,18 @@ paths:
           description: Utilisateur non authentifié
         '403':
           description: Permission insuffisante ou organisation inactive
+        '503':
+          description: La base locale doit être mise à jour avant de pouvoir ouvrir la fiche.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [type, title, status, detail]
+                properties:
+                  type: { type: string }
+                  title: { type: string }
+                  status: { type: integer, example: 503 }
+                  detail: { type: string }
     put:
       summary: Initialiser ou mettre à jour le profil officiel de l'organisation active
       description: >
@@ -47,6 +59,18 @@ paths:
           description: Permission `org.profil.modifier` manquante
         '422':
           description: Données invalides
+        '503':
+          description: La base locale doit être mise à jour avant de pouvoir ouvrir la fiche.
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                required: [type, title, status, detail]
+                properties:
+                  type: { type: string }
+                  title: { type: string }
+                  status: { type: integer, example: 503 }
+                  detail: { type: string }
 components:
   schemas:
     OrganizationProfileEnvelope:

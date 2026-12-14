@@ -22,7 +22,7 @@
     {
       "target": "sidebar.inventory",
       "id": "inventory.stock",
-      "label": "Niveaux de stock",
+      "label": "Stock disponible",
       "route": "inventory.stock.index",
       "permission": "inventory.stock.read",
       "order": 10
@@ -34,15 +34,30 @@
       "route": "inventory.warehouses.index",
       "permission": "inventory.stock.read",
       "order": 50
+    },
+    {
+      "target": "sidebar.inventory",
+      "id": "inventory.reservations",
+      "label": "Réservations",
+      "route": "inventory.reservations.index",
+      "permission": "inventory.reservation.manage",
+      "order": 30
     }
   ],
   "menus": [
     {
       "id": "inventory.stock",
-      "label": "Niveaux de stock",
+      "label": "Stock disponible",
       "route": "inventory.stock.index",
       "permission": "inventory.stock.read",
       "order": 10
+    },
+    {
+      "id": "inventory.receipt",
+      "label": "Enregistrer une entrée",
+      "route": "inventory.movements.receipt.create",
+      "permission": "inventory.movement.create",
+      "order": 20
     },
     {
       "id": "inventory.warehouses",
@@ -50,13 +65,39 @@
       "route": "inventory.warehouses.index",
       "permission": "inventory.stock.read",
       "order": 50
+    },
+    {
+      "id": "inventory.reservations",
+      "label": "Réservations",
+      "route": "inventory.reservations.index",
+      "permission": "inventory.reservation.manage",
+      "order": 30
     }
   ],
   "services": [
-    "Afree\\Inventory\\Contracts\\Services\\StockQuery"
+    "Afree\\Inventory\\Contracts\\Services\\StockQuery",
+    "Afree\\Inventory\\Contracts\\Services\\StockReservationGateway",
+    "Afree\\Inventory\\Contracts\\Services\\StockReceiptCommand"
   ],
-  "events": [
-    "inventory.stock.level_low"
-  ],
+  "events": {
+    "publishes": [
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockLevelLow", "version": 1 },
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockReserved", "version": 1 },
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockReservationReleased", "version": 1 },
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockMovementRecorded", "version": 1 }
+    ],
+    "consumes": [
+      {
+        "event": "Afree\\Catalog\\Contracts\\Events\\ProductCreated",
+        "version": 1,
+        "listener": "Afree\\Inventory\\Listeners\\HandleCatalogProductCreated"
+      },
+      {
+        "event": "Afree\\Catalog\\Contracts\\Events\\ProductArchived",
+        "version": 1,
+        "listener": "Afree\\Inventory\\Listeners\\HandleCatalogProductArchived"
+      }
+    ]
+  },
   "openapi": "docs/openapi.yaml"
 }
