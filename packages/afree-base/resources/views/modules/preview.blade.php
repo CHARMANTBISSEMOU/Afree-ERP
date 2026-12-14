@@ -2,6 +2,9 @@
 @section('page_title',$pageTitle.' | Afree-ERP')
 @section('content')
 <div class="breadcrumb"><a href="{{ route('afree.home') }}">Vue d’ensemble</a> / @if($activeTab && $activeTab!==array_key_first($module['preview']['tabs']))<a href="{{ route('afree.module.page',$module['id']) }}">{{ $module['name'] }}</a> / @endif{{ $pageTitle }}</div>
+@if($module['id']==='afree_partners' && $activeTab===null && \Illuminate\Support\Facades\Route::has('partners.customers.index') && \Illuminate\Support\Facades\Route::has('partners.suppliers.index'))
+@include('afree::modules.partners-home')
+@else
 <div class="pagehead">
 <div><div class="eyebrow">{{ $module['id']==='afree_org'?'Paramètres de l’entreprise':'Espace de travail' }}</div>
 <h1>{{ $pageTitle }}</h1><p>{{ $details['description'] }}</p></div>
@@ -52,4 +55,5 @@
 <div class="buttons"><a class="quiet-link" href="{{ route('afree.modules.removal',$module['id']) }}">Désinstaller cette extension</a></div>
 @endif
 </div>
+@endif
 @endsection
