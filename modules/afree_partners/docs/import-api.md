@@ -55,12 +55,13 @@ Les cellules commençant par `= + - @` sont neutralisées pour Excel.
 Le fichier envoyé et le fichier d'erreurs sont stockés sur le disque privé `local` (`storage/app/private/partner-imports/{organisation}/`), jamais accessibles par une URL directe.
 `php artisan partners:purge-imports` supprime ceux de plus de 24 h (`--hours=N`). Le journal `partners_imports` reste (aucune donnée personnelle).
 
-## À brancher par M2-A (fichiers dont il est propriétaire)
+## Confirmation unique
 
-1. `src/PartnersServiceProvider.php`, dans `boot()` :
-   `$this->commands([SyncPartnerPermissions::class, \Afree\Partners\Console\PurgePartnerImports::class]);`
-2. `module.json` : `"schedules": [ { "command": "partners:purge-imports", "cron": "0 * * * *" } ]`
+Un aperçu ne peut être importé qu'une fois. `confirm` s'exécute dans une transaction qui verrouille la ligne du journal (`SELECT ... FOR UPDATE`) :
+si deux confirmations arrivent en même temps, la seconde attend, relit l'aperçu déjà « completed » et répond **409** sans créer de fiche.
 
-## À reprendre par M2-C dans `docs/openapi.yaml`
+## Branchement (fait, avec l'accord de M2-A, M2-C et M2-E)
 
-Les trois routes ci-dessus, avec le schéma `ImportReport` (objet `data` de l'exemple) et les codes de réponse du tableau.
+- `src/PartnersServiceProvider.php` déclare `partners:purge-imports` (M2-A).
+- `module.json` : `"schedules": [ { "command": "partners:purge-imports", "cron": "0 * * * *" } ]` (M2-E).
+- `docs/openapi.yaml` décrit `/import`, `/import/{id}/confirm` et `/import/{id}/errors` (M2-C).

@@ -6,6 +6,7 @@ namespace Afree\Partners\Application\Import;
 
 use Afree\Partners\Application\Partner\Actor;
 use Afree\Partners\Domain\Import\PartnerImport;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tâche D3 : cas d'usage de l'import, dans l'ordre : lire le fichier, ouvrir le journal, garder le fichier en privé,
@@ -15,6 +16,7 @@ use Afree\Partners\Domain\Import\PartnerImport;
  * Concepts POO / PHP utilisés :
  * - Façade d'application : un seul objet orchestre cinq collaborateurs (lecteur, journal, importeur, fichiers, fichier d'erreurs) injectés par le constructeur.
  * - Méthode privée process() partagée : upload() et confirm() ne dupliquent pas la fin du traitement.
+ * - Transaction + verrou de ligne (lockForUpdate) : confirm() est exécutée une seule fois par aperçu, même avec deux requêtes simultanées.
  * - Ordre des opérations : le fichier est lu AVANT d'ouvrir le journal, donc un fichier refusé en bloc ne laisse aucune trace.
  */
 final class RunImport
@@ -42,18 +44,31 @@ final class RunImport
     }
 
     /**
+     * Importe pour de bon un aperçu. L'aperçu ne peut être importé qu'une seule fois, même si deux confirmations arrivent en même temps :
+     * tout se passe dans une transaction qui verrouille la ligne du journal (SELECT ... FOR UPDATE sur PostgreSQL).
+     * La seconde confirmation attend la première, relit la ligne, la trouve « completed » et s'arrête sans créer de fiche.
+     *
      * @param  list<string>  $creatableRoles
      *
+     * @throws ImportAlreadyConfirmed si l'aperçu a déjà été importé
      * @throws ImportFileMissing si le fichier de l'aperçu a été purgé
      */
     public function confirm(PartnerImport $import, Actor $actor, array $creatableRoles, bool $allowPossibleDuplicates): ImportResult
     {
-        $path = $this->files->absolutePath($import);
-        if ($path === null) {
-            throw new ImportFileMissing;
-        }
+        return DB::transaction(function () use ($import, $actor, $creatableRoles, $allowPossibleDuplicates): ImportResult {
+            // Relecture sous verrou : l'objet reçu peut être périmé (une autre requête l'a peut-être déjà importé).
+            $locked = PartnerImport::query()->whereKey($import->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->status !== PartnerImport::PREVIEWED) {
+                throw new ImportAlreadyConfirmed;
+            }
 
-        return $this->process($import, $actor, $this->reader->readFile($path), $creatableRoles, false, $allowPossibleDuplicates);
+            $path = $this->files->absolutePath($locked);
+            if ($path === null) {
+                throw new ImportFileMissing;
+            }
+
+            return $this->process($locked, $actor, $this->reader->readFile($path), $creatableRoles, false, $allowPossibleDuplicates);
+        });
     }
 
     /** @param list<string> $creatableRoles */

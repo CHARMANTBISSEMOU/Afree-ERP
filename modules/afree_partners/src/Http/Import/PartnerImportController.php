@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Partners\Http\Import;
 
 use Afree\Partners\Application\Import\CsvReadException;
+use Afree\Partners\Application\Import\ImportAlreadyConfirmed;
 use Afree\Partners\Application\Import\ImportFileMissing;
 use Afree\Partners\Application\Import\ImportFileStore;
 use Afree\Partners\Application\Import\ImportResult;
@@ -77,6 +78,9 @@ final class PartnerImportController
 
         try {
             $result = $this->import->confirm($entry, $actor, $this->creatableRoles($actor), $request->boolean('allow_possible_duplicates'));
+        } catch (ImportAlreadyConfirmed) {
+            // Confirmation simultanée : une autre requête a importé l'aperçu entre le contrôle ci-dessus et le verrou.
+            abort(409);
         } catch (ImportFileMissing) {
             abort(410);
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Partners;
 
 use Afree\Partners\Application\Commands\CreateCustomer;
+use Afree\Partners\Console\PurgePartnerImports;
 use Afree\Partners\Console\SyncPartnerPermissions;
 use Afree\Partners\Contracts\Services\CustomerCommand;
 use Afree\Partners\Contracts\Services\CustomerQuery;
@@ -58,7 +59,7 @@ final class PartnersServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SyncPartnerPermissions::class]);
+            $this->commands([SyncPartnerPermissions::class, PurgePartnerImports::class]);
         }
     }
 }
