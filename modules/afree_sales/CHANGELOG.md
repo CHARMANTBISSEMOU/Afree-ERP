@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.0.0 (non publié)
-
+- Commandes : annulation avec libération du stock et événement `OrderCancelled`.
 - Devis : création, modification, envoi, acceptation et refus.
 - Commandes : conversion d’un devis accepté et validation avec réservation de stock.
 - Livraisons partielles ou complètes.
