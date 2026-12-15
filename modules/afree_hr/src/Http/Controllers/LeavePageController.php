@@ -32,7 +32,6 @@ final class LeavePageController
         $managedEmployeeIds = $canApprove
             ? $this->scope->managedEmployeeIds($userId, $organizationId)
             : [];
-        abort_if($employeeId === null && $managedEmployeeIds === [], 403, 'Aucun dossier RH dans votre périmètre.');
 
         $requests = LeaveRequest::query()
             ->where('organization_id', $organizationId)
@@ -59,6 +58,7 @@ final class LeavePageController
                 ->keyBy('id');
 
         return view('hr::leave.index', [
+            'hasEmployeeProfile' => $employeeId !== null,
             'requests' => $requests,
             'managedRequests' => $managedRequests,
             'managedEmployees' => $managedEmployees,
