@@ -46,6 +46,19 @@ final readonly class QuoteController
         return $this->form($request, null);
     }
 
+    public function searchProducts(Request $request)
+    {
+        $term = $request->string('search')->limit(120)->value();
+        $products = $this->products->searchActive($this->org($request), $term, 100);
+
+        return response()->json(['data' => array_map(static fn ($product): array => [
+            'id' => $product->id,
+            'sku' => $product->sku,
+            'name' => $product->name,
+            'type' => $product->type,
+        ], $products)]);
+    }
+
     public function edit(Request $request, string $quoteId)
     {
         $quote = $this->find($request, $quoteId);
@@ -101,9 +114,8 @@ final readonly class QuoteController
     {
         $org = $this->org($request);
         $termCustomer = $request->string('client')->limit(120)->value();
-        $termProduct = $request->string('article')->limit(120)->value();
         $customers = collect($this->partners->search($org, $termCustomer, 'customer', 60))->keyBy('id');
-        $products = collect($this->products->searchActive($org, $termProduct, 60))->keyBy('id');
+        $products = collect($this->products->searchActive($org, '', 100))->keyBy('id');
         $selected = old('customer_id', $quote?->customer_id);
         if (is_string($selected) && Str::isUuid($selected) && ! $customers->has($selected)) {
             $customer = $this->customers->findById($org, $selected);
@@ -129,7 +141,12 @@ final readonly class QuoteController
             }
         }
 
-        return view('sales::quotes.form', compact('quote', 'customers', 'products', 'lines', 'termCustomer', 'termProduct', 'selected'));
+        $canCreateCatalogProduct = \Illuminate\Support\Facades\Route::has('catalog.products.create')
+            && $this->context->permits((int) $request->user()->id, $org, 'catalog.product.create');
+
+        return view('sales::quotes.form', compact(
+            'quote', 'customers', 'products', 'lines', 'termCustomer', 'selected', 'canCreateCatalogProduct',
+        ));
     }
 
     private function save(Request $request, ?string $id = null)
