@@ -9,7 +9,6 @@ use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Inventory\InventoryServiceProvider;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 final class EnsureInventoryActive
@@ -32,6 +31,10 @@ final class EnsureInventoryActive
                 (int) $request->user()->id,
                 $organizationId,
                 ModuleLifecycle::permission(InventoryServiceProvider::MODULE_ID),
+            ) || $this->organizations->permits(
+                (int) $request->user()->id,
+                $organizationId,
+                ModuleLifecycle::permission('afree_stock'),
             ),
             403
         );
@@ -41,16 +44,6 @@ final class EnsureInventoryActive
 
     private function isModuleActive(string $organizationId, string $moduleId): bool
     {
-        $entries = $this->modules->entries($organizationId);
-        if (isset($entries[$moduleId]['state'])) {
-            return $entries[$moduleId]['state'] === 'active';
-        }
-
-        $state = DB::table('base_module_installations')
-            ->where('organization_id', $organizationId)
-            ->where('module_id', $moduleId)
-            ->value('state');
-
-        return $state === 'active';
+        return in_array($moduleId, $this->modules->activeModuleIds($organizationId), true);
     }
 }

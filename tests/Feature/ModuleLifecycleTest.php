@@ -98,7 +98,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->install('afree_catalog');
 
         $this->get('/espace/afree_catalog')->assertOk()
-            ->assertSee('Demandez les droits Catalogue correspondants')
+            ->assertSee('Demandez les droits Catalogue à l’administrateur de votre entreprise.')
             ->assertDontSee(route('catalog.products.index'), false);
         $this->get('/espace/afree_catalog/produits')->assertForbidden();
 
@@ -179,6 +179,13 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('billing.invoices.create'))->assertForbidden();
             $this->grantToAdmin('billing.invoice.create');
         }
+        if (\Illuminate\Support\Facades\Route::has('reporting.reports.index')) {
+            $url = route('reporting.reports.index');
+            $this->get($url)->assertForbidden();
+            $this->get('/accueil')->assertOk()->assertDontSee('Consulter les rapports');
+            $this->grantToAdmin('reporting.report.run');
+            $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports');
+        }
         if (\Illuminate\Support\Facades\Route::has('billing.payments.index')) {
             $this->get(route('billing.payments.index'))->assertForbidden();
             $this->grantToAdmin('billing.payment.read');
@@ -191,13 +198,28 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('sales.deliveries.index'))->assertForbidden();
             $this->grantToAdmin('sales.order.read');
         }
-        foreach ($entries as $key=>$module) {
-            $this->assertSame('active',$module['state']);
+        if (\Illuminate\Support\Facades\Route::has('reporting.dashboard')) {
+            $this->get(route('reporting.dashboard'))->assertForbidden();
+            $this->grantToAdmin('reporting.dashboard.read');
+        }
+        $businessTabs = [
+            'afree_stock/disponibilites' => ['inventory.stock.index', 'inventory.stock.read'],
+            'afree_purchases/commandes-fournisseurs' => ['purchase.orders.index', 'purchase.order.read'],
+        ];
+        foreach ($entries as $key => $module) {
+            $this->assertSame('active', $module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
-                $response = $this->get('/espace/'.$key.'/'.$slug);
-                if ($key === 'afree_org' && $slug === 'apercu-du-profil') {
+                $tab = $key.'/'.$slug;
+                $response = $this->get('/espace/'.$tab);
+                if ($tab === 'afree_org/apercu-du-profil') {
                     $response->assertRedirectToRoute('organisation.profil.voir');
                     $this->get(route('organisation.profil.voir'))->assertOk();
+                } elseif (isset($businessTabs[$tab]) && \Illuminate\Support\Facades\Route::has($businessTabs[$tab][0])) {
+                    [$route, $permission] = $businessTabs[$tab];
+                    $response->assertRedirectToRoute($route);
+                    $this->get(route($route))->assertForbidden();
+                    $this->grantToAdmin($permission);
+                    $this->get(route($route))->assertOk();
                 } else {
                     $response->assertOk();
                 }
@@ -291,6 +313,9 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/accueil')->assertOk()->assertSee('Raccourcis de l’espace')->assertSee($admin->name)
             ->assertSee('Profil')->assertSee('Se déconnecter')->assertSee('Télécharger les extensions')->assertDontSee('Voir les alertes');
         app(ModuleLifecycle::class)->enablePreviews($org);
+        if (\Illuminate\Support\Facades\Route::has('reporting.reports.index')) {
+            $this->grantToAdmin('reporting.report.run');
+        }
         $this->get('/accueil')->assertOk()->assertSee('Consulter les rapports')->assertSee('Voir les alertes');
         $this->actingAs($this->member($org))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertDontSee('Télécharger les extensions')->assertDontSee('Voir les alertes');

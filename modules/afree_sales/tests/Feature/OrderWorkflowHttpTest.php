@@ -30,8 +30,10 @@ final class OrderWorkflowHttpTest extends TestCase
         $this->assertDatabaseHas('sales_orders', ['id' => $id, 'status' => 'draft', 'currency' => 'XAF']);
         $this->assertDatabaseHas('sales_order_lines', ['order_id' => $id, 'sku_snapshot' => 'CAH-01', 'unit_price_snapshot' => 1000]);
 
-        $this->get(route('sales.orders.index'))->assertOk()->assertSee('Client test');
-        $this->get(route('sales.orders.show', $id))->assertOk()->assertSee('Valider et réserver');
+        $this->get(route('sales.orders.index'))->assertOk()->assertSee('Client test')
+            ->assertSee('Toutes les commandes')->assertSee('so-hero', false);
+        $this->get(route('sales.orders.show', $id))->assertOk()->assertSee('Valider et réserver')
+            ->assertSee('so-summary', false)->assertSee('Articles commandés');
         $validate = route('sales.orders.validate', $id);
         $this->post($validate)->assertRedirect(route('sales.orders.show', $id))->assertSessionHasNoErrors();
         $this->post($validate)->assertRedirect(route('sales.orders.show', $id))->assertSessionHasNoErrors();
@@ -74,6 +76,29 @@ final class OrderWorkflowHttpTest extends TestCase
         $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']);
         $this->post(route('sales.orders.from-quote', $draft))->assertForbidden();
         $this->assertDatabaseCount('sales_orders', 0);
+    }
+
+    public function test_cancelling_releases_real_reservations_once_and_preserves_physical_stock(): void
+    {
+        [$org, $product, $warehouse] = $this->setupSalesStock();
+        $quote = $this->quote($org, $product, ['4']);
+        $this->post(route('sales.orders.from-quote', $quote))->assertRedirect();
+        $id = (string) DB::table('sales_orders')->where('quote_id', $quote)->value('id');
+        $this->post(route('sales.orders.validate', $id))->assertSessionHasNoErrors();
+        $url = route('sales.orders.cancel', $id);
+        $other = $this->createOrganization();
+        $this->setModuleState($other, 'afree_sales', 'active');
+        $this->loginWithPermissions($other, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read', 'sales.order.cancel']);
+        $this->post($url)->assertNotFound();
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']);
+        $this->post($url)->assertForbidden();
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read', 'sales.order.cancel']);
+        $this->post($url, ['reason' => 'Commande client annulée'])->assertSessionHasNoErrors();
+        $this->postJson('/api/v1/sales/orders/'.$id.'/cancel', ['reason' => 'Nouveau motif'])
+            ->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->assertDatabaseHas('sales_orders', ['id' => $id, 'status' => 'cancelled', 'cancel_reason' => 'Commande client annulée']);
+        $this->assertDatabaseHas('inventory_stock_levels', ['warehouse_id' => $warehouse, 'physical_qty' => 10, 'reserved_qty' => 0]);
+        $this->assertDatabaseHas('inventory_reservations', ['organization_id' => $org, 'status' => 'released']);
     }
 
     private function setupSalesStock(): array

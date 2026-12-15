@@ -12,6 +12,7 @@ Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.
     $guard = \Afree\Base\Security\RequireActiveOrganization::class;
     Route::get('/devis', [$controller, 'index'])->name('quotes.index');
     Route::get('/devis/nouveau', [$controller, 'create'])->middleware($guard.':sales.quote.create')->name('quotes.create');
+    Route::get('/devis/articles', [$controller, 'searchProducts'])->name('quotes.products.search');
     Route::post('/devis', [$controller, 'store'])->middleware($guard.':sales.quote.create')->name('quotes.store');
     Route::get('/devis/{quoteId}', [$controller, 'show'])->whereUuid('quoteId')->name('quotes.show');
     Route::get('/devis/{quoteId}/modifier', [$controller, 'edit'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.edit');
@@ -36,6 +37,9 @@ Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.
     Route::post('/commandes/{orderId}/valider', [\Afree\Sales\Http\Controllers\OrderController::class, 'validateOrder'])
         ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.validate')
         ->whereUuid('orderId')->name('orders.validate');
+    Route::post('/commandes/{orderId}/annuler', [\Afree\Sales\Http\Controllers\OrderController::class, 'cancelOrder'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.cancel')
+        ->whereUuid('orderId')->name('orders.cancel');
 });
 // === fin Membre 2 ===
 

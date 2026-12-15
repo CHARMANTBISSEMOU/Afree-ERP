@@ -20,6 +20,21 @@ final class InvoiceIssueTest extends TestCase
     use BillingTestHelpers;
     use RefreshDatabase;
 
+    private function organizationWithProfile(): string
+    {
+        $org = $this->organization();
+        DB::table('org_profils')->insert([
+            'id' => (string) Str::uuid(),
+            'organization_id' => $org,
+            'raison_sociale' => 'Papeterie des Acacias',
+            'devise' => 'XAF',
+            'cree_le' => now(),
+            'modifie_le' => now(),
+        ]);
+
+        return $org;
+    }
+
     private function draft(string $org, string $customerId, bool $withLine = true, int $total = 50000): BillingInvoice
     {
         $invoice = $this->createInvoice($org, $customerId, [
@@ -54,7 +69,7 @@ final class InvoiceIssueTest extends TestCase
     public function test_issue_gives_sequential_numbers_and_freezes_the_invoice(): void
     {
         Event::fake([InvoiceIssued::class]);
-        $org = $this->organization();
+        $org = $this->organizationWithProfile();
         $customerId = $this->createCustomer($org, 'École Les Flamboyants');
         $issue = app(IssueInvoice::class);
         $year = now()->format('Y');
@@ -73,7 +88,7 @@ final class InvoiceIssueTest extends TestCase
     public function test_replaying_the_issue_keeps_the_same_number_and_publishes_once(): void
     {
         Event::fake([InvoiceIssued::class]);
-        $org = $this->organization();
+        $org = $this->organizationWithProfile();
         $invoice = $this->draft($org, $this->createCustomer($org));
         $issue = app(IssueInvoice::class);
 
@@ -89,7 +104,7 @@ final class InvoiceIssueTest extends TestCase
 
     public function test_failed_issue_consumes_no_number(): void
     {
-        $org = $this->organization();
+        $org = $this->organizationWithProfile();
         $customerId = $this->createCustomer($org);
         $issue = app(IssueInvoice::class);
 
@@ -104,10 +119,85 @@ final class InvoiceIssueTest extends TestCase
         $this->assertSame('FAC-'.now()->format('Y').'-0001', $ok['invoice']->number);
     }
 
+    public function test_historical_pdf_does_not_use_a_profile_created_after_issuance(): void
+    {
+        $org = $this->organization();
+        $invoice = $this->createInvoice($org, $this->createCustomer($org), ['number' => 'FAC-ANCIENNE']);
+        $user = $this->memberWith($org, ['billing.invoice.read', 'billing.invoice.issue', 'org.profil.modifier']);
+        $this->actAs($user, $org)->putJson('/api/v1/org/profile', [
+            'raison_sociale' => 'Societe Actuelle',
+            'adresse' => '99 rue du Profil Actuel',
+            'numero_identification' => 'NIU-ACTUEL',
+            'devise' => 'XAF',
+        ])->assertOk();
+
+        $this->postJson(route('billing.api.invoices.issue', $invoice->id))->assertOk()
+            ->assertJsonPath('replayed', true)
+            ->assertJsonPath('data.number', 'FAC-ANCIENNE');
+        $pdf = $this->get(route('billing.api.invoices.pdf', $invoice->id))->assertOk()->getContent();
+        $this->assertStringContainsString(iconv('UTF-8', 'Windows-1252', 'Identité de l’émetteur non enregistrée à l’émission.'), $pdf);
+        $this->assertStringNotContainsString('Societe Actuelle', $pdf);
+        $this->assertStringNotContainsString('NIU-ACTUEL', $pdf);
+        $this->assertNull($invoice->fresh()->issuer_snapshot);
+    }
+
+    public function test_pdf_keeps_the_official_issuer_identity_after_the_profile_changes(): void
+    {
+        $org = $this->organization();
+        $customer = $this->createCustomer($org);
+        $invoice = $this->draft($org, $customer);
+        $user = $this->memberWith($org, ['billing.invoice.read', 'billing.invoice.issue', 'org.profil.modifier']);
+        $this->actAs($user, $org);
+        $this->assertNull($invoice->issuer_snapshot);
+        $issue = route('billing.api.invoices.issue', $invoice->id);
+        $pdf = route('billing.api.invoices.pdf', $invoice->id);
+        $profile = [
+            'raison_sociale' => 'Papeterie des Acacias',
+            'adresse' => '10 rue des Acacias',
+            'numero_identification' => 'NIU-ACACIAS-01',
+            'devise' => 'XAF',
+        ];
+        $this->putJson('/api/v1/org/profile', $profile)->assertOk();
+        $issued = $this->postJson($issue)->assertCreated();
+        $originalPdf = $this->get($pdf)->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertStringContainsString('Papeterie des Acacias', $originalPdf);
+        $this->assertStringContainsString('10 rue des Acacias', $originalPdf);
+        $this->assertStringContainsString('NIU-ACACIAS-01', $originalPdf);
+
+        $this->putJson('/api/v1/org/profile', array_replace($profile, [
+            'raison_sociale' => 'Papeterie du Littoral',
+            'adresse' => '20 rue du Littoral',
+            'numero_identification' => 'NIU-LITTORAL-02',
+        ]))->assertOk();
+        $this->postJson($issue)->assertOk()
+            ->assertJsonPath('replayed', true)
+            ->assertJsonPath('data.number', $issued->json('data.number'));
+        $this->assertSame($originalPdf, $this->get($pdf)->assertOk()->getContent());
+
+        $newInvoice = $this->draft($org, $customer);
+        $this->postJson(route('billing.api.invoices.issue', $newInvoice->id))->assertCreated();
+        $newPdf = $this->get(route('billing.api.invoices.pdf', $newInvoice->id))->assertOk()->getContent();
+        $this->assertStringContainsString('Papeterie du Littoral', $newPdf);
+        $this->assertStringContainsString('20 rue du Littoral', $newPdf);
+        $this->assertStringContainsString('NIU-LITTORAL-02', $newPdf);
+    }
+
+    public function test_missing_issuer_profile_preserves_the_draft_and_does_not_consume_a_number(): void
+    {
+        $org = $this->organization();
+        $invoice = $this->draft($org, $this->createCustomer($org));
+        $user = $this->memberWith($org, ['billing.invoice.issue']);
+        $this->actAs($user, $org)->postJson(route('billing.api.invoices.issue', $invoice->id))
+            ->assertUnprocessable();
+        $this->assertSame('draft', $invoice->fresh()->status);
+        $this->assertNull($invoice->fresh()->number);
+        $this->assertDatabaseCount('billing_invoice_sequences', 0);
+    }
+
     public function test_numbering_is_independent_per_organization_and_isolated(): void
     {
-        $orgA = $this->organization();
-        $orgB = $this->organization();
+        $orgA = $this->organizationWithProfile();
+        $orgB = $this->organizationWithProfile();
         $invoiceA = $this->draft($orgA, $this->createCustomer($orgA));
         $invoiceB = $this->draft($orgB, $this->createCustomer($orgB));
         $issue = app(IssueInvoice::class);
@@ -121,7 +211,7 @@ final class InvoiceIssueTest extends TestCase
 
     public function test_cancelled_invoice_cannot_be_issued(): void
     {
-        $org = $this->organization();
+        $org = $this->organizationWithProfile();
         $invoice = $this->draft($org, $this->createCustomer($org));
         $invoice->forceFill(['status' => 'cancelled'])->save();
 

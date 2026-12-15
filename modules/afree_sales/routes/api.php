@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Route;
 
 // === Membre 2 : commandes ===
 
+Route::post('/orders/{orderId}/cancel', [\Afree\Sales\Http\Controllers\OrderController::class, 'cancelOrder'])
+    ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.read')
+    ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.cancel')
+    ->whereUuid('orderId')->name('orders.cancel');
+
 // === fin Membre 2 ===
 
 // === Membre 3 : liaison stock ===

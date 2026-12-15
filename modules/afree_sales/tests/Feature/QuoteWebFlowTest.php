@@ -26,9 +26,18 @@ final class QuoteWebFlowTest extends TestCase
             'sales.quote.update', 'sales.quote.send', 'sales.quote.accept', 'sales.quote.reject',
         ];
         $this->loginWithPermissions($org, $permissions);
-        $product = $this->createCatalogProduct($this->createCatalogUnit());
+        $unit = $this->createCatalogUnit();
+        $product = $this->createCatalogProduct($unit);
+        $service = $this->createCatalogProduct($unit, [
+            'sku' => 'SRV-RELIURE', 'name' => 'Reliure de dossier', 'type' => 'service', 'standard_price' => '1500',
+        ]);
         $customer = $this->customer($org);
-        $this->get(route('sales.quotes.create'))->assertOk()->assertSee('Papeterie test');
+        $this->get(route('sales.quotes.create'))->assertOk()
+            ->assertSee('Papeterie test')->assertSee('Cahier test')->assertSee('Reliure de dossier')
+            ->assertSee('SRV-RELIURE')->assertSee('Ajouter un article');
+        $this->get(route('sales.quotes.products.search', ['search' => 'SRV-RELIURE']))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $service)
+            ->assertJsonPath('data.0.type', 'service');
 
         $payload = [
             'customer_id' => $customer, 'valid_until' => now()->addDays(10)->toDateString(),

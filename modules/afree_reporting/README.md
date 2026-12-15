@@ -1,8 +1,9 @@
 # Module Pilotage (afree_reporting)
 
 ## Lot B : ingestion et rejeu
-Fait : paiements (fait + trace dans une même transaction, sans doublon), avec un événement fictif.
-À faire : commandes, factures, mouvements de stock, reconstruction, test de performance, OpenAPI.
+Fait : paiements, commandes, factures, mouvements de stock (fait + trace dans une même transaction,
+sans doublon), avec des événements fictifs.
+À faire : vrais événements, reconstruction, test de performance, OpenAPI.
 
 Tests : `php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_reporting/tests`
 
@@ -39,3 +40,5 @@ l'intégration avec les autres modules Afree-ERP.
 ### Tests
 Les contrats publics doivent être vérifiés par des tests dédiés
 afin de garantir leur stabilité et leur compatibilité.
+
+Le vrai tableau de bord lit les mêmes rapports que l’écran et les exports. Il expose les sources indisponibles comme telles, sans les remplacer par zéro. Les alertes de stock correspondent aux alertes actives maintenant ; les autres cartes appliquent les filtres de période, fuseau et devise. Accès : reporting.dashboard.read pour l’écran et reporting.kpi.read pour les données JSON.

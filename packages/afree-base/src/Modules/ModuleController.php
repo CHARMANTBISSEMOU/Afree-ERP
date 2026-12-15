@@ -143,6 +143,16 @@ final class ModuleController
             && \Illuminate\Support\Facades\Route::has('crm.leads.create')) {
             return redirect()->route('crm.leads.create');
         }
+        $businessRoute = match ([$module, $tab]) {
+            ['afree_stock', 'disponibilites'] => 'inventory.stock.index',
+            ['afree_stock', 'nouvelle-entree'] => 'inventory.movements.receipt.create',
+            ['afree_purchases', 'commandes-fournisseurs'] => 'purchase.orders.index',
+            ['afree_purchases', 'nouvelle-commande'] => 'purchase.orders.create',
+            default => null,
+        };
+        if ($businessRoute !== null && \Illuminate\Support\Facades\Route::has($businessRoute)) {
+            return redirect()->route($businessRoute);
+        }
         if ($module==='afree_reports' && $tab==='tableau-de-bord') {
             return $this->home($r);
         }

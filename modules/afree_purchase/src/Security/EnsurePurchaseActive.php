@@ -9,7 +9,6 @@ use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Purchase\PurchaseServiceProvider;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -34,6 +33,10 @@ final class EnsurePurchaseActive
                 (int) $request->user()->id,
                 $organizationId,
                 ModuleLifecycle::permission(PurchaseServiceProvider::MODULE_ID),
+            ) || $this->organizations->permits(
+                (int) $request->user()->id,
+                $organizationId,
+                ModuleLifecycle::permission('afree_purchases'),
             ),
             403
         );
@@ -43,16 +46,6 @@ final class EnsurePurchaseActive
 
     private function isModuleActive(string $organizationId, string $moduleId): bool
     {
-        $entries = $this->modules->entries($organizationId);
-        if (isset($entries[$moduleId]['state'])) {
-            return $entries[$moduleId]['state'] === 'active';
-        }
-
-        $state = DB::table('base_module_installations')
-            ->where('organization_id', $organizationId)
-            ->where('module_id', $moduleId)
-            ->value('state');
-
-        return $state === 'active';
+        return in_array($moduleId, $this->modules->activeModuleIds($organizationId), true);
     }
 }

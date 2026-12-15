@@ -30,6 +30,8 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/parametres/administration/communications',[AdminSettingsController::class,'channels'])->name('afree.admin.channels');
         Route::post('/parametres/administration/communications',[AdminSettingsController::class,'saveChannels'])->middleware('throttle:6,1')->name('afree.admin.channels.save');
+        Route::post('/parametres/administration/communications/telegram',[\Afree\Base\Identity\TelegramSettingsController::class,'save'])->middleware('throttle:6,1')->name('afree.admin.telegram.save');
+        Route::post('/parametres/administration/communications/telegram/connexion',[\Afree\Base\Identity\TelegramWebConnectionController::class,'connect'])->middleware('throttle:8,1,telegram-auth')->block(25,5)->name('afree.admin.telegram.connect');
         Route::get('/parametres/administration/roles',[AdminSettingsController::class,'roles'])->name('afree.admin.roles');
         Route::post('/parametres/administration/roles/{membership}',[AdminSettingsController::class,'updateRole'])->whereNumber('membership')->middleware('throttle:10,1')->name('afree.admin.roles.save');
         Route::get('/organisation/utilisateurs/inviter',[InvitationController::class,'index'])->name('afree.invite.index');

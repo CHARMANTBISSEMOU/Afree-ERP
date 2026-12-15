@@ -156,6 +156,34 @@ final class NotificationRulesRouteTest extends TestCase
         $this->actAs($user, $org)->putJson('/espace/afree_reporting/notification-rules/unknown_rule', ['threshold' => 4])->assertNotFound();
     }
 
+    public function test_web_threshold_setting_requires_management_permission_and_preserves_other_rules(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization();
+        $otherOrg = $this->organization();
+        $module = \Afree\Reporting\ReportingServiceProvider::CATALOG_ID;
+        $modulePermission = \Afree\Base\Modules\ModuleLifecycle::permission($module);
+        DB::table('base_module_installations')->insert([
+            'organization_id'=>$org, 'module_id'=>$module, 'state'=>'active', 'manifest'=>'{}',
+            'created_at'=>now(), 'updated_at'=>now(),
+        ]);
+        $reader = $this->memberWith($org, [self::READ, $modulePermission]);
+        $manager = $this->memberWith($org, [self::READ, self::MANAGE, $modulePermission]);
+        $this->actAs($reader, $org)->get(route('reporting.alerts.index'))->assertOk()->assertDontSee('Enregistrer le seuil');
+        $this->post(route('reporting.alerts.stock-threshold'), ['threshold'=>'7,125'])->assertForbidden();
+        $this->actAs($manager, $org)->get(route('reporting.alerts.index'))->assertOk()->assertSee('Enregistrer le seuil')->assertSee('10.000');
+        $this->putJson(route('reporting.rules.update', 'low_stock'), ['is_active'=>false])->assertOk();
+        $this->putJson(route('reporting.rules.update', 'overdue_invoice'), ['grace_days'=>5])->assertOk();
+        $this->post(route('reporting.alerts.stock-threshold'), ['threshold'=>'-4'])->assertSessionHasErrors('threshold');
+        $this->post(route('reporting.alerts.stock-threshold'), ['threshold'=>'7,125'])->assertRedirect(route('reporting.alerts.index'));
+        $this->get(route('reporting.alerts.index'))->assertOk()->assertSee('7.125')->assertSee('Seuil de stock global');
+        $this->getJson(route('reporting.rules.index'))
+            ->assertJsonPath('data.0.threshold', '7.125')->assertJsonPath('data.0.is_active', false)
+            ->assertJsonPath('data.1.grace_days', 5);
+        $this->actAs($manager, $otherOrg)->post(route('reporting.alerts.stock-threshold'), ['threshold'=>'8'])->assertForbidden();
+        $this->assertDatabaseMissing('reporting_alert_rules', ['organization_id'=>$otherOrg]);
+    }
+
     public function test_settings_of_one_organization_are_invisible_to_another(): void
     {
         $orgA = $this->organization();

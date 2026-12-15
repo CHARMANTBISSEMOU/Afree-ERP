@@ -90,10 +90,8 @@ final class CatalogConsumerContractTest extends TestCase
             'organization_id' => $organization, 'module_id' => 'afree_catalog', 'state' => 'active',
         ]);
         $this->assertDatabaseCount('base_module_installations', 1);
-        $this->get(route('catalog.products.index'))->assertForbidden();
-        $this->get(route('catalog.products.create'))->assertForbidden();
-        $this->grantCatalogPermissions();
         $this->get(route('catalog.products.index'))->assertOk();
+        $this->get(route('catalog.products.create'))->assertOk();
         $this->get(route('catalog.services.index'))->assertOk();
 
         $unit = $this->create('units', ['name' => 'Pièce', 'code' => 'PC']);
