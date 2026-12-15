@@ -30,8 +30,10 @@ final class OrderWorkflowHttpTest extends TestCase
         $this->assertDatabaseHas('sales_orders', ['id' => $id, 'status' => 'draft', 'currency' => 'XAF']);
         $this->assertDatabaseHas('sales_order_lines', ['order_id' => $id, 'sku_snapshot' => 'CAH-01', 'unit_price_snapshot' => 1000]);
 
-        $this->get(route('sales.orders.index'))->assertOk()->assertSee('Client test');
-        $this->get(route('sales.orders.show', $id))->assertOk()->assertSee('Valider et réserver');
+        $this->get(route('sales.orders.index'))->assertOk()->assertSee('Client test')
+            ->assertSee('Toutes les commandes')->assertSee('so-hero', false);
+        $this->get(route('sales.orders.show', $id))->assertOk()->assertSee('Valider et réserver')
+            ->assertSee('so-summary', false)->assertSee('Articles commandés');
         $validate = route('sales.orders.validate', $id);
         $this->post($validate)->assertRedirect(route('sales.orders.show', $id))->assertSessionHasNoErrors();
         $this->post($validate)->assertRedirect(route('sales.orders.show', $id))->assertSessionHasNoErrors();
