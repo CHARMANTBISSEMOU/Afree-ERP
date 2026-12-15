@@ -25,9 +25,10 @@ return [
     ],
     'lines_title' => 'Lines',
     'lines_hint' => 'Enter the item reference; price, tax and description come from the catalog. Empty lines are ignored.',
+    'search' => ['label' => 'Search the lists', 'customer' => 'Search a customer', 'product' => 'Search a product', 'apply' => 'Filter the lists'],
     'actions' => [
         'save' => 'Save', 'edit' => 'Edit', 'send' => 'Send to customer', 'accept' => 'Mark accepted',
-        'reject' => 'Mark refused', 'print' => 'Print / PDF', 'create_order' => 'Create order', 'back' => 'Back to list', 'cancel' => 'Cancel',
+        'reject' => 'Mark refused', 'print' => 'Print / PDF', 'add_line' => 'Add a line', 'create_order' => 'Create order', 'back' => 'Back to list', 'cancel' => 'Cancel',
         'confirm_accept' => 'Confirm acceptance of this quote?', 'confirm_reject' => 'Confirm refusal of this quote?',
     ],
     'flash' => [

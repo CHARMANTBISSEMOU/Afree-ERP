@@ -24,6 +24,9 @@ final class SalesServiceProvider extends ServiceProvider
     {
         $this->app->singleton(\Afree\Sales\Contracts\Services\OrderQuery::class, \Afree\Sales\Infrastructure\Repositories\DatabaseOrderQuery::class);
         $this->mergeConfigFrom(__DIR__.'/../config/sales.php', 'sales');
+        $this->app->bind(\Afree\Sales\Application\Ports\QuoteRepository::class, \Afree\Sales\Infrastructure\Repositories\DatabaseQuoteRepository::class);
+$this->app->bind(\Afree\Sales\Application\Ports\QuoteEvents::class, \Afree\Sales\Infrastructure\Events\LaravelQuoteEvents::class);
+$this->app->singleton(\Afree\Sales\Contracts\Services\QuoteQuery::class, \Afree\Sales\Infrastructure\Repositories\DatabaseQuoteQuery::class);
 
         $this->app->singleton(StockBridge::class, function ($app): StockBridge {
             if (interface_exists(StockReservationGateway::class)

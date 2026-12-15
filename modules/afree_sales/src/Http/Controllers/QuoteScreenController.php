@@ -51,6 +51,17 @@ final class QuoteScreenController
         return view('sales::quotes.index', ['quotes' => $quotes, 'can' => $this->can($request)]);
     }
 
+    /** Recherche d'articles actifs du Catalogue (liste déroulante du formulaire). */
+    public function searchProducts(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $term = $request->string('search')->limit(120)->value();
+        $found = $this->products->searchActive($this->org($request), $term, 100);
+
+        return response()->json(['data' => array_map(static fn ($p): array => [
+            'id' => $p->id, 'sku' => $p->sku, 'name' => $p->name, 'type' => $p->type,
+        ], $found)]);
+    }
+
     public function create(Request $request): View
     {
         return view('sales::quotes.form', $this->formData($request, null, old('lines', [])));
@@ -131,15 +142,33 @@ final class QuoteScreenController
     private function formData(Request $request, ?Quote $quote, array $rows): array
     {
         $org = $this->org($request);
+        $termCustomer = trim((string) $request->query('client', ''));
+        $termProduct = trim((string) $request->query('article', ''));
         $customers = $quote === null
-            ? app(PartnerSearch::class)->search($org, (string) $request->query('client', ''), 'customer', 60)
+            ? app(PartnerSearch::class)->search($org, $termCustomer, 'customer', 60)
             : [];
+        $products = [];
+        foreach ($this->products->searchActive($org, $termProduct, 100) as $p) {
+            $products[$p->id] = $p;
+        }
+        // Les articles déjà choisis restent dans la liste, même s'ils ne correspondent pas à la recherche.
+        foreach ($rows as $row) {
+            $id = $row['product_id'] ?? null;
+            if (is_string($id) && Str::isUuid($id) && ! isset($products[$id])) {
+                $found = $this->products->findActive($org, $id);
+                if ($found !== null) {
+                    $products[$id] = $found;
+                }
+            }
+        }
 
         return [
             'quote' => $quote,
             'rows' => $this->rows($rows),
             'customers' => $customers,
-            'products' => $this->products->searchActive($org, '', 100),
+            'products' => array_values($products),
+            'termCustomer' => $termCustomer,
+            'termProduct' => $termProduct,
             'can' => $this->can($request),
         ];
     }

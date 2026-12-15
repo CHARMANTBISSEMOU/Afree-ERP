@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 // Chaque membre edite uniquement son propre bloc.
 
 // === Membre 1 : devis ===
+Route::get('quotes/products', [QuoteScreenController::class, 'searchProducts'])->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.products.search');
 Route::get('quotes', [QuoteScreenController::class, 'index'])->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.index');
 Route::get('quotes/create', [QuoteScreenController::class, 'create'])->middleware(RequireActiveOrganization::class.':sales.quote.create')->name('quotes.create');
 Route::post('quotes', [QuoteScreenController::class, 'store'])->middleware(RequireActiveOrganization::class.':sales.quote.create')->name('quotes.store');

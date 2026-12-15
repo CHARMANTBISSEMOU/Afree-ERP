@@ -74,8 +74,8 @@ final class AdjustmentTest extends TestCase
             ->assertJsonPath('status', 'draft')
             ->json('id');
 
-        // Comptage par SKU : stock théorique 0, compté 8, écart +8.
-        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'counted_qty' => '8', 'reason' => 'Comptage'])
+        // Comptage par identifiant produit : stock théorique 0, compté 8, écart +8.
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => $product, 'counted_qty' => '8', 'reason' => 'Comptage'])
             ->assertCreated()
             ->assertJsonPath('expected_qty', '0.000')
             ->assertJsonPath('counted_qty', '8.000')
@@ -90,16 +90,33 @@ final class AdjustmentTest extends TestCase
             ->assertJsonCount(1, 'lines')
             ->assertJsonPath('lines.0.sku', 'CAH-0001');
 
-        // Quantité négative et SKU inconnu refusés.
-        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'counted_qty' => '-3'])
+        // Compatibilité API : recompter par référence produit (SKU) corrige la même ligne, sans doublon.
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'counted_qty' => '5'])
+            ->assertCreated()
+            ->assertJsonPath('product_id', $product)
+            ->assertJsonPath('difference_qty', '5.000');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => $product, 'counted_qty' => '6'])
+            ->assertCreated()->assertJsonPath('difference_qty', '6.000');
+        $this->getJson(self::API."adjustments/{$adjustment}")
+            ->assertOk()->assertJsonCount(1, 'lines')->assertJsonPath('lines.0.sku', 'CAH-0001');
+
+        // Quantité négative, produit inconnu (par id ou par SKU), SKU et id contradictoires, ni l'un ni l'autre : refusés.
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => $product, 'counted_qty' => '-3'])
             ->assertUnprocessable()->assertJsonPath('code', 'inventory.invalid_quantity');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => (string) \Illuminate\Support\Str::uuid(), 'counted_qty' => '1'])
+            ->assertUnprocessable()->assertJsonPath('code', 'inventory.product_not_found');
         $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'INCONNU', 'counted_qty' => '1'])
             ->assertUnprocessable()->assertJsonPath('code', 'inventory.product_not_found');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'product_id' => (string) \Illuminate\Support\Str::uuid(), 'counted_qty' => '1'])
+            ->assertUnprocessable()->assertJsonPath('code', 'inventory.product_mismatch');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['counted_qty' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['product_id', 'sku']);
+        $this->getJson(self::API."adjustments/{$adjustment}")->assertOk()->assertJsonCount(1, 'lines');
 
         // Annulation : l'inventaire devient figé.
         $this->postJson(self::API."adjustments/{$adjustment}/cancel")
             ->assertOk()->assertJsonPath('status', 'cancelled');
-        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'counted_qty' => '5'])
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => $product, 'counted_qty' => '5'])
             ->assertUnprocessable()->assertJsonPath('code', 'inventory.adjustment_not_editable');
 
         // Le numéro suivant ne réutilise pas l'ancien.
@@ -141,7 +158,7 @@ final class AdjustmentTest extends TestCase
 
     public function test_screens_render_and_closed_adjustment_cannot_be_rewritten(): void
     {
-        [, $warehouse] = $this->prepare();
+        [, $warehouse, $product] = $this->prepare();
 
         $this->get(self::WEB.'inventaires')->assertOk()->assertSee('Inventaires');
         $this->get(self::WEB.'inventaires/nouveau')->assertOk()->assertSee('Magasin');
@@ -149,7 +166,15 @@ final class AdjustmentTest extends TestCase
         $this->post(self::WEB.'inventaires', ['warehouse_id' => $warehouse, 'reason' => 'Écran'])
             ->assertRedirect();
         $adjustment = StockAdjustment::query()->firstOrFail();
-        $this->get(self::WEB."inventaires/{$adjustment->id}")->assertOk()->assertSee($adjustment->reference);
+        // Le comptage se fait en choisissant l'article dans une liste (product_id), plus en tapant un SKU.
+        $this->get(self::WEB."inventaires/{$adjustment->id}")->assertOk()->assertSee($adjustment->reference)
+            ->assertSee('name="product_id"', false)->assertSee('CAH-0001 · Cahier test')
+            ->assertDontSee('name="sku"', false);
+        $this->post(self::WEB."inventaires/{$adjustment->id}/lignes", ['product_id' => $product, 'counted_qty' => '4'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(1, $adjustment->lines()->count());
+        $this->post(self::WEB."inventaires/{$adjustment->id}/lignes", ['counted_qty' => '4'])
+            ->assertSessionHasErrors('product_id');
 
         $this->post(self::WEB."inventaires/{$adjustment->id}/annuler")->assertRedirect();
 

@@ -25,9 +25,10 @@ return [
     ],
     'lines_title' => 'Lignes',
     'lines_hint' => 'Saisissez la référence article ; le prix, la TVA et la désignation sont repris du catalogue. Les lignes vides sont ignorées.',
+    'search' => ['label' => 'Rechercher dans les listes', 'customer' => 'Rechercher un client', 'product' => 'Rechercher un article', 'apply' => 'Filtrer les listes'],
     'actions' => [
         'save' => 'Enregistrer', 'edit' => 'Modifier', 'send' => 'Envoyer au client', 'accept' => 'Marquer accepté',
-        'reject' => 'Marquer refusé', 'print' => 'Imprimer / PDF', 'create_order' => 'Créer la commande', 'back' => 'Retour à la liste', 'cancel' => 'Annuler',
+        'reject' => 'Marquer refusé', 'print' => 'Imprimer / PDF', 'add_line' => 'Ajouter un article', 'create_order' => 'Créer la commande', 'back' => 'Retour à la liste', 'cancel' => 'Annuler',
         'confirm_accept' => 'Confirmer l\'acceptation de ce devis ?', 'confirm_reject' => 'Confirmer le refus de ce devis ?',
     ],
     'flash' => [
