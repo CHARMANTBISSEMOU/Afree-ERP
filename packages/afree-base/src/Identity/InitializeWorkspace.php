@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace Afree\Base\Identity;
+use Afree\Base\Modules\ManifestRegistry;
+use Afree\Base\Modules\SyncModulePermissions;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,7 @@ final class InitializeWorkspace extends Command
             if ($manageId !== null) {
                 DB::table('base_role_permissions')->insertOrIgnore(['role_id'=>$roleId,'permission_id'=>$manageId]);
             }
+            SyncModulePermissions::sync(app(ManifestRegistry::class), base_path('modules'));
         });
         $this->info('Entreprise et compte administrateur créés.');
         return self::SUCCESS;
