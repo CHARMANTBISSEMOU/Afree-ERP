@@ -53,6 +53,7 @@
 <h2>Configurer un seuil d’alerte</h2>
 @if(empty($activeWarehouses) || empty($productChoices))
 <p class="muted">Créez au moins un entrepôt actif et un article stockable actif dans Catalogue pour définir un seuil d’alerte.</p>
+@if($catalogCreateUrl ?? null)<a class="btn secondary" href="{{ $catalogCreateUrl }}">Créer un article dans le Catalogue</a>@endif
 @else
 <form method="post" action="{{ route('inventory.stock.threshold') }}">
 @csrf
@@ -95,6 +96,7 @@
 <table>
 <thead>
 <tr>
+<th>Image</th>
 <th>SKU</th>
 <th>Article</th>
 <th>Entrepôt</th>
@@ -115,6 +117,7 @@
 @foreach($levels as $level)
 @php($expectedMissing = $expectedMissing || !$level['forecast_includes_expected'])
 <tr>
+<td>@include('inventory::partials.product-image', ['url' => $catalog->imageUrl($level['product_id']), 'name' => $level['product_name']])</td>
 <td>{{ $level['sku'] }}</td>
 <td>
 {{ $level['product_name'] }}

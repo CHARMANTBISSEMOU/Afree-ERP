@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Http\Controllers;
 
+use Afree\Inventory\Application\CatalogLinks;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
 use Afree\Inventory\Contracts\Services\StockQuery;
@@ -24,6 +25,7 @@ final class StockLevelController
         private readonly WarehouseService $warehouses,
         private readonly StockQuery $stockQuery,
         private readonly InventoryGate $gate,
+        private readonly CatalogLinks $catalog,
     ) {}
 
     public function index(Request $request): View|JsonResponse
@@ -81,6 +83,7 @@ final class StockLevelController
             'filters' => $validated,
             'expectedAvailable' => $result['expectedAvailable'],
             'can' => fn (string $permission): bool => $this->gate->allows($userId, $org, $permission),
+            'catalog' => $this->catalog,
         ]);
     }
 

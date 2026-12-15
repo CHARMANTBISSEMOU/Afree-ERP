@@ -236,13 +236,63 @@ final class MovementController
     private function movementForm(Request $request, string $view): View
     {
         $org = $this->authorize($request, 'inventory.movement.create');
+        $products = $this->stockLevels->activeStockableChoices($org);
+        $lookup = $this->lookupProduct($org, trim((string) $request->query('code', '')));
+
+        // Article trouvé par code mais hors des 100 premiers choix : on l'ajoute à la liste.
+        if (($lookup['status'] ?? null) === 'found' && !in_array($lookup['product']['id'], array_column($products, 'id'), true)) {
+            array_unshift($products, $lookup['product']);
+        }
 
         return view($view, [
-            'products' => $this->stockLevels->activeStockableChoices($org),
+            'products' => $products,
             'warehouses' => $this->warehouses->list($org, activeOnly: true),
+            'lookup' => $lookup,
+            'selectedProductId' => old('product_id', ($lookup['status'] ?? null) === 'found' ? $lookup['product']['id'] : null),
             // Une clé par formulaire affiché : un renvoi du même formulaire ne crée pas un 2e mouvement.
             'idempotencyKey' => old('idempotency_key', (string) Str::uuid()),
         ]);
+    }
+
+    /**
+     * Appel au Catalogue (contrat ProductQuery) : retrouve un article par SKU ou par code-barres exact.
+     *
+     * @return array{code: string, status: string, product?: array<string, string>}|null
+     */
+    private function lookupProduct(string $org, string $code): ?array
+    {
+        if ($code === '' || mb_strlen($code) > 80) {
+            return null;
+        }
+
+        $product = $this->products->findActiveBySku($org, $code);
+        if ($product === null) {
+            foreach ($this->products->searchActive($org, $code, 20) as $candidate) {
+                if ($candidate->barcode !== null && $candidate->barcode === $code) {
+                    $product = $candidate;
+                    break;
+                }
+            }
+        }
+
+        if ($product === null) {
+            return ['code' => $code, 'status' => 'missing'];
+        }
+        if (!$product->isStockable()) {
+            return ['code' => $code, 'status' => 'not_stockable', 'product' => ['id' => $product->id, 'sku' => $product->sku, 'name' => $product->name, 'unit_code' => '—']];
+        }
+
+        $choice = null;
+        foreach ($this->stockLevels->activeStockableChoices($org) as $candidate) {
+            if ($candidate['id'] === $product->id) {
+                $choice = $candidate;
+                break;
+            }
+        }
+
+        return ['code' => $code, 'status' => 'found', 'product' => $choice ?? [
+            'id' => $product->id, 'sku' => $product->sku, 'name' => $product->name, 'unit_code' => '—',
+        ]];
     }
 
     /** @return array<string, string> */

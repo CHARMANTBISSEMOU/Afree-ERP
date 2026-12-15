@@ -6,6 +6,7 @@ use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Inventory\Http\Controllers\MovementController;
 use Afree\Inventory\Http\Controllers\AdjustmentController;
 use Afree\Inventory\Http\Controllers\AlertController;
+use Afree\Inventory\Http\Controllers\DashboardController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
 use Afree\Inventory\Http\Controllers\ReservationController;
 use Afree\Inventory\Http\Controllers\WarehouseController;
@@ -18,6 +19,7 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
     ->group(function (): void {
         Route::get('/', static fn () => redirect()->route('inventory.stock.index'))->name('index');
 
+        Route::get('tableau-de-bord', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('niveaux', [StockLevelController::class, 'index'])->name('stock.index');
         Route::post('niveaux/seuil', [StockLevelController::class, 'updateThreshold'])
             ->middleware('throttle:30,1')
