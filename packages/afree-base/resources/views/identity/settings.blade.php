@@ -21,7 +21,7 @@
 <div class="buttons"><button type="submit">{{ $hasPhoto ? 'Remplacer la photo' : 'Ajouter la photo' }}</button></div>
 </form>
 @if($hasPhoto)
-<form method="post" action="{{ route('afree.profile.photo.remove') }}">@csrf @method('DELETE')
+<form method="post" action="{{ route('afree.profile.photo.remove') }}" style="margin-top: 0.75rem;">@csrf @method('DELETE')
 <div class="buttons"><button type="submit">Retirer la photo</button></div></form>
 @endif
 
