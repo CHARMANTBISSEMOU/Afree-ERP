@@ -155,21 +155,42 @@ final class AdjustmentController
         ]);
     }
 
-    /** Saisie d'un comptage : l'article est désigné par son identifiant produit (product_id). */
+    /**
+     * Saisie d'un comptage. À l'écran, l'article est choisi dans une liste (product_id).
+     * L'API accepte aussi la référence produit (sku) pour rester compatible : elle est convertie
+     * en product_id avant l'enregistrement, donc recompter par SKU ou par id corrige la même ligne.
+     */
     public function storeLine(Request $request, string $adjustment): JsonResponse|RedirectResponse
     {
         $this->requireAny($request, 'inventory.adjustment.create');
         $org = $this->org($request);
 
         $data = $request->validate([
-            'product_id' => ['required', 'uuid'],
+            'product_id' => ['required_without:sku', 'nullable', 'uuid'],
+            'sku' => ['required_without:product_id', 'nullable', 'string', 'max:80'],
             'counted_qty' => ['required', 'string', 'max:20'],
             'reason' => ['nullable', 'string', 'max:255'],
         ], [
-            'product_id.required' => 'Choisissez l\'article compté.',
+            'product_id.required_without' => 'Choisissez l\'article compté.',
         ]);
 
-        $productId = $data['product_id'];
+        $productId = $data['product_id'] ?? null;
+        if (($data['sku'] ?? null) !== null) {
+            $product = $this->products->findActiveBySku($org, (string) $data['sku']);
+            if ($product === null) {
+                return $this->domainError($request, new InventoryDomainException(
+                    'inventory.product_not_found',
+                    'Aucun article actif ne porte cette référence dans le catalogue.'
+                ));
+            }
+            if ($productId !== null && $productId !== $product->id) {
+                return $this->domainError($request, new InventoryDomainException(
+                    'inventory.product_mismatch',
+                    'La référence produit et l\'identifiant envoyés ne désignent pas le même article.'
+                ));
+            }
+            $productId = $product->id;
+        }
 
         try {
             $line = $this->adjustments->recordCount(

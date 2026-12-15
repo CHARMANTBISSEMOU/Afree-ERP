@@ -90,13 +90,28 @@ final class AdjustmentTest extends TestCase
             ->assertJsonCount(1, 'lines')
             ->assertJsonPath('lines.0.sku', 'CAH-0001');
 
-        // Quantité négative, produit inconnu et SKU (ancien format) refusés.
+        // Compatibilité API : recompter par référence produit (SKU) corrige la même ligne, sans doublon.
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'counted_qty' => '5'])
+            ->assertCreated()
+            ->assertJsonPath('product_id', $product)
+            ->assertJsonPath('difference_qty', '5.000');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => $product, 'counted_qty' => '6'])
+            ->assertCreated()->assertJsonPath('difference_qty', '6.000');
+        $this->getJson(self::API."adjustments/{$adjustment}")
+            ->assertOk()->assertJsonCount(1, 'lines')->assertJsonPath('lines.0.sku', 'CAH-0001');
+
+        // Quantité négative, produit inconnu (par id ou par SKU), SKU et id contradictoires, ni l'un ni l'autre : refusés.
         $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => $product, 'counted_qty' => '-3'])
             ->assertUnprocessable()->assertJsonPath('code', 'inventory.invalid_quantity');
         $this->postJson(self::API."adjustments/{$adjustment}/lines", ['product_id' => (string) \Illuminate\Support\Str::uuid(), 'counted_qty' => '1'])
             ->assertUnprocessable()->assertJsonPath('code', 'inventory.product_not_found');
-        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'counted_qty' => '1'])
-            ->assertUnprocessable()->assertJsonValidationErrors('product_id');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'INCONNU', 'counted_qty' => '1'])
+            ->assertUnprocessable()->assertJsonPath('code', 'inventory.product_not_found');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['sku' => 'CAH-0001', 'product_id' => (string) \Illuminate\Support\Str::uuid(), 'counted_qty' => '1'])
+            ->assertUnprocessable()->assertJsonPath('code', 'inventory.product_mismatch');
+        $this->postJson(self::API."adjustments/{$adjustment}/lines", ['counted_qty' => '1'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['product_id', 'sku']);
+        $this->getJson(self::API."adjustments/{$adjustment}")->assertOk()->assertJsonCount(1, 'lines');
 
         // Annulation : l'inventaire devient figé.
         $this->postJson(self::API."adjustments/{$adjustment}/cancel")
