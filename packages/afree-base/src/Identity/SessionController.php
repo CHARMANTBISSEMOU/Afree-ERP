@@ -13,7 +13,10 @@ final class SessionController
         if (!$request->has('identifiant') && $request->has('email')) {
             $request->merge(['identifiant'=>$request->input('email')]);
         }
-        $data = $request->validate(['identifiant'=>['required','string','max:255'],'password'=>['required','string','max:1024']]);
+        $data = $request->validate(['identifiant'=>['required','string','max:255'],'password'=>['required','string','max:1024']], [
+            'identifiant.required'=>'Saisissez votre adresse e-mail ou votre nom d’utilisateur.',
+            'password.required'=>'Saisissez votre mot de passe.',
+        ]);
         $identifier = strtolower(trim($data['identifiant']));
         $field = str_contains($identifier, '@') ? 'email' : 'username';
         $credentials = [$field=>$identifier,'password'=>$data['password']];
@@ -21,7 +24,7 @@ final class SessionController
             $credentials['local_only'] = false;
         }
         if (!Auth::attempt($credentials)) {
-            throw ValidationException::withMessages(['identifiant'=>'Identifiants incorrects.']);
+            throw ValidationException::withMessages(['identifiant'=>'Adresse e-mail, nom d’utilisateur ou mot de passe incorrect. Vérifiez vos informations et réessayez.']);
         }
         $request->session()->regenerate();
         $id = $context->firstFor((int)$request->user()->id);

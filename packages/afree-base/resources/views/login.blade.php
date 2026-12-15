@@ -15,8 +15,9 @@
     @if($errors->any())<p class="error" role="alert">{{ $errors->first() }}</p>@endif
     <form method="post" action="{{ route('afree.login') }}">
       @csrf
-      <label for="identifiant">Identifiant</label>
-      <input id="identifiant" name="identifiant" type="text" value="{{ old('identifiant') }}" autocomplete="username" required>
+      <label for="identifiant">Adresse e-mail ou nom d’utilisateur</label>
+      <p id="login-identifier-help">Utilisez l’adresse e-mail de votre compte ou le nom d’utilisateur choisi à l’inscription.</p>
+      <input id="identifiant" name="identifiant" type="text" value="{{ old('identifiant') }}" autocomplete="username" aria-describedby="login-identifier-help" required>
       <label for="password">Mot de passe</label>
       <input id="password" name="password" type="password" autocomplete="current-password" required>
       <button type="submit">Se connecter</button>
