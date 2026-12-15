@@ -22,8 +22,15 @@
         <form method="post" action="{{ route('crm.followups.store', $lead->id) }}">
             @csrf
             <input type="hidden" name="send_key" value="{{ is_string(old('send_key')) && ! $errors->has('send_key') ? old('send_key') : $sendKey }}">
-            <label for="scheduled_at">Date et heure d’envoi</label>
-            <input id="scheduled_at" type="datetime-local" name="scheduled_at" value="{{ old('scheduled_at', $defaultScheduledAt) }}" required>
+            <label for="timezone">Fuseau horaire de l’envoi</label>
+            <select id="timezone" name="timezone" required>
+                <option value="">Choisissez votre région ou une ville de votre fuseau (ex. Africa/Douala)</option>
+                @foreach($timezones as $timezone)
+                    <option value="{{ $timezone }}" @selected(old('timezone') === $timezone)>{{ str_replace('_', ' ', $timezone) }}</option>
+                @endforeach
+            </select>
+            <label for="scheduled_at">Date et heure d’envoi dans ce fuseau</label>
+            <input id="scheduled_at" type="datetime-local" name="scheduled_at" value="{{ old('scheduled_at') }}" required>
 
             <label for="subject">Objet</label>
             <input id="subject" type="text" name="subject" maxlength="190" value="{{ old('subject') }}" required>

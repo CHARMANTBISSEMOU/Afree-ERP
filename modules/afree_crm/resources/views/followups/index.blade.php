@@ -16,7 +16,18 @@
             <option value="{{ $code }}" @selected($currentStatus === $code)>{{ $label }}</option>
         @endforeach
     </select>
-    <button type="submit">Filtrer</button>
+    <label for="display-timezone">Fuseau d’affichage</label>
+    <select id="display-timezone" name="fuseau">
+        @foreach($timezones as $timezone)
+            <option value="{{ $timezone }}" @selected($displayTimezone === $timezone)>{{ str_replace('_', ' ', $timezone) }}</option>
+        @endforeach
+    </select>
+    <label for="hour-format">Format de l’heure</label>
+    <select id="hour-format" name="format">
+        <option value="24" @selected($hourFormat === '24')>24 heures</option>
+        <option value="12" @selected($hourFormat === '12')>12 heures (AM/PM)</option>
+    </select>
+    <button type="submit">Appliquer</button>
 </form>
 
 @if($followups->isEmpty())
@@ -28,7 +39,7 @@
                 <tr>
                     <th>Prospect</th>
                     <th>Objet</th>
-                    <th>Échéance (UTC)</th>
+                    <th>Échéance ({{ $displayTimezone }})</th>
                     <th>État</th>
                     <th>Action</th>
                 </tr>
@@ -38,7 +49,7 @@
                     <tr>
                         <td><a href="{{ route('crm.leads.show', $followup->lead_id) }}">{{ $followup->lead_name }}</a></td>
                         <td>{{ $followup->subject }}</td>
-                        <td>{{ \Illuminate\Support\Carbon::parse($followup->scheduled_at, 'UTC')->format('d/m/Y H:i') }} UTC</td>
+                        <td>{{ \Illuminate\Support\Carbon::parse($followup->scheduled_at, 'UTC')->setTimezone($displayTimezone)->format($hourFormat === '12' ? 'd/m/Y h:i A P' : 'd/m/Y H:i P') }}</td>
                         <td><span class="pill">{{ $statuses[$followup->status] ?? $followup->status }}</span></td>
                         <td>
                             @if($canCancel && $followup->status === 'scheduled')

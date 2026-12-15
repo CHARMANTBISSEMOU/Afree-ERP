@@ -86,6 +86,30 @@ final class ScheduledEmailFollowupTest extends TestCase
         $this->assertCount(1, $mailer->messages());
     }
 
+    public function test_web_followup_uses_selected_timezone_and_displays_it_without_rescheduling(): void
+    {
+        $this->withoutVite();
+        Carbon::setTestNow(Carbon::parse('2026-12-14 10:00:00', 'UTC'));
+        $org = $this->organization();
+        $user = $this->memberWith($org, ['crm.lead.read', 'crm.followup.read', 'crm.followup.schedule']);
+        $leadId = $this->createLead($org, 'horaire@example.test');
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+        $this->get("/espace/afree_crm/prospects/{$leadId}/relances/nouvelle")
+            ->assertOk()->assertSee('name="timezone"', false)->assertSee('Africa/Douala');
+        $this->post("/espace/afree_crm/prospects/{$leadId}/relances", [
+            'scheduled_at' => '2026-12-14T14:30',
+            'timezone' => 'Africa/Douala',
+            'subject' => 'Relance à Douala',
+            'body' => 'Message de test.',
+            'confirmed' => '1',
+            'send_key' => (string) Str::uuid(),
+        ])->assertRedirect('/espace/afree_crm/relances');
+        $this->assertDatabaseHas('crm_scheduled_followups', ['lead_id' => $leadId, 'scheduled_at' => '2026-12-14 13:30:00']);
+        $this->get('/espace/afree_crm/relances?fuseau=Africa%2FDouala&format=12')
+            ->assertOk()->assertSee('Échéance (Africa/Douala)')->assertSee('14/12/2026 02:30 PM +01:00');
+        $this->assertDatabaseHas('crm_scheduled_followups', ['lead_id' => $leadId, 'scheduled_at' => '2026-12-14 13:30:00']);
+    }
+
     public function test_cancelled_followup_is_never_sent_at_due_time(): void
     {
         $this->withoutVite();
