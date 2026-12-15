@@ -1,246 +1,131 @@
 {
-  
-"id": "afree_inventory",
-  
-"name": "Stocks",
-  
-"version": "1.0.0",
-  
-"table_prefix": "inventory_",
-  
-"provider": "Afree\\Inventory\\InventoryServiceProvider",
-  
-"dependencies": {
-    
-"required": {
-      
-"afree_base": "^1.0",
-      
-"afree_catalog": "^1.0"
-    
-}
-  
-},
-  
-"permissions": [
-    
-"inventory.stock.read",
-    
-"inventory.movement.create",
-    
-"inventory.reservation.manage",
-    
-"inventory.adjustment.create",
-    
-"inventory.adjustment.validate",
-    
-"inventory.warehouse.manage"
-  
-],
-  
-"ui_extensions": [
-    
-{
-      
-"target": "sidebar.inventory",
-      
-"id": "inventory.stock",
-      
-"label": "Stock disponible",
-      
-"route": "inventory.stock.index",
-      
-"permission": "inventory.stock.read",
-      
-"order": 10
-    
-},
-    
-{
-      
-"target": "sidebar.inventory",
-      
-"id": "inventory.warehouses",
-      
-"label": "Entrepôts",
-      
-"route": "inventory.warehouses.index",
-      
-"permission": "inventory.stock.read",
-      
-"order": 50
-    
-},
-    
-{
-      
-"target": "sidebar.inventory",
-      
-"id": "inventory.reservations",
-      
-"label": "Réservations",
-      
-"route": "inventory.reservations.index",
-      
-"permission": "inventory.reservation.manage",
-      
-"order": 30
-    
-}
-  
-],
-  
-"menus": [
-    
-{
-      
-"id": "inventory.stock",
-      
-"label": "Stock disponible",
-      
-"route": "inventory.stock.index",
-      
-"permission": "inventory.stock.read",
-      
-"order": 10
-    
-},
-    
-{
-      
-"id": "inventory.receipt",
-      
-"label": "Enregistrer une entrée",
-      
-"route": "inventory.movements.receipt.create",
-      
-"permission": "inventory.movement.create",
-      
-"order": 20
-    
-},
-    
-{
-      
-"id": "inventory.issue",
-      
-"label": "Enregistrer une sortie",
-      
-"route": "inventory.movements.issue.create",
-      
-"permission": "inventory.movement.create",
-      
-"order": 21
-    
-},
-    
-{
-      
-"id": "inventory.transfer",
-      
-"label": "Transférer entre entrepôts",
-      
-"route": "inventory.movements.transfer.create",
-      
-"permission": "inventory.movement.create",
-      
-"order": 22
-    
-},
-    
-{
-      
-"id": "inventory.movements",
-      
-"label": "Historique des mouvements",
-      
-"route": "inventory.movements.index",
-      
-"permission": "inventory.stock.read",
-      
-"order": 25
-    
-},
-    
-{
-      
-"id": "inventory.warehouses",
-      
-"label": "Entrepôts",
-      
-"route": "inventory.warehouses.index",
-      
-"permission": "inventory.stock.read",
-      
-"order": 50
-    
-},
-    
-{
-      
-"id": "inventory.reservations",
-      
-"label": "Réservations",
-      
-"route": "inventory.reservations.index",
-      
-"permission": "inventory.reservation.manage",
-      
-"order": 30
-    
-}
-  
-],
-  
-"services": [
-    
-"Afree\\Inventory\\Contracts\\Services\\StockQuery",
-    
-"Afree\\Inventory\\Contracts\\Services\\StockReservationGateway",
-    
-"Afree\\Inventory\\Contracts\\Services\\StockReceiptCommand"
-  
-],
-  
-"events": {
-    
-"publishes": [
-      
-{ "event": "Afree\\Inventory\\Contracts\\Events\\StockLevelLow", "version": 1 },
-      
-{ "event": "Afree\\Inventory\\Contracts\\Events\\StockReserved", "version": 1 },
-      
-{ "event": "Afree\\Inventory\\Contracts\\Events\\StockReservationReleased", "version": 1 },
-      
-{ "event": "Afree\\Inventory\\Contracts\\Events\\StockMovementRecorded", "version": 1 }
-    
-],
-    
-"consumes": [
-      
-{
-        
-"event": "Afree\\Catalog\\Contracts\\Events\\ProductCreated",
-        
-"version": 1,
-        
-"listener": "Afree\\Inventory\\Listeners\\HandleCatalogProductCreated"
-      
-},
-      
-{
-        
-"event": "Afree\\Catalog\\Contracts\\Events\\ProductArchived",
-        
-"version": 1,
-        
-"listener": "Afree\\Inventory\\Listeners\\HandleCatalogProductArchived"
-      
-}
-    
-]
-  
-},
-  
-"openapi": "docs/openapi.yaml"
+  "id": "afree_inventory",
+  "name": "Stocks",
+  "version": "1.0.0",
+  "table_prefix": "inventory_",
+  "provider": "Afree\\Inventory\\InventoryServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_catalog": "^1.0"
+    }
+  },
+  "permissions": [
+    "inventory.stock.read",
+    "inventory.movement.create",
+    "inventory.reservation.manage",
+    "inventory.adjustment.create",
+    "inventory.adjustment.validate",
+    "inventory.warehouse.manage"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.inventory",
+      "id": "inventory.stock",
+      "label": "Stock disponible",
+      "route": "inventory.stock.index",
+      "permission": "inventory.stock.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.inventory",
+      "id": "inventory.warehouses",
+      "label": "Entrepôts",
+      "route": "inventory.warehouses.index",
+      "permission": "inventory.stock.read",
+      "order": 50
+    },
+    {
+      "target": "sidebar.inventory",
+      "id": "inventory.reservations",
+      "label": "Réservations",
+      "route": "inventory.reservations.index",
+      "permission": "inventory.reservation.manage",
+      "order": 30
+    }
+  ],
+  "menus": [
+    {
+      "id": "inventory.stock",
+      "label": "Stock disponible",
+      "route": "inventory.stock.index",
+      "permission": "inventory.stock.read",
+      "order": 10
+    },
+    {
+      "id": "inventory.alerts",
+      "label": "Alertes de stock",
+      "route": "inventory.alerts.index",
+      "permission": "inventory.stock.read",
+      "order": 15
+    },
+    {
+      "id": "inventory.receipt",
+      "label": "Enregistrer une entrée",
+      "route": "inventory.movements.receipt.create",
+      "permission": "inventory.movement.create",
+      "order": 20
+    },
+    {
+      "id": "inventory.issue",
+      "label": "Enregistrer une sortie",
+      "route": "inventory.movements.issue.create",
+      "permission": "inventory.movement.create",
+      "order": 21
+    },
+    {
+      "id": "inventory.transfer",
+      "label": "Transférer entre entrepôts",
+      "route": "inventory.movements.transfer.create",
+      "permission": "inventory.movement.create",
+      "order": 22
+    },
+    {
+      "id": "inventory.movements",
+      "label": "Historique des mouvements",
+      "route": "inventory.movements.index",
+      "permission": "inventory.stock.read",
+      "order": 25
+    },
+    {
+      "id": "inventory.warehouses",
+      "label": "Entrepôts",
+      "route": "inventory.warehouses.index",
+      "permission": "inventory.stock.read",
+      "order": 50
+    },
+    {
+      "id": "inventory.reservations",
+      "label": "Réservations",
+      "route": "inventory.reservations.index",
+      "permission": "inventory.reservation.manage",
+      "order": 30
+    }
+  ],
+  "services": [
+    "Afree\\Inventory\\Contracts\\Services\\StockQuery",
+    "Afree\\Inventory\\Contracts\\Services\\StockReservationGateway",
+    "Afree\\Inventory\\Contracts\\Services\\StockReceiptCommand"
+  ],
+  "events": {
+    "publishes": [
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockLevelLow", "version": 1 },
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockReserved", "version": 1 },
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockReservationReleased", "version": 1 },
+      { "event": "Afree\\Inventory\\Contracts\\Events\\StockMovementRecorded", "version": 1 }
+    ],
+    "consumes": [
+      {
+        "event": "Afree\\Catalog\\Contracts\\Events\\ProductCreated",
+        "version": 1,
+        "listener": "Afree\\Inventory\\Listeners\\HandleCatalogProductCreated"
+      },
+      {
+        "event": "Afree\\Catalog\\Contracts\\Events\\ProductArchived",
+        "version": 1,
+        "listener": "Afree\\Inventory\\Listeners\\HandleCatalogProductArchived"
+      }
+    ]
+  },
+  "openapi": "docs/openapi.yaml"
 }

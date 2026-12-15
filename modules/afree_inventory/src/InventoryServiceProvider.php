@@ -10,7 +10,9 @@ use Afree\Inventory\Application\EloquentStockQuery;
 use Afree\Inventory\Application\InventoryReservationService;
 use Afree\Inventory\Application\InventoryStockReceiptCommand;
 use Afree\Inventory\Application\NullExpectedStockProvider;
+use Afree\Inventory\Application\StockAlertService;
 use Afree\Inventory\Console\SyncInventoryPermissions;
+use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Contracts\Services\ExpectedStockProvider;
 use Afree\Inventory\Contracts\Services\PartialStockReservationGateway;
 use Afree\Inventory\Contracts\Services\StockReservationGateway;
@@ -18,8 +20,10 @@ use Afree\Inventory\Contracts\Services\StockQuery;
 use Afree\Inventory\Contracts\Services\StockReceiptCommand;
 use Afree\Inventory\Listeners\HandleCatalogProductArchived;
 use Afree\Inventory\Listeners\HandleCatalogProductCreated;
+use Afree\Inventory\Listeners\RecordLowStockAlert;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 final class InventoryServiceProvider extends ServiceProvider
@@ -47,6 +51,13 @@ final class InventoryServiceProvider extends ServiceProvider
 
         Event::listen(ProductCreated::class, HandleCatalogProductCreated::class);
         Event::listen(ProductArchived::class, HandleCatalogProductArchived::class);
+        Event::listen(StockLevelLow::class, RecordLowStockAlert::class);
+
+        // Pastille « Alertes (N) » sur tous les écrans Stocks.
+        View::composer('inventory::frame', function ($view): void {
+            $org = request()->attributes->get('organization_id');
+            $view->with('openAlertCount', is_string($org) ? $this->app->make(StockAlertService::class)->openCount($org) : 0);
+        });
 
         if (!$this->app->routesAreCached()) {
             Route::middleware('web')->group($root.'/routes/web.php');
