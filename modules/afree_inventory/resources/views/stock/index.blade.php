@@ -103,12 +103,17 @@
 <th>Réservée</th>
 <th>Disponible</th>
 <th>Attendue</th>
+<th title="Disponible + attendu">Prévisionnel</th>
+<th title="Sorties moyennes par jour sur les 30 derniers jours">Conso./jour</th>
+<th title="Nombre de jours avant d’épuiser le prévisionnel au rythme actuel">Couverture</th>
 <th>Seuil d’alerte</th>
 <th>Indicateur</th>
 </tr>
 </thead>
 <tbody>
+@php($expectedMissing = false)
 @foreach($levels as $level)
+@php($expectedMissing = $expectedMissing || !$level['forecast_includes_expected'])
 <tr>
 <td>{{ $level['sku'] }}</td>
 <td>
@@ -123,6 +128,17 @@
 <td>{{ $level['reserved_display'] }}</td>
 <td><strong>{{ $level['available_display'] }}</strong></td>
 <td>{{ $level['expected_display'] ?? __('inventory::inventory.stock.not_provided') }}</td>
+<td><strong>{{ $level['forecast_display'] }}</strong>@unless($level['forecast_includes_expected']) <span class="muted" title="Réceptions attendues non prises en compte">*</span>@endunless</td>
+<td>{{ $level['daily_usage_display'] ?? '—' }}</td>
+<td>
+@if($level['coverage_days'] === null)
+<span class="muted">—</span>
+@elseif($level['coverage_days'] < 7)
+<span class="inventory-badge low">{{ $level['coverage_days'] }} j</span>
+@else
+{{ $level['coverage_days'] }} j
+@endif
+</td>
 <td>{{ $level['threshold_display'] ?? '—' }}</td>
 <td>
 @if($level['low_stock'])
@@ -138,6 +154,9 @@
 </tbody>
 </table>
 </div>
+@if($expectedMissing)
+<p class="muted">* Réceptions attendues non prises en compte : aucun module ne les fournit encore (commandes fournisseurs). Le prévisionnel est alors égal au disponible.</p>
+@endif
 @include('inventory::pagination', ['pager' => $levels])
 @endif
 </div>

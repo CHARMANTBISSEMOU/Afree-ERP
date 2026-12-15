@@ -532,6 +532,9 @@ components:
         reserved_quantity: { type: string, example: '4.000' }
         available_quantity: { type: string, example: '6.000' }
         expected_quantity: { type: [string, 'null'] }
+        forecast_quantity: { type: string, example: '6.000', description: Disponible + attendu. }
+        forecast_includes_expected: { type: boolean, description: Faux si aucun module ne fournit les réceptions attendues (prévisionnel = disponible). }
+        coverage_days: { type: [integer, 'null'], description: Jours avant rupture au rythme des sorties des 30 derniers jours ; null sans sortie. }
         alert_threshold: { type: [string, 'null'] }
         low_stock: { type: boolean }
     StockSummary:
