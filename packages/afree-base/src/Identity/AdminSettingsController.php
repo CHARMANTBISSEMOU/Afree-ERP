@@ -29,11 +29,18 @@ final class AdminSettingsController
 
     public function channels(Request $r, OrganizationContext $ctx): Response
     {
-        $config=$this->readConfig($this->organization($r,$ctx));
+        $org=$this->organization($r,$ctx);
+        $config=$this->readConfig($org);
+        $telegram=$config['telegram_account']??[];
         return response()->view('afree::identity.channels',[
             'fields'=>array_intersect_key($config,array_flip(self::PUBLIC_FIELDS)),
             'smtpSaved'=>isset($config['smtp_password']),
-            'telegramSaved'=>isset($config['telegram_token']),
+            'telegramApiId'=>$telegram['api_id']??'',
+            'telegramApiHashSaved'=>isset($telegram['api_hash']),
+            'telegramPublicUrl'=>$telegram['public_url']??'',
+            'telegramEnabled'=>$telegram['enabled']??false,
+            'telegramReady'=>isset($telegram['account_id']),
+            'organizationKey'=>DB::table('base_organizations')->where('id',$org)->value('key'),
         ],200,['Cache-Control'=>'private, no-store']);
     }
 

@@ -10,6 +10,11 @@ import sys
 from pathlib import Path
 
 
+def prompt_phone():
+    print("Numéro du compte dédié : ", end="", file=sys.stderr, flush=True)
+    return input()
+
+
 async def run(mode):
     try:
         from telethon import TelegramClient, errors, functions, types, utils
@@ -42,7 +47,7 @@ async def run(mode):
 
     try:
         if mode == "authorize":
-            await client.start(phone=lambda: input("Numéro du compte dédié : "),
+            await client.start(phone=prompt_phone,
                                code_callback=lambda: getpass.getpass("Code Telegram : "))
             account = await client.get_me()
             if not account or account.bot:

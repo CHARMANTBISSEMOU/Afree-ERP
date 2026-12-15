@@ -21,7 +21,7 @@ final class InvitationController
     {
         $org=$r->attributes->get('organization_id');
         abort_unless($ctx->hasRole((int)$r->user()->id,$org,'admin'),403);
-        abort_unless(app()->environment('local','testing') || config('invitations.telegram.enabled'),503);
+        abort_unless(app()->environment('local','testing') || app(TelegramOrganizationSettings::class)->enabled($org),503);
         return $org;
     }
 
@@ -63,7 +63,7 @@ final class InvitationController
                 }
             }
         }
-        return response()->view('afree::identity.invite',['invitations'=>$invitations],200,[
+        return response()->view('afree::identity.invite',['invitations'=>$invitations,'telegramEnabled'=>app(TelegramOrganizationSettings::class)->enabled($org)],200,[
             'Cache-Control'=>'private, no-store',
             'Referrer-Policy'=>'no-referrer',
         ]);
@@ -75,7 +75,7 @@ final class InvitationController
         $channel=$r->validate(['channel'=>['required',Rule::in(['email','telegram'])]])['channel'];
         $local=app()->environment('local','testing');
         abort_unless($local || $channel==='telegram',422,'L’envoi par e-mail n’est pas configuré.');
-        $sendTelegram=$channel==='telegram' && config('invitations.telegram.enabled');
+        $sendTelegram=$channel==='telegram' && app(TelegramOrganizationSettings::class)->enabled($org);
         $recipient=$r->input('recipient');
         if (is_string($recipient)) {
             $recipient=$channel==='email' ? strtolower(trim($recipient)) : preg_replace('/[\s().-]+/u','',trim($recipient));
@@ -97,7 +97,7 @@ final class InvitationController
         ]);
         $status='Invitation créée. Aucun message n’a été envoyé.';
         if ($sendTelegram) {
-            $result=$telegram->send($recipient,$token,$code);
+            $result=$telegram->send($org,$recipient,$token,$code);
             DB::table('base_invitations')->where('id',$id)->where('organization_id',$org)
                 ->update(['telegram_delivery_status'=>$result]);
             $status=match ($result) {

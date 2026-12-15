@@ -8,10 +8,11 @@ use Illuminate\Support\Facades\Process;
 
 final class TelegramInvitationDelivery
 {
-    public function send(string $recipient, string $token, string $code): string
+    public static function validPublicUrl(string $url): bool
     {
-        $cfg = config('invitations.telegram');
-        $url = rtrim((string) $cfg['public_url'], '/');
+        if (preg_match('/[\s\\\\]/', $url)) {
+            return false;
+        }
         $parts = parse_url($url);
         $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
         if (($parts['scheme'] ?? '') !== 'https'
@@ -20,15 +21,31 @@ final class TelegramInvitationDelivery
             || filter_var($host, FILTER_VALIDATE_IP)
             || preg_match('/\.(localhost|local|internal|test|invalid)$/D', $host)
             || array_intersect(['user', 'pass', 'query', 'fragment'], array_keys($parts ?: []))) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function send(string $org, string $recipient, string $token, string $code): string
+    {
+        $store = app(TelegramOrganizationSettings::class);
+        $settings = $store->read($org);
+        $cfg = $settings === null ? config('invitations.telegram') : $store->transport($org, $settings);
+        $url = rtrim((string) $cfg['public_url'], '/');
+        if (!self::validPublicUrl($url)) {
             return 'url_invalid';
         }
 
         if (!ctype_digit((string) $cfg['api_id']) || (int) $cfg['api_id'] < 1
             || !preg_match('/^[a-f0-9]{32}$/iD', (string) $cfg['api_hash'])
-            || !ctype_digit((string) $cfg['account_id']) || (int) $cfg['account_id'] < 1
             || !is_string($cfg['python']) || $cfg['python'] === ''
             || !is_string($cfg['session']) || $cfg['session'] === '') {
             return 'not_configured';
+        }
+
+        if (!ctype_digit((string) $cfg['account_id']) || (int) $cfg['account_id'] < 1) {
+            return 'not_connected';
         }
 
         $link = $url.route('afree.invitation.show', $token, absolute: false);

@@ -3,7 +3,7 @@
 @section('content')
 <div class="breadcrumb"><a href="{{ route('afree.profile.settings') }}">Paramètres</a> / Administration</div>
 <div class="pagehead"><div><div class="eyebrow">Organisation active</div>
-<h1>E-mail et Telegram</h1><p>Enregistrez les paramètres de votre organisation. Ils ne déclenchent aucun envoi dans la version locale.</p></div></div>
+<h1>E-mail et Telegram</h1><p>Configurez les canaux de communication de votre organisation. Enregistrer ces paramètres n’envoie aucun message.</p></div></div>
 <div class="paper" style="max-width:46rem">
 @if($errors->any())<div class="error" role="alert"><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
 <form method="post" action="{{ route('afree.admin.channels.save') }}">
@@ -16,9 +16,25 @@
 <label for="from_email">Adresse d’expédition</label><input type="email" id="from_email" name="from_email" value="{{ old('from_email',$fields['from_email']??'') }}">
 <label for="smtp_username">Identifiant SMTP</label><input id="smtp_username" name="smtp_username" value="{{ old('smtp_username',$fields['smtp_username']??'') }}">
 <label for="smtp_password">Mot de passe SMTP</label><input type="password" id="smtp_password" name="smtp_password" autocomplete="new-password" placeholder="{{ $smtpSaved?'Enregistré. Laissez vide pour conserver.':'Non configuré' }}">
-<h2 class="section-title">Telegram</h2>
-<label for="telegram_token">Jeton du bot Telegram</label><input type="password" id="telegram_token" name="telegram_token" autocomplete="new-password" placeholder="{{ $telegramSaved?'Enregistré. Laissez vide pour conserver.':'Non configuré' }}">
-<p>Les secrets sont chiffrés et ne sont pas réaffichés. Ce réglage n’associe pas automatiquement un numéro à un destinataire Telegram.</p>
-<div class="buttons"><button type="submit">Enregistrer la configuration</button></div>
+<div class="buttons"><button type="submit">Enregistrer le serveur e-mail</button></div>
+</form>
+<hr>
+<form method="post" action="{{ route('afree.admin.telegram.save') }}">
+@csrf
+<h2 class="section-title">Telegram : compte expéditeur, sans bot</h2>
+<p>Récupérez l’API ID et l’API Hash dans <a href="https://my.telegram.org" rel="noreferrer" target="_blank">API development tools sur my.telegram.org</a>. N’utilisez pas de jeton de bot.</p>
+<label for="telegram_api_id">API ID</label>
+<input type="number" min="1" max="2147483647" required id="telegram_api_id" name="telegram_api_id" value="{{ old('telegram_api_id',$telegramApiId) }}">
+<label for="telegram_api_hash">API Hash</label>
+<input type="password" id="telegram_api_hash" name="telegram_api_hash" maxlength="32" autocomplete="new-password" placeholder="{{ $telegramApiHashSaved?'Enregistré. Laissez vide pour conserver.':'Secret fourni par Telegram' }}">
+<label for="telegram_public_url">Adresse HTTPS de l’application</label>
+<input type="url" required id="telegram_public_url" name="telegram_public_url" maxlength="255" placeholder="https://erp.example.org" value="{{ old('telegram_public_url',$telegramPublicUrl) }}">
+<p>Cette adresse doit être accessible depuis l’appareil du destinataire.</p>
+<label><input type="checkbox" name="telegram_active" value="1" @checked(old('telegram_active',$telegramEnabled))> Activer les invitations par Telegram</label>
+<p>{{ $telegramReady ? 'Compte expéditeur associé.' : 'Compte expéditeur à associer. Enregistrez l’API, puis connectez le compte dédié sur le serveur.' }}</p>
+@if(!$telegramReady && $telegramApiHashSaved)
+<p>Pour associer le compte une seule fois, exécutez dans le dossier Afree-ERP : <code>php artisan afree:telegram-connect {{ $organizationKey }}</code>.</p>
+@endif
+<div class="buttons"><button type="submit">Enregistrer les paramètres Telegram</button></div>
 </form></div>
 @endsection

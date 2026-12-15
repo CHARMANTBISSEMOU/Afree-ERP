@@ -2,7 +2,15 @@
 
 L’administrateur sélectionne **Telegram** dans **Organisation → Inviter un utilisateur** et saisit un numéro international comme +237600000000 (exemple fictif). Afree-ERP envoie le lien et le code depuis un compte Telegram dédié. L’état de l’invitation et celui de l’envoi sont distincts : « Envoyé » signifie que Telegram a accepté le message, pas que le destinataire l’a lu. Les réglages de confidentialité et les limites Telegram peuvent empêcher un envoi. Aucun SMS n’est envoyé.
 
-## Configuration (désactivée par défaut)
+## Configuration depuis l’interface (désactivée par défaut)
+
+Dans **Paramètres → E-mail et Telegram**, utilisez la section **Telegram : compte expéditeur, sans bot**. Renseignez l’API ID, l’API Hash et l’adresse HTTPS accessible aux membres. Cochez **Activer les invitations par Telegram**, puis enregistrez. Le secret est chiffré et ne s’affiche plus. Les paramètres sont propres à l’organisation active.
+
+Une fois les dépendances Python installées (voir ci-dessous), associez le compte dédié une seule fois avec la commande affichée dans l’interface : **php artisan afree:telegram-connect IDENTIFIANT**. Saisissez le numéro, le code de connexion Telegram et, si demandé, le mot de passe de vérification en deux étapes dans le terminal. Cette commande utilise les identifiants API enregistrés dans Afree-ERP : aucune modification du fichier **.env** n’est nécessaire. L’interface affiche ensuite que le compte est associé.
+
+## Configuration serveur alternative via .env
+
+Pour une installation qui gère déjà les secrets côté serveur, la méthode suivante reste disponible. Les paramètres saisis pour une organisation dans l’interface sont prioritaires.
 
 1. Créez le compte dédié dans l’application officielle Telegram avec un numéro que vous contrôlez. Activez la vérification en deux étapes. Créez les identifiants de l’application sur https://my.telegram.org, dans **API development tools**.
 2. Installez Python et ses dépendances dans un environnement virtuel sur le serveur de l’ERP : **python -m venv .venv** puis **[python de .venv] -m pip install -r scripts/requirements-telegram.txt**. Sous Windows, l’exécutable est **.venv\Scripts\python.exe**.

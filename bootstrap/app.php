@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['smtp_password','telegram_token','invitation_code']);
+        $exceptions->dontFlash(['smtp_password','telegram_token','telegram_api_hash','invitation_code']);
         $exceptions->render(function (AuthenticationException $exception, Request $request) {
             if (! $request->is('api/v1/partners/*')) {
                 return null;

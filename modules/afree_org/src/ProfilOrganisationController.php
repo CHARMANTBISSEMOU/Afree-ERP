@@ -58,7 +58,7 @@ final class ProfilOrganisationController
         }
         return view('org::profil', [
             'outils' => $links,
-            'canInvite' => (app()->environment('local','testing') || config('invitations.telegram.enabled')) && $this->context->hasRole($uid, $org, 'admin'),
+            'canInvite' => (app()->environment('local','testing') || app(\Afree\Base\Identity\TelegramOrganizationSettings::class)->enabled($org)) && $this->context->hasRole($uid, $org, 'admin'),
             'profil' => $profile,
             'workspaceKey' => DB::table('base_organizations')->where('id', $org)->value('key'),
             'canEdit' => $this->context->hasRole($uid, $org, 'admin') || $this->context->permits($uid, $org, 'org.profil.modifier'),
