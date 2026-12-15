@@ -8,11 +8,15 @@
 @if (session('status'))<p role="status">{{ session('status') }}</p>@endif
 @if ($errors->any())<div role="alert"><ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
 
+@if (! $hasEmployeeProfile)
+<p class="notice">{{ __('hr::hr.leaves.no_employee_profile') }}</p>
+@else
 <section class="hr-leave-grid" aria-label="{{ __('hr::hr.leaves.balances') }}">
     @foreach ($balances as $balance)
         <article class="hr-leave-card"><strong>{{ $balance->available_days - $balance->pending_days }} {{ __('hr::hr.leaves.days') }}</strong><div>{{ $balance->year }} · {{ $types->firstWhere('id', $balance->leave_type_id)?->name ?? $balance->leave_type_id }}</div></article>
     @endforeach
 </section>
+@endif
 
 @if ($canSubmit)
 <section class="hr-leave-card">
@@ -62,6 +66,7 @@
 </section>
 @endif
 
+@if ($hasEmployeeProfile)
 <section style="margin-top:1.5rem">
     <h2>{{ __('hr::hr.leaves.my_requests') }}</h2>
     @if ($requests->isEmpty())
@@ -88,4 +93,5 @@
     @endif
     <div style="margin-top:1rem">{{ $requests->links() }}</div>
 </section>
+@endif
 @endsection

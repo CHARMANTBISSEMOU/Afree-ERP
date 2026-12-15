@@ -40,6 +40,7 @@ final class ModulePermissionsTest extends TestCase
         }
         $this->actingAs($member)->withSession(['organization_id'=>$org]);
         $this->get('/espace/afree_hr/employees')->assertForbidden();
+        $this->get('/espace/afree_hr/leaves')->assertForbidden();
     }
 
     public function test_web_initialized_admin_gets_same_hr_access(): void
@@ -50,6 +51,10 @@ final class ModulePermissionsTest extends TestCase
         ])->assertRedirect('/accueil');
         $this->post('/modules/afree_hr/installer')->assertRedirect('/modules/afree_hr/prete');
         $this->get('/espace/afree_hr/employees')->assertOk();
+        $this->get('/espace/afree_hr/leaves')->assertOk()
+            ->assertSee('Votre compte n’est lié à aucun dossier du personnel.')
+            ->assertDontSee('Envoyer la demande')
+            ->assertDontSee('Demandes de mon équipe à traiter');
     }
 
     public function test_manifest_permissions_are_registered_once_and_granted_to_admin(): void
