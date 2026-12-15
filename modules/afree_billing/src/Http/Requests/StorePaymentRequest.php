@@ -19,9 +19,23 @@ final class StorePaymentRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $updates = [];
+
         $headerKey = $this->header('Idempotency-Key');
         if (is_string($headerKey) && trim($headerKey) !== '' && ! $this->filled('idempotency_key')) {
-            $this->merge(['idempotency_key' => trim($headerKey)]);
+            $updates['idempotency_key'] = trim($headerKey);
+        }
+
+        if ($this->filled('method') && ! $this->filled('method_code')) {
+            $updates['method_code'] = trim((string) $this->input('method'));
+        }
+
+        if ($this->filled('paid_on') && ! $this->filled('payment_date')) {
+            $updates['payment_date'] = trim((string) $this->input('paid_on'));
+        }
+
+        if ($updates !== []) {
+            $this->merge($updates);
         }
     }
 

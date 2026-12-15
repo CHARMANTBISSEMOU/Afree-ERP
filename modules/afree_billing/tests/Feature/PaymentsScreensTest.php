@@ -207,4 +207,59 @@ final class PaymentsScreensTest extends TestCase
         self::assertSame('paid', $fresh->status);
         self::assertSame(0, $fresh->computedBalanceAmount());
     }
+
+    public function test_web_exports_csv_and_shows_invoices_tab_only_with_permission(): void
+    {
+        $org = $this->organization();
+        $customerId = $this->createCustomer($org, 'Client Export Web');
+        $inv = $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-EXP-01',
+            'total_amount' => 40000,
+            'due_date' => now()->subDays(2)->toDateString(),
+        ]);
+
+        $this->declarePermission('billing.invoice.read');
+        $this->declarePermission('billing.payment.create');
+        $paymentReaderOnly = $this->memberWith($org, ['billing.payment.read']);
+        $fullReader = $this->memberWith($org, ['billing.payment.read', 'billing.invoice.read', 'billing.payment.create']);
+
+        $this->actAs($paymentReaderOnly, $org)
+            ->get('/espace/afree_billing/paiements')
+            ->assertOk()
+            ->assertSee('Exporter CSV')
+            ->assertDontSee('href="'.route('billing.invoices.index').'"', false);
+
+        $this->actAs($fullReader, $org)
+            ->get('/espace/afree_billing/paiements')
+            ->assertOk()
+            ->assertSee('href="'.route('billing.invoices.index').'"', false);
+
+        $this->actAs($fullReader, $org)->post('/espace/afree_billing/paiements', [
+            'customer_id' => $customerId,
+            'payment_date' => '2026-12-15',
+            'method_code' => 'cash',
+            'amount' => '15000',
+            'currency' => 'XAF',
+            'idempotency_key' => 'web-export-1',
+            'allocations' => [['invoice_id' => (string) $inv->id, 'amount' => '15000']],
+        ])->assertRedirect();
+
+        $payCsv = (string) $this->actAs($paymentReaderOnly, $org)
+            ->get('/espace/afree_billing/paiements/export.csv')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->getContent();
+        self::assertStringContainsString('Date,Client,', $payCsv);
+        self::assertStringContainsString('Client Export Web', $payCsv);
+        self::assertStringContainsString('FAC-EXP-01', $payCsv);
+
+        $recCsv = (string) $this->actAs($paymentReaderOnly, $org)
+            ->get('/espace/afree_billing/impayes/export.csv')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->getContent();
+        self::assertStringContainsString('Facture,Client,', $recCsv);
+        self::assertStringContainsString('FAC-EXP-01', $recCsv);
+        self::assertStringContainsString('25000', $recCsv);
+    }
 }

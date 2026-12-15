@@ -7,7 +7,11 @@ namespace Afree\Billing\Contracts\Services;
 use Afree\Billing\Contracts\Dto\CustomerReceivablesTotals;
 use Afree\Billing\Contracts\Dto\ReceivableSummary;
 
-/** Contrat public de lecture des impayés et créances clients (isolé par organisation). */
+/**
+ * Contrat public de lecture des impayés et créances clients (isolé par organisation).
+ *
+ * @since 1.0
+ */
 interface ReceivablesQuery
 {
     /** @return list<ReceivableSummary> */

@@ -39,25 +39,49 @@ final class PaymentsApiTest extends TestCase
             'idempotency_key' => 'api-reader-forbidden',
         ])->assertForbidden()->assertHeader('Content-Type', 'application/problem+json');
 
-        $create = $this->actAs($cashier, $org)->postJson('/api/v1/billing/payments', [
-            'customer_id' => $customerId,
-            'payment_date' => '2026-12-13',
-            'method_code' => 'mobile_money',
-            'amount' => 30000,
-            'currency' => 'XAF',
-            'reference' => 'OM-2026-100',
-            'idempotency_key' => 'api-pay-1',
-            'allocations' => [
-                ['invoice_id' => (string) $invoice->id, 'amount' => 20000],
-            ],
-        ]);
+        $create = $this->actAs($cashier, $org)
+            ->withHeaders(['X-Correlation-Id' => 'corr-api-pay-1'])
+            ->postJson('/api/v1/billing/payments', [
+                'customer_id' => $customerId,
+                'payment_date' => '2026-12-13',
+                'method_code' => 'mobile_money',
+                'amount' => 30000,
+                'currency' => 'XAF',
+                'reference' => 'OM-2026-100',
+                'idempotency_key' => 'api-pay-1',
+                'allocations' => [
+                    ['invoice_id' => (string) $invoice->id, 'amount' => 20000],
+                ],
+            ]);
         $create->assertCreated()
+            ->assertHeader('Location')
+            ->assertHeader('X-Correlation-Id', 'corr-api-pay-1')
             ->assertJsonPath('data.amount', 30000)
             ->assertJsonPath('data.allocated_amount', 20000)
             ->assertJsonPath('data.unallocated_amount', 10000)
+            ->assertJsonPath('data.unallocated', '10000')
             ->assertJsonPath('meta.replayed', false);
 
         $paymentId = (string) $create->json('data.id');
+        self::assertStringEndsWith('/api/v1/billing/payments/'.$paymentId, (string) $create->headers->get('Location'));
+
+        $this->actAs($reader, $org)->getJson('/api/v1/billing/payments')
+            ->assertOk()
+            ->assertJsonPath('meta.page', 1)
+            ->assertJsonPath('meta.per_page', 25)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonStructure(['data', 'meta' => ['page', 'per_page', 'total', 'last_page'], 'links' => ['first', 'last', 'prev', 'next']]);
+
+        // Alias conformes à API 4 (method + paid_on)
+        $this->actAs($cashier, $org)->postJson('/api/v1/billing/payments', [
+            'customer_id' => $customerId,
+            'paid_on' => '2026-12-14',
+            'method' => 'cash',
+            'amount' => 5000,
+            'currency' => 'XAF',
+            'reference' => '=SUM(A1)',
+            'idempotency_key' => 'api-pay-alias-1',
+        ])->assertCreated()->assertJsonPath('data.method_code', 'cash');
 
         $this->actAs($cashier, $org)
             ->withHeaders(['Idempotency-Key' => 'api-pay-1'])
@@ -85,7 +109,9 @@ final class PaymentsApiTest extends TestCase
             ],
         ])->assertStatus(409)
             ->assertHeader('Content-Type', 'application/problem+json')
-            ->assertJsonPath('code', 'billing.payment.overpayment');
+            ->assertHeader('X-Correlation-Id')
+            ->assertJsonPath('code', 'billing.payment.overpayment')
+            ->assertJsonStructure(['type', 'title', 'status', 'correlation_id', 'code', 'detail']);
 
         $this->actAs($outsider, $otherOrg)->getJson('/api/v1/billing/payments/'.$paymentId)->assertNotFound();
 
@@ -93,7 +119,29 @@ final class PaymentsApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.invoice_number', 'FAC-API-01')
-            ->assertJsonPath('data.0.balance_amount', 30000);
+            ->assertJsonPath('data.0.balance_amount', 30000)
+            ->assertJsonPath('data.0.balance', '30000')
+            ->assertJsonPath('meta.total', 1);
+
+        $paymentsCsv = $this->actAs($reader, $org)->get('/api/v1/billing/payments/export')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->getContent();
+        self::assertStringContainsString('Date,Client,', (string) $paymentsCsv);
+        self::assertStringContainsString("'=SUM(A1)", (string) $paymentsCsv);
+        self::assertStringNotContainsString(',=SUM(A1)', (string) $paymentsCsv);
+
+        $this->actAs($outsider, $otherOrg)->get('/api/v1/billing/payments/export')
+            ->assertOk();
+        $outsiderCsv = (string) $this->actAs($outsider, $otherOrg)->get('/api/v1/billing/payments/export')->getContent();
+        self::assertStringNotContainsString('Client API', $outsiderCsv);
+
+        $receivablesCsv = $this->actAs($reader, $org)->get('/api/v1/billing/receivables/export?overdue_only=1')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->getContent();
+        self::assertStringContainsString('Facture,Client,', (string) $receivablesCsv);
+        self::assertStringContainsString('FAC-API-01', (string) $receivablesCsv);
 
         $this->actAs($cashier, $org)->postJson('/api/v1/billing/receivables/detect-overdue')
             ->assertOk()
@@ -102,6 +150,15 @@ final class PaymentsApiTest extends TestCase
         $this->actAs($cashier, $org)->postJson('/api/v1/billing/receivables/detect-overdue')
             ->assertOk()
             ->assertJsonPath('data.published_count', 0);
+    }
+
+    public function test_unauthenticated_api_request_returns_401_problem_details_with_correlation_id(): void
+    {
+        $this->getJson('/api/v1/billing/payments')
+            ->assertStatus(401)
+            ->assertHeader('Content-Type', 'application/problem+json')
+            ->assertHeader('X-Correlation-Id')
+            ->assertJsonStructure(['type', 'title', 'status', 'correlation_id']);
     }
 
     public function test_inactive_module_returns_404(): void

@@ -36,9 +36,11 @@ Route::middleware([
     Route::middleware(RequireActiveOrganization::class.':afree.modules.afree_billing.read')->group(function (): void {
         Route::middleware(RequireActiveOrganization::class.':billing.payment.read')->group(function (): void {
             Route::get('paiements', [PaymentWebController::class, 'index'])->name('payments.index');
+            Route::get('paiements/export.csv', [PaymentWebController::class, 'exportCsv'])->name('payments.export');
             Route::get('paiements/nouveau', [PaymentWebController::class, 'create'])->name('payments.create');
             Route::get('paiements/{payment}', [PaymentWebController::class, 'show'])->whereUuid('payment')->name('payments.show');
             Route::get('impayes', [ReceivablesWebController::class, 'index'])->name('receivables.index');
+            Route::get('impayes/export.csv', [ReceivablesWebController::class, 'exportCsv'])->name('receivables.export');
         });
         Route::middleware(RequireActiveOrganization::class.':billing.payment.create')->group(function (): void {
             Route::get('paiements/facture-par-numero', [PaymentWebController::class, 'lookupInvoice'])

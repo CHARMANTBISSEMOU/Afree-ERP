@@ -27,6 +27,9 @@
     </section>
 
     <nav class="bl-tabs" aria-label="Navigation Facturation">
+        @if($canReadInvoices ?? false)
+            <a href="{{ route('billing.invoices.index') }}">Factures</a>
+        @endif
         <a href="{{ route('billing.payments.index') }}" aria-current="page">Paiements</a>
         @if($canCreate)
             <a href="{{ route('billing.payments.create') }}">Enregistrer un paiement</a>

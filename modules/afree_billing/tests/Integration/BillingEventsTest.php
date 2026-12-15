@@ -9,11 +9,15 @@ use Afree\Billing\Application\Payment\RecordPayment;
 use Afree\Billing\Contracts\Events\InvoiceOverdue;
 use Afree\Billing\Contracts\Events\InvoicePaid;
 use Afree\Billing\Contracts\Events\PaymentReceived;
+use Afree\Billing\Infrastructure\Models\BillingCreditNote;
 use Afree\Billing\Tests\Support\BillingTestHelpers;
+use Afree\Sales\Contracts\Dto\BillingStatus;
+use Afree\Sales\Contracts\Services\OrderStatusUpdater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class BillingEventsTest extends TestCase
@@ -161,5 +165,73 @@ final class BillingEventsTest extends TestCase
         self::assertFalse(Schema::hasTable('billing_payments'));
         $migration->up();
         self::assertTrue(Schema::hasTable('billing_payments'));
+    }
+
+    public function test_settled_with_credit_note_dispatches_invoice_paid_and_notifies_sales_order(): void
+    {
+        $org = $this->organization();
+        $customerId = $this->createCustomer($org, 'Client Avoir Mixte');
+        $orderId = (string) Str::uuid7();
+        $invoice = $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-SETTLE-01',
+            'order_id' => $orderId,
+            'total_amount' => 40000,
+            'status' => 'partially_credited',
+        ]);
+
+        BillingCreditNote::query()->create([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $org,
+            'invoice_id' => (string) $invoice->id,
+            'number' => 'AV-2026-0001',
+            'status' => 'issued',
+            'reason' => 'Remise commerciale',
+            'currency' => 'XAF',
+            'amount' => 15000,
+            'idempotency_key' => 'cn-settle-1',
+            'issued_at' => now(),
+        ]);
+
+        $capturedOrderUpdates = [];
+        $this->app->instance(OrderStatusUpdater::class, new class($capturedOrderUpdates) implements OrderStatusUpdater
+        {
+            /** @var array<int, array{org: string, order: string, status: BillingStatus}> */
+            private array $updates;
+
+            public function __construct(array &$updates)
+            {
+                $this->updates = &$updates;
+            }
+
+            public function updateBillingStatus(string $organizationId, string $orderId, BillingStatus $status): void
+            {
+                $this->updates[] = ['org' => $organizationId, 'order' => $orderId, 'status' => $status];
+            }
+        });
+
+        $paidEvents = [];
+        Event::listen(InvoicePaid::class, static function (InvoicePaid $event) use (&$paidEvents): void {
+            $paidEvents[] = $event;
+        });
+
+        $result = app(RecordPayment::class)->handle(
+            organizationId: $org,
+            customerId: $customerId,
+            paymentDate: '2026-12-15',
+            methodCode: 'bank_transfer',
+            amount: 25000,
+            currency: 'XAF',
+            reference: 'VIR-SETTLE-1',
+            idempotencyKey: 'pay-settle-1',
+            allocations: [['invoice_id' => (string) $invoice->id, 'amount' => 25000]],
+        );
+
+        self::assertSame('settled', $invoice->fresh()->status);
+        self::assertSame([(string) $invoice->id], $result['paid_invoice_ids']);
+        self::assertCount(1, $paidEvents);
+        self::assertSame(25000, $paidEvents[0]->paidAmount);
+        self::assertCount(1, $capturedOrderUpdates);
+        self::assertSame($orderId, $capturedOrderUpdates[0]['order']);
+        self::assertSame(BillingStatus::Paid, $capturedOrderUpdates[0]['status']);
     }
 }

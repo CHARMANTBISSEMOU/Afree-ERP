@@ -109,8 +109,13 @@ paths:
         '422': { description: Données invalides }
   /payments:
     get:
-      summary: Lister les paiements clients de l’organisation active
+      operationId: listPayments
+      summary: Lister les paiements clients de l’organisation active (paginé)
       parameters:
+        - in: header
+          name: X-Correlation-Id
+          required: false
+          schema: { type: string }
         - in: query
           name: customer_id
           schema: { type: string, format: uuid }
@@ -121,31 +126,41 @@ paths:
           name: unallocated_only
           schema: { type: boolean }
         - in: query
-          name: limit
-          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
       responses:
-        '200': { description: Liste des paiements clients }
-        '401': { description: Authentification requise (Problem Details) }
-        '403': { description: Permission billing.payment.read manquante }
+        '200': { description: Page de paiements clients avec meta et links }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
         '404': { description: Module afree_billing inactif }
     post:
+      operationId: createPayment
       summary: Enregistrer un paiement client manuel avec imputation optionnelle
       parameters:
         - in: header
           name: Idempotency-Key
           required: false
           schema: { type: string, minLength: 1, maxLength: 120 }
+        - in: header
+          name: X-Correlation-Id
+          required: false
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [customer_id, payment_date, method_code, amount, currency, idempotency_key]
+              required: [customer_id, amount, currency]
               properties:
                 customer_id: { type: string, format: uuid }
-                payment_date: { type: string, format: date }
+                payment_date: { type: string, format: date, description: Date du règlement (ou alias paid_on) }
+                paid_on: { type: string, format: date, description: Alias accepté de payment_date }
                 method_code: { type: string, enum: [cash, bank_transfer, check, mobile_money] }
+                method: { type: string, enum: [cash, bank_transfer, check, mobile_money], description: Alias accepté de method_code }
                 amount: { type: integer, minimum: 1 }
                 currency: { type: string, enum: [XAF, XOF, EUR, USD] }
                 reference: { type: [string, 'null'], maxLength: 120 }
@@ -160,11 +175,41 @@ paths:
                       invoice_id: { type: string, format: uuid }
                       amount: { type: integer, minimum: 1 }
       responses:
-        '201': { description: Paiement enregistré et événement PaymentReceived publié après commit }
+        '201':
+          description: Paiement enregistré (en-tête Location) et événement PaymentReceived publié après commit
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+            X-Correlation-Id:
+              schema: { type: string }
         '200': { description: Rejeu idempotent sans doublon }
-        '403': { description: Permission billing.payment.create manquante }
-        '409': { description: Dépassement de solde ou conflit métier }
-        '422': { description: "Paramètres invalides, devise ou client incohérent" }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
+        '409': { description: "Dépassement de solde (billing.payment.overpayment) ou facture non payable (billing.invoice.not_payable)" }
+        '422': { description: "Paramètres invalides, devise ou client incohérent (Problem Details)" }
+        '429': { description: Trop de requêtes }
+  /payments/export:
+    get:
+      operationId: exportPaymentsCsv
+      summary: Exporter les paiements clients au format CSV UTF-8
+      parameters:
+        - in: query
+          name: customer_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: method_code
+          schema: { type: string, enum: [cash, bank_transfer, check, mobile_money] }
+        - in: query
+          name: unallocated_only
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Fichier CSV des paiements filtrés
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
   /payments/{payment}:
     parameters:
       - in: path
@@ -172,9 +217,12 @@ paths:
         required: true
         schema: { type: string, format: uuid }
     get:
+      operationId: getPayment
       summary: Consulter un paiement et ses imputations
       responses:
         '200': { description: Détail du paiement }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
         '404': { description: Paiement absent de l’organisation active }
   /payments/{payment}/allocations:
     parameters:
@@ -183,6 +231,7 @@ paths:
         required: true
         schema: { type: string, format: uuid }
     post:
+      operationId: allocatePayment
       summary: Imputer le reste disponible d’un paiement
       requestBody:
         required: true
@@ -203,11 +252,15 @@ paths:
                       amount: { type: integer, minimum: 1 }
       responses:
         '200': { description: Imputation enregistrée et soldes mis à jour }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
+        '404': { description: Paiement absent de l’organisation active }
         '409': { description: Dépassement du reste disponible ou de la facture }
         '422': { description: Client ou devise incohérent }
   /receivables:
     get:
-      summary: Lister les impayés
+      operationId: listReceivables
+      summary: Lister les impayés (paginé)
       parameters:
         - in: query
           name: customer_id
@@ -219,12 +272,40 @@ paths:
           name: as_of
           schema: { type: string, format: date }
         - in: query
-          name: limit
-          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
       responses:
-        '200': { description: Liste des factures impayées }
+        '200': { description: Liste paginée des factures impayées }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
+  /receivables/export:
+    get:
+      operationId: exportReceivablesCsv
+      summary: Exporter les impayés au format CSV UTF-8
+      parameters:
+        - in: query
+          name: customer_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: overdue_only
+          schema: { type: boolean }
+        - in: query
+          name: as_of
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Fichier CSV des factures impayées
+          content:
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
   /receivables/detect-overdue:
     post:
+      operationId: detectOverdueReceivables
       summary: Détecter les factures échues et publier InvoiceOverdue (dédupliqué)
       requestBody:
         required: false
@@ -236,6 +317,9 @@ paths:
                 as_of: { type: string, format: date }
       responses:
         '200': { description: Nombre et liste des nouveaux événements publiés }
+        '401': { $ref: '#/components/responses/ProblemUnauthorized' }
+        '403': { $ref: '#/components/responses/ProblemForbidden' }
+        '429': { description: Trop de requêtes }
 components:
   securitySchemes:
     sessionAuth:
@@ -248,3 +332,30 @@ components:
       name: invoice
       required: true
       schema: { type: string, format: uuid }
+  schemas:
+    ProblemDetails:
+      type: object
+      required: [type, title, status, correlation_id]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        correlation_id: { type: string }
+        code: { type: string }
+        detail: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+  responses:
+    ProblemUnauthorized:
+      description: Authentification requise (RFC 9457 Problem Details)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ProblemForbidden:
+      description: Permission manquante (RFC 9457 Problem Details)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }

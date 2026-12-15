@@ -31,6 +31,13 @@ Tous les événements héritent de `BillingEvent` et implémentent `ShouldDispat
 
 - `RecordPayment` utilise la clé `(organization_id, idempotency_key)` sous verrou transactionnel + contrainte unique SQL : un rejeu renvoie le paiement déjà enregistré sans double imputation ni second événement.
 - `RecordPayment` et `AllocatePayment` verrouillent les lignes `billing_invoices` et `billing_payments` (`FOR UPDATE`), interdisent tout dépassement du solde dû ou du montant disponible, ainsi que les factures `draft`/`cancelled`/`paid`, les écarts de client ou de devise.
+- Lorsqu'une facture soldée (statut `paid` ou `settled` après avoir partiel + paiement) porte un `order_id` et que toutes les factures de cette commande sont soldées, `OrderStatusUpdater::updateBillingStatus(..., BillingStatus::Paid)` est appelé si l'interface est liée dans le conteneur.
+
+## API, export CSV et faux de contrats
+
+- Les endpoints `/api/v1/billing/payments` et `/api/v1/billing/receivables` exposent une pagination (`meta.page`, `meta.per_page`, `meta.total`, `meta.last_page` + `links`), l'en-tête `Location` à la création (`201`), la propagation de `X-Correlation-Id` (et `correlation_id` dans les réponses `application/problem+json`), ainsi que les alias `method` / `paid_on` en entrée.
+- L'export CSV UTF-8 sécurisé (anti-injection formule) est disponible sur `/espace/afree_billing/paiements/export.csv`, `/espace/afree_billing/impayes/export.csv`, `/api/v1/billing/payments/export` et `/api/v1/billing/receivables/export`.
+- Des implémentations en mémoire pour les tests des modules consommateurs sont fournies dans `tests/Doubles/FakePaymentQuery.php` et `tests/Doubles/FakeReceivablesQuery.php`.
 
 ## Avoirs
 

@@ -17,6 +17,7 @@
             <p>Surveillez les soldes ouverts par client, identifiez les factures échues et encaissez directement le reste dû.</p>
         </div>
         <div class="bl-hero-actions">
+            <a class="bl-btn bl-btn--secondary" href="{{ route('billing.receivables.export', request()->query()) }}">Exporter CSV</a>
             @if($canCreate)
                 <form method="post" action="{{ route('billing.receivables.detect') }}" style="margin:0">
                     @csrf
@@ -28,6 +29,9 @@
     </section>
 
     <nav class="bl-tabs" aria-label="Navigation Facturation">
+        @if($canReadInvoices ?? false)
+            <a href="{{ route('billing.invoices.index') }}">Factures</a>
+        @endif
         <a href="{{ route('billing.payments.index') }}">Paiements</a>
         @if($canCreate)
             <a href="{{ route('billing.payments.create') }}">Enregistrer un paiement</a>

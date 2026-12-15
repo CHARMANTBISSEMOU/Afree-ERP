@@ -6,10 +6,18 @@ namespace Afree\Billing\Tests\Contract;
 
 use Afree\Base\Modules\ManifestRegistry;
 use Afree\Billing\Application\Payment\RecordPayment;
+use Afree\Billing\Contracts\Dto\CustomerReceivablesTotals;
+use Afree\Billing\Contracts\Dto\PaymentAllocationSummary;
+use Afree\Billing\Contracts\Dto\PaymentSummary;
+use Afree\Billing\Contracts\Dto\ReceivableSummary;
 use Afree\Billing\Contracts\Services\PaymentQuery;
 use Afree\Billing\Contracts\Services\ReceivablesQuery;
+use Afree\Billing\Database\Factories\BillingPaymentFactory;
+use Afree\Billing\Tests\Doubles\FakePaymentQuery;
+use Afree\Billing\Tests\Doubles\FakeReceivablesQuery;
 use Afree\Billing\Tests\Support\BillingTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 final class BillingContractsTest extends TestCase
@@ -96,5 +104,87 @@ final class BillingContractsTest extends TestCase
         self::assertSame(45000, $receivables->organizationOutstandingTotal($orgA, 'XAF'));
         self::assertSame(0, $receivables->organizationOutstandingTotal($orgB, 'XAF'));
         self::assertNotEmpty($inv2->id);
+    }
+
+    public function test_contract_doubles_isolate_organizations_and_translations_load(): void
+    {
+        $orgA = (string) Str::uuid7();
+        $orgB = (string) Str::uuid7();
+        $custId = (string) Str::uuid7();
+        $invId = (string) Str::uuid7();
+        $payId = (string) Str::uuid7();
+
+        $fakePayments = new FakePaymentQuery;
+        $fakePayments->put(new PaymentSummary(
+            id: $payId,
+            organizationId: $orgA,
+            customerId: $custId,
+            customerName: 'Client Faux',
+            customerReference: 'CLI-1',
+            paymentDate: '2026-12-15',
+            methodCode: 'cash',
+            methodLabel: 'Espèces',
+            amount: 30000,
+            allocatedAmount: 20000,
+            unallocatedAmount: 10000,
+            currency: 'XAF',
+            reference: null,
+            idempotencyKey: 'fake-key-1',
+            recordedAt: '2026-12-15T10:00:00.000000Z',
+            allocations: [
+                new PaymentAllocationSummary(
+                    allocationId: (string) Str::uuid7(),
+                    paymentId: $payId,
+                    invoiceId: $invId,
+                    invoiceNumber: 'FAC-FAKE-01',
+                    amount: 20000,
+                    allocatedAt: '2026-12-15T10:00:00.000000Z',
+                ),
+            ],
+        ));
+
+        self::assertNotNull($fakePayments->findById($orgA, $payId));
+        self::assertNull($fakePayments->findById($orgB, $payId));
+        self::assertSame(20000, $fakePayments->totalPaidForInvoice($orgA, $invId));
+        self::assertSame(0, $fakePayments->totalPaidForInvoice($orgB, $invId));
+        self::assertCount(1, $fakePayments->listForCustomer($orgA, $custId));
+        self::assertCount(0, $fakePayments->listForCustomer($orgB, $custId));
+
+        $fakeReceivables = new FakeReceivablesQuery;
+        $fakeReceivables->putReceivable(new ReceivableSummary(
+            invoiceId: $invId,
+            organizationId: $orgA,
+            invoiceNumber: 'FAC-FAKE-01',
+            customerId: $custId,
+            customerName: 'Client Faux',
+            customerReference: 'CLI-1',
+            currency: 'XAF',
+            status: 'partially_paid',
+            totalAmount: 50000,
+            paidAmount: 20000,
+            balanceAmount: 30000,
+            issueDate: '2026-12-01',
+            dueDate: '2026-12-10',
+            isOverdue: false,
+            daysOverdue: 0,
+        ));
+        $fakeReceivables->putUnallocatedCredit($orgA, $custId, 'XAF', 10000);
+
+        $overdue = $fakeReceivables->listOverdue($orgA, '2026-12-15');
+        self::assertCount(1, $overdue);
+        self::assertSame(5, $overdue[0]->daysOverdue);
+        self::assertSame([], $fakeReceivables->listOverdue($orgB, '2026-12-15'));
+
+        $totals = $fakeReceivables->customerTotals($orgA, $custId, 'XAF', '2026-12-15');
+        self::assertInstanceOf(CustomerReceivablesTotals::class, $totals);
+        self::assertSame(30000, $totals->totalOutstandingAmount);
+        self::assertSame(10000, $totals->unallocatedCreditAmount);
+
+        $sample = BillingPaymentFactory::sample($orgA, $custId, ['amount' => 12500]);
+        self::assertSame($orgA, $sample['organization_id']);
+        self::assertSame(12500, $sample['unallocated_amount']);
+
+        self::assertSame('Paiements clients', __('billing::payments.title', locale: 'fr'));
+        self::assertSame('Customer payments', __('billing::payments.title', locale: 'en'));
     }
 }

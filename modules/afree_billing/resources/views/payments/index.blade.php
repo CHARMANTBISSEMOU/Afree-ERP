@@ -25,6 +25,7 @@
             <p>Enregistrez manuellement les règlements reçus, imputez-les sur une ou plusieurs factures et suivez le reste à affecter.</p>
         </div>
         <div class="bl-hero-actions">
+            <a class="bl-btn bl-btn--secondary" href="{{ route('billing.payments.export', request()->query()) }}">Exporter CSV</a>
             <a class="bl-btn bl-btn--secondary" href="{{ route('billing.receivables.index') }}">Voir les impayés</a>
             @if($canCreate)
                 <a class="bl-btn bl-btn--teal" href="{{ route('billing.payments.create') }}">+ Enregistrer un paiement</a>
@@ -33,6 +34,9 @@
     </section>
 
     <nav class="bl-tabs" aria-label="Navigation Facturation">
+        @if($canReadInvoices ?? false)
+            <a href="{{ route('billing.invoices.index') }}">Factures</a>
+        @endif
         <a href="{{ route('billing.payments.index') }}" aria-current="page">Paiements</a>
         @if($canCreate)
             <a href="{{ route('billing.payments.create') }}">Enregistrer un paiement</a>

@@ -4,7 +4,7 @@
   "type": "library",
   "license": "MIT",
   "require": { "php": "^8.2", "laravel/framework": "^12.0" },
-  "autoload": { "psr-4": { "Afree\\Billing\\": "src/", "Afree\\Billing\\Database\\Seeders\\": "database/seeders/" } },
+  "autoload": { "psr-4": { "Afree\\Billing\\": "src/", "Afree\\Billing\\Database\\Factories\\": "database/factories/", "Afree\\Billing\\Database\\Seeders\\": "database/seeders/" } },
   "autoload-dev": { "psr-4": { "Afree\\Billing\\Tests\\": "tests/" } },
   "extra": { "laravel": { "providers": ["Afree\\Billing\\BillingServiceProvider"] } }
 }

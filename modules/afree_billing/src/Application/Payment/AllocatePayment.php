@@ -174,7 +174,7 @@ final class AllocatePayment
                 $invoice->status = $newStatus->value;
                 $invoice->save();
 
-                if ($newStatus === InvoiceStatus::Paid) {
+                if ($newStatus === InvoiceStatus::Paid || $newStatus === InvoiceStatus::Settled) {
                     $paidEvents[] = new InvoicePaid(
                         organizationId: $organizationId,
                         correlationId: $corrId,
@@ -187,6 +187,9 @@ final class AllocatePayment
                         paymentId: (string) $payment->id,
                         paidAt: $now->copy()->utc()->toIso8601ZuluString('microsecond'),
                     );
+                    if ($invoice->order_id !== null) {
+                        OrderSettlementNotifier::notifyIfSettled($organizationId, (string) $invoice->order_id);
+                    }
                 }
             }
 

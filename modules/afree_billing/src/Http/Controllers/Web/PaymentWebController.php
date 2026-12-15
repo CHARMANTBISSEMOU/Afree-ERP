@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Billing\Http\Controllers\Web;
 
 use Afree\Billing\Application\Payment\AllocatePayment;
+use Afree\Billing\Application\Payment\CsvExporter;
 use Afree\Billing\Application\Payment\RecordPayment;
 use Afree\Billing\Contracts\Exceptions\BillingException;
 use Afree\Billing\Contracts\Services\ReceivablesQuery;
@@ -17,9 +18,11 @@ use Afree\Billing\Infrastructure\Models\BillingPayment;
 use Afree\Billing\Infrastructure\Repositories\EloquentPaymentQuery;
 use Afree\Billing\Security\BillingGate;
 use Afree\Partners\Contracts\Services\PartnerSearch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -36,40 +39,7 @@ final class PaymentWebController
         $userId = (int) $request->user()->id;
         abort_unless($this->gate->allows($userId, $organizationId, 'billing.payment.read'), 403);
 
-        $search = trim((string) $request->query('q', ''));
-        $customerFilter = trim((string) $request->query('customer_id', ''));
-        $methodFilter = trim((string) $request->query('method', ''));
-        $allocationState = trim((string) $request->query('allocation_state', 'all'));
-
-        $query = BillingPayment::query()
-            ->where('organization_id', $organizationId)
-            ->with(['method', 'allocations.invoice']);
-
-        if ($search !== '') {
-            $like = '%'.addcslashes(mb_strtolower($search), '%_\\').'%';
-            $query->where(function ($sub) use ($like): void {
-                $sub->whereRaw('LOWER(customer_name) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(COALESCE(customer_reference, \'\')) LIKE ?', [$like])
-                    ->orWhereRaw('LOWER(COALESCE(reference, \'\')) LIKE ?', [$like])
-                    ->orWhereHas('allocations.invoice', static function ($inv) use ($like): void {
-                        $inv->whereRaw('LOWER(COALESCE(number, \'\')) LIKE ?', [$like]);
-                    });
-            });
-        }
-
-        if ($customerFilter !== '') {
-            $query->where('customer_id', $customerFilter);
-        }
-        if ($methodFilter !== '') {
-            $query->where('method_code', $methodFilter);
-        }
-        if ($allocationState === 'unallocated') {
-            $query->where('allocated_amount', 0);
-        } elseif ($allocationState === 'partial') {
-            $query->where('allocated_amount', '>', 0)->where('unallocated_amount', '>', 0);
-        } elseif ($allocationState === 'allocated') {
-            $query->where('unallocated_amount', 0);
-        }
+        ['query' => $query, 'filters' => $filters] = $this->buildFilteredQuery($request, $organizationId);
 
         $payments = $query
             ->orderByDesc('payment_date')
@@ -97,6 +67,7 @@ final class PaymentWebController
             'payments' => $payments,
             'paymentQuery' => $this->paymentQuery,
             'canCreate' => $this->gate->allows($userId, $organizationId, 'billing.payment.create'),
+            'canReadInvoices' => $this->gate->allows($userId, $organizationId, 'billing.invoice.read'),
             'defaultCurrency' => $defaultCurrency,
             'kpis' => [
                 'count' => (int) ($totalsRow->total_count ?? 0),
@@ -109,13 +80,27 @@ final class PaymentWebController
             ],
             'customers' => $customers,
             'methods' => PaymentMethodCode::cases(),
-            'filters' => [
-                'q' => $search,
-                'customer_id' => $customerFilter,
-                'method' => $methodFilter,
-                'allocation_state' => $allocationState,
-            ],
+            'filters' => $filters,
         ]);
+    }
+
+    public function exportCsv(Request $request): Response
+    {
+        $organizationId = (string) $request->attributes->get('organization_id');
+        $userId = (int) $request->user()->id;
+        abort_unless($this->gate->allows($userId, $organizationId, 'billing.payment.read'), 403);
+
+        ['query' => $query] = $this->buildFilteredQuery($request, $organizationId);
+
+        $summaries = $query
+            ->orderByDesc('payment_date')
+            ->orderByDesc('created_at')
+            ->limit(1000)
+            ->get()
+            ->map(fn (BillingPayment $payment) => $this->paymentQuery->toSummary($payment))
+            ->all();
+
+        return CsvExporter::exportPayments($summaries);
     }
 
     public function create(Request $request, PartnerSearch $partnerSearch): View
@@ -203,6 +188,7 @@ final class PaymentWebController
             'invoices' => $invoicesPayload,
             'currencies' => Money::currencies(),
             'defaultCurrency' => $defaultCurrency,
+            'canReadInvoices' => $this->gate->allows($userId, $organizationId, 'billing.invoice.read'),
             'selectedCustomerId' => (string) old('customer_id', $selectedCustomerId),
             'selectedCurrency' => (string) old('currency', $selectedCurrency),
             'selectedInvoiceId' => $selectedInvoiceId,
@@ -317,6 +303,7 @@ final class PaymentWebController
             'summary' => $summary,
             'eligibleInvoices' => $eligibleInvoices,
             'canCreate' => $this->gate->allows($userId, $organizationId, 'billing.payment.create'),
+            'canReadInvoices' => $this->gate->allows($userId, $organizationId, 'billing.invoice.read'),
         ]);
     }
 
@@ -472,6 +459,57 @@ final class PaymentWebController
             'paid_formatted' => Money::format($paid, $currency),
             'credited_formatted' => Money::format($credited, $currency),
             'balance_input' => Money::toDecimalString($balance, $currency),
+        ];
+    }
+
+    /**
+     * @return array{query: Builder<BillingPayment>, filters: array{q: string, customer_id: string, method: string, allocation_state: string}}
+     */
+    private function buildFilteredQuery(Request $request, string $organizationId): array
+    {
+        $search = trim((string) $request->query('q', ''));
+        $customerFilter = trim((string) $request->query('customer_id', ''));
+        $methodFilter = trim((string) $request->query('method', ''));
+        $allocationState = trim((string) $request->query('allocation_state', 'all'));
+
+        $query = BillingPayment::query()
+            ->where('organization_id', $organizationId)
+            ->with(['method', 'allocations.invoice']);
+
+        if ($search !== '') {
+            $like = '%'.addcslashes(mb_strtolower($search), '%_\\').'%';
+            $query->where(function ($sub) use ($like): void {
+                $sub->whereRaw('LOWER(customer_name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(customer_reference, \'\')) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(reference, \'\')) LIKE ?', [$like])
+                    ->orWhereHas('allocations.invoice', static function ($inv) use ($like): void {
+                        $inv->whereRaw('LOWER(COALESCE(number, \'\')) LIKE ?', [$like]);
+                    });
+            });
+        }
+
+        if ($customerFilter !== '') {
+            $query->where('customer_id', $customerFilter);
+        }
+        if ($methodFilter !== '') {
+            $query->where('method_code', $methodFilter);
+        }
+        if ($allocationState === 'unallocated') {
+            $query->where('allocated_amount', 0);
+        } elseif ($allocationState === 'partial') {
+            $query->where('allocated_amount', '>', 0)->where('unallocated_amount', '>', 0);
+        } elseif ($allocationState === 'allocated') {
+            $query->where('unallocated_amount', 0);
+        }
+
+        return [
+            'query' => $query,
+            'filters' => [
+                'q' => $search,
+                'customer_id' => $customerFilter,
+                'method' => $methodFilter,
+                'allocation_state' => $allocationState,
+            ],
         ];
     }
 }

@@ -6,7 +6,11 @@ namespace Afree\Billing\Contracts\Services;
 
 use Afree\Billing\Contracts\Dto\PaymentSummary;
 
-/** Contrat public de lecture des paiements clients (strictement isolé par organisation). */
+/**
+ * Contrat public de lecture des paiements clients (strictement isolé par organisation).
+ *
+ * @since 1.0
+ */
 interface PaymentQuery
 {
     public function findById(string $organizationId, string $paymentId): ?PaymentSummary;

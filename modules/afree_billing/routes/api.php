@@ -43,8 +43,10 @@ Route::middleware([
 
     Route::middleware(RequireActiveOrganization::class.':billing.payment.read')->group(function (): void {
         Route::get('payments', [PaymentApiController::class, 'index'])->name('payments.index');
+        Route::get('payments/export', [PaymentApiController::class, 'exportCsv'])->name('payments.export');
         Route::get('payments/{payment}', [PaymentApiController::class, 'show'])->whereUuid('payment')->name('payments.show');
         Route::get('receivables', [ReceivablesApiController::class, 'index'])->name('receivables.index');
+        Route::get('receivables/export', [ReceivablesApiController::class, 'exportCsv'])->name('receivables.export');
     });
     Route::post('payments', [PaymentApiController::class, 'store'])
         ->middleware([RequireActiveOrganization::class.':billing.payment.create', 'throttle:30,1'])

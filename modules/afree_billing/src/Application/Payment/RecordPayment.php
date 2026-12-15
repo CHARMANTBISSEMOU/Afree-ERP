@@ -186,7 +186,7 @@ final class RecordPayment
                     $invoice->status = $newStatus->value;
                     $invoice->save();
 
-                    if ($newStatus === InvoiceStatus::Paid) {
+                    if ($newStatus === InvoiceStatus::Paid || $newStatus === InvoiceStatus::Settled) {
                         $paidInvoiceIds[] = (string) $invoice->id;
                         $paidEvents[] = new InvoicePaid(
                             organizationId: $organizationId,
@@ -200,6 +200,9 @@ final class RecordPayment
                             paymentId: (string) $payment->id,
                             paidAt: $now->copy()->utc()->toIso8601ZuluString('microsecond'),
                         );
+                        if ($invoice->order_id !== null) {
+                            OrderSettlementNotifier::notifyIfSettled($organizationId, (string) $invoice->order_id);
+                        }
                     }
                 }
 
