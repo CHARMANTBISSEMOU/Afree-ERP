@@ -24,11 +24,19 @@
 .inventory-inline-form { display:inline; }
 .inventory-checkline { display:flex; align-items:center; gap:.45rem; font-weight:600; margin-top:.6rem; }
 .inventory-checkline input[type=checkbox] { width:auto; margin:0; }
+.inventory-thumb { width:2.5rem; height:2.5rem; object-fit:cover; border-radius:.35rem; background:var(--inventory-tint); vertical-align:middle; }
+.inventory-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.85rem; margin:0 0 1rem; }
+.inventory-kpis div { padding:.9rem; background:var(--inventory-tint); border-radius:.55rem; }
+.inventory-kpis dt { color:var(--muted); font-size:.9rem; }
+.inventory-kpis dd { margin:.2rem 0 0; font-size:1.45rem; font-weight:800; color:var(--inventory-ink); }
+.inventory-bar { height:.5rem; background:#e6edf3; border-radius:999px; overflow:hidden; min-width:5rem; }
+.inventory-bar span { display:block; height:100%; background:var(--accent); }
 .inventory-workspace textarea { display:block; width:100%; min-height:4.5rem; font:inherit; border:1px solid #90a4b9; border-radius:.42rem; padding:.6rem; }
 </style>
 <section class="inventory-workspace" aria-label="Stocks">
 <div class="breadcrumb"><a href="{{ route('afree.home') }}">Accueil</a> / Stocks</div>
 <nav class="inventory-nav" aria-label="Stocks">
+<a href="{{ route('inventory.dashboard') }}" @if(request()->routeIs('inventory.dashboard')) aria-current="page" @endif><span>Tableau de bord</span></a>
 <a href="{{ route('inventory.stock.index') }}" @if(request()->routeIs('inventory.stock.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Stock disponible</span></a>
 <a href="{{ route('inventory.alerts.index') }}" @if(request()->routeIs('inventory.alerts.*')) aria-current="page" @endif><span>Alertes</span>@if(($openAlertCount ?? 0) > 0) <span class="inventory-badge low" aria-label="{{ $openAlertCount }} alerte(s) non vue(s)">{{ $openAlertCount }}</span>@endif</a>
 @if($canMoveStock ?? false)

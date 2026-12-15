@@ -57,6 +57,33 @@ paths:
         '404': { description: Module inactif }
         '409': { description: Disponible insuffisant ou clé déjà utilisée pour une autre opération }
         '422': { description: Données du mouvement invalides }
+  /dashboard:
+    get:
+      operationId: getStockDashboard
+      summary: Tableau de bord du stock
+      description: |
+        Requiert `inventory.stock.read`. Quantités par type d'article (stockable, consommable)
+        et valeur de chaque entrepôt = quantité physique × prix unitaire HT résolu par le
+        Catalogue (`PriceResolver`). Montants en centimes (`value_cents`) et texte lisible
+        (`value_display`, ex. « 16 000 FCFA »).
+      responses:
+        '200':
+          description: Synthèse du stock
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      currency: { type: string, example: XAF }
+                      totals: { type: object }
+                      by_type: { type: array, items: { type: object } }
+                      by_warehouse: { type: array, items: { type: object } }
+                      top_products: { type: array, items: { type: object } }
+        '403':
+          description: Permission manquante
   /stock:
     get:
       operationId: listStockLevels

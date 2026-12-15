@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Inventory\Http\Controllers\AdjustmentController;
+use Afree\Inventory\Http\Controllers\DashboardController;
 use Afree\Inventory\Http\Controllers\MovementController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
 use Afree\Inventory\Http\Controllers\ReservationController;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActive::class])
     ->name('inventory.api.')
     ->group(function (): void {
+        Route::get('dashboard', [DashboardController::class, 'api'])->name('dashboard');
         Route::get('stock', [StockLevelController::class, 'index'])->name('stock.index');
         Route::put('stock/threshold', [StockLevelController::class, 'updateThreshold'])
             ->middleware('throttle:30,1')

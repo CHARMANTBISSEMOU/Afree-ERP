@@ -6,6 +6,7 @@ namespace Afree\Inventory;
 
 use Afree\Catalog\Contracts\Events\ProductArchived;
 use Afree\Catalog\Contracts\Events\ProductCreated;
+use Afree\Inventory\Application\CatalogLinks;
 use Afree\Inventory\Application\EloquentStockQuery;
 use Afree\Inventory\Application\InventoryReservationService;
 use Afree\Inventory\Application\InventoryStockReceiptCommand;
@@ -61,13 +62,16 @@ final class InventoryServiceProvider extends ServiceProvider
         });
 
         // Onglets et boutons de saisie : masqués pour un compte en lecture seule.
-        View::composer(['inventory::frame', 'inventory::movements.index'], function ($view): void {
+        View::composer(['inventory::frame', 'inventory::movements.index', 'inventory::movements.receipt', 'inventory::movements.issue', 'inventory::movements.transfer', 'inventory::stock.index', 'inventory::dashboard.index'], function ($view): void {
             $org = request()->attributes->get('organization_id');
             $user = request()->user();
             $can = fn (string $permission): bool => is_string($org) && $user !== null
                 && $this->app->make(InventoryGate::class)->allows((int) $user->id, $org, $permission);
             $view->with('canMoveStock', $can('inventory.movement.create'));
             $view->with('canManageReservations', $can('inventory.reservation.manage'));
+            // Bouton « Créer l'article dans le Catalogue » : seulement avec la permission catalog.product.create.
+            $view->with('catalogCreateUrl', $this->app->make(CatalogLinks::class)
+                ->createUrl($user === null ? null : (int) $user->id, is_string($org) ? $org : null));
         });
 
         if (!$this->app->routesAreCached()) {

@@ -21,6 +21,14 @@
   "ui_extensions": [
     {
       "target": "sidebar.inventory",
+      "id": "inventory.dashboard",
+      "label": "Tableau de bord",
+      "route": "inventory.dashboard",
+      "permission": "inventory.stock.read",
+      "order": 5
+    },
+    {
+      "target": "sidebar.inventory",
       "id": "inventory.stock",
       "label": "Stock disponible",
       "route": "inventory.stock.index",
@@ -45,6 +53,13 @@
     }
   ],
   "menus": [
+    {
+      "id": "inventory.dashboard",
+      "label": "Tableau de bord",
+      "route": "inventory.dashboard",
+      "permission": "inventory.stock.read",
+      "order": 5
+    },
     {
       "id": "inventory.stock",
       "label": "Stock disponible",
