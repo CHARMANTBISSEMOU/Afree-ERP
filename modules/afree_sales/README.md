@@ -7,7 +7,7 @@ Module 5 : devis, commandes clients et bons de livraison.
 | Écran | Actions | Droits |
 |---|---|---|
 | Devis | créer, modifier, envoyer, accepter, refuser | `sales.quote.read`, `create`, `update`, `send`, `accept`, `reject` |
-| Commandes | convertir un devis accepté, consulter, valider | `sales.order.read`, `create`, `validate` |
+| Commandes | convertir un devis accepté, consulter, valider, annuler | `sales.order.read`, `create`, `validate`, `cancel` |
 | Livraisons | livrer en tout ou partie, consulter | `sales.order.read`, `sales.delivery.create` |
 
 Chaque route exige aussi un module actif et le droit d’accès au module. Une fiche d’une autre entreprise est introuvable.
@@ -15,8 +15,7 @@ Chaque route exige aussi un module actif et le droit d’accès au module. Une f
 ## Transitions
 
 - Devis : brouillon → envoyé → accepté ou refusé. Un devis dépassant sa date de validité est expiré. La modification est refusée après acceptation.
-- Commande : brouillon → validée → partiellement livrée → livrée.
-- `cancelled` est prévu par la machine à états, mais **aucune action d’annulation n’est disponible**.
+- Commande : brouillon → validée → partiellement livrée → livrée. Une commande peut être annulée ; l'événement `OrderCancelled` est publié.
 
 ## Opérations répétées
 
@@ -42,7 +41,6 @@ APP_ENV=testing php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php m
 
 ## Pas encore disponible
 
-- Annulation d’une commande, libération du stock associée et événement `OrderCancelled`.
 - API `/api/v1/sales` (les chemins de `docs/openapi.yaml` sont prévus, non codés).
 - Implémentations de `QuoteQuery` et `OrderStatusUpdater`.
 - Données fictives.
