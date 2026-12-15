@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
     "name": "afree/billing",
     "description": "Afree-ERP, module 8 : facturation des ventes livrées.",
     "type": "library",
@@ -25,3 +26,14 @@
         }
     }
 }
+=======
+  "name": "afree/billing",
+  "description": "Afree-ERP, module Facturation.",
+  "type": "library",
+  "license": "MIT",
+  "require": { "php": "^8.2", "laravel/framework": "^12.0" },
+  "autoload": { "psr-4": { "Afree\\Billing\\": "src/", "Afree\\Billing\\Database\\Seeders\\": "database/seeders/" } },
+  "autoload-dev": { "psr-4": { "Afree\\Billing\\Tests\\": "tests/" } },
+  "extra": { "laravel": { "providers": ["Afree\\Billing\\BillingServiceProvider"] } }
+}
+>>>>>>> 5b4d59a1336b11dae321c67a2854f5cb608df896

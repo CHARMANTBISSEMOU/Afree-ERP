@@ -13,10 +13,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->trimStrings(except: ['telegram_2fa_password']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['smtp_password','telegram_token','invitation_code']);
+        $exceptions->dontFlash(['smtp_password','telegram_token','telegram_api_hash','telegram_phone','telegram_login_code','telegram_2fa_password','invitation_code']);
         $exceptions->render(function (AuthenticationException $exception, Request $request) {
             if (! $request->is('api/v1/partners/*')) {
                 return null;

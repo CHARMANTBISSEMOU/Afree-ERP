@@ -26,12 +26,16 @@
     "sales.settings.update"
   ],
   "services": [
+<<<<<<< HEAD
     "Afree\\Sales\\Contracts\\Services\\OrderQuery",
     "Afree\\Sales\\Contracts\\Services\\OrderStatusUpdater"
   ],
   "events": [
     "sales.order.delivered",
     "sales.order.cancelled"
+=======
+    "Afree\\Sales\\Contracts\\Services\\StockBridge"
+>>>>>>> 5b4d59a1336b11dae321c67a2854f5cb608df896
   ],
   "ui_extensions": [
     {

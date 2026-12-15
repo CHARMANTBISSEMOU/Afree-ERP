@@ -28,39 +28,4 @@ body.afree-decor-home { --afree-wallpaper-wash: .42; }
     body.afree-wallpaper-preview::before { display: none; }
 }
 
-/* Les oiseaux restent sous les panneaux, sans capter les clics. */
-.afree-bird-scene{position:fixed;z-index:-1;inset:0;overflow:hidden;pointer-events:none;contain:strict;opacity:.85;mask-image:linear-gradient(transparent 20%, #000 45%)}
 .afree-public-decor{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-.afree-bird{position:absolute;width:var(--size,63px);margin-left:calc(var(--size,63px)*-.5);margin-top:calc(var(--size,63px)*-.65);opacity:0;animation:afree-bird-flight var(--flight) var(--delay) linear 1 both;filter:drop-shadow(0 1px 1px #34252158)}
-.afree-bird svg{display:block;width:100%;height:auto;overflow:visible;transform:scaleX(var(--face,1))}
-.afree-bird-body{fill:var(--body-color,#197e8b)}.afree-bird-tail{fill:var(--feather-color,#125b79)}.afree-bird-folded{fill:color-mix(in srgb,var(--body-color) 65%,var(--feather-color));}.afree-bird-belly{fill:var(--breast-color,#e38c35)}.afree-bird-beak{fill:#795b42}.afree-bird-feet{fill:none;stroke:#775c47;stroke-width:1.45;stroke-linecap:round}
-.afree-bird-feather-shade{fill:var(--feather-color);opacity:.46}.afree-bird-quills{fill:none;stroke:var(--breast-color);opacity:.38;stroke-width:.75;stroke-linecap:round}
-.afree-bird-eye{fill:#211d19}.afree-bird-eye-line{fill:none;stroke:#f1dcc5;stroke-width:.8;opacity:.66}.afree-bird-shadow{fill:#3c2e22;opacity:.2}
-.afree-bird-air{animation:afree-bird-show-air var(--flight) var(--delay) steps(1,end) 1 both}
-.afree-bird-ground{animation:afree-bird-show-ground var(--flight) var(--delay) steps(1,end) 1 both}
-.afree-bird-wing{transform-origin:47px 38px;animation:afree-bird-wings var(--flap,.27s) var(--delay) ease-in-out infinite}
-.afree-bird-wing.far{animation-direction:alternate}
-.afree-bird-head{transform-origin:62px 34px;animation:afree-bird-peck var(--flight) var(--delay) ease 1 both}
-@keyframes afree-bird-flight{
-    0%{opacity:0;transform:translate(var(--in),-27vh) rotate(-7deg)}
-    7%{opacity:.92;transform:translate(calc(var(--in)*.65),-17vh) rotate(7deg)}
-    17%{opacity:.94;transform:translate(calc(var(--in)*.15),-5vh) rotate(9deg)}
-    23%,33%{opacity:.94;transform:translate(0,0) rotate(0)}
-    35%{transform:translate(calc(var(--roam)*.15),-8px) rotate(-4deg)}
-    38%,47%{transform:translate(calc(var(--roam)*.29),0) rotate(0)}
-    49%{transform:translate(calc(var(--roam)*.47),-10px) rotate(-5deg)}
-    52%,60%{transform:translate(calc(var(--roam)*.60),0) rotate(0)}
-    64%{transform:translate(calc(var(--roam)*.82),var(--lift)) rotate(-8deg)}
-    68%,82%{opacity:.94;transform:translate(var(--roam),0) rotate(0)}
-    86%{transform:translate(calc(var(--roam) + var(--out)*.10),-4vh) rotate(-10deg)}
-    94%{opacity:.84;transform:translate(calc(var(--roam) + var(--out)*.53),-17vh) rotate(-5deg)}
-    100%{opacity:0;transform:translate(calc(var(--roam) + var(--out)),-30vh) rotate(-14deg)}
-}
-@keyframes afree-bird-show-air{0%,61%,83%{opacity:1}23%,68%,100%{opacity:0}}
-@keyframes afree-bird-show-ground{0%,61%,83%{opacity:0}23%,68%{opacity:1}100%{opacity:0}}
-@keyframes afree-bird-wings{0%,100%{transform:rotate(2deg) scaleY(.98)}44%{transform:rotate(-9deg) scaleY(.28)}70%{transform:rotate(-14deg) scaleY(-.48)}}
-@keyframes afree-bird-peck{
-    0%,25%,32%,38%,45%,54%,59%,70%,81%,100%{transform:rotate(0)}
-    28%,42%,57%,74%,78%{transform:rotate(43deg) translate(1px,3px)}
-}
-@media(prefers-reduced-motion:reduce),(forced-colors:active),print{.afree-bird-scene,.afree-bird-scene *{display:none;animation:none!important}}

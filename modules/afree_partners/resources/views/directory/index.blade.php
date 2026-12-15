@@ -46,6 +46,7 @@
             <button type="submit" class="pt-search-action" data-afree-action>Rechercher</button>
             @if($q !== '' || $state !== 'active' || $categoryId !== '' || $sort !== 'name' || $direction !== 'asc' || (int) $perPage !== 15)<a class="btn secondary" href="{{ route($route.'index') }}">Réinitialiser</a>@endif
         </form>
+        <a class="btn secondary pt-export" aria-label="Exporter la liste filtrée des {{ $title }} au format CSV" href="{{ route($route.'export', request()->only(['q', 'state', 'status', 'category_id', 'sort', 'direction'])) }}">Exporter en CSV</a>
         @if($partners->isNotEmpty())
             <p class="pt-count" aria-live="polite" role="status">{{ $partners->total() }} {{ $partners->total() === 1 ? 'fiche' : 'fiches' }}</p>
             <div class="pt-table"><table><caption class="pt-sr">Liste paginée des {{ $title }}</caption><thead><tr><th scope="col">Nom et référence</th><th scope="col">Coordonnées</th><th scope="col">État</th><th scope="col"><span class="pt-sr">Action</span></th></tr></thead>

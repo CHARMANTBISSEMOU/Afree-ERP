@@ -1,8 +1,9 @@
 # Module Pilotage (afree_reporting)
 
 ## Lot B : ingestion et rejeu
-Fait : paiements (fait + trace dans une même transaction, sans doublon), avec un événement fictif.
-À faire : commandes, factures, mouvements de stock, reconstruction, test de performance, OpenAPI.
+Fait : paiements, commandes, factures, mouvements de stock (fait + trace dans une même transaction,
+sans doublon), avec des événements fictifs.
+À faire : vrais événements, reconstruction, test de performance, OpenAPI.
 
 Tests : `php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_reporting/tests`
 
@@ -20,3 +21,24 @@ présente et que les deux modules sont actifs. Le montant payé se lit dans
 facture dans `reporting_fact_payment_allocations`. Ce raccord ne reçoit que
 les imputations initiales de cet événement : Facturation ne publie pas encore
 d’événement pour les imputations faites ultérieurement.
+
+
+## Lot C : contrats publics et intégration
+
+### Contrats KPI
+- `KpiProvider` : interface publique permettant aux modules de fournir leurs indicateurs.
+- `KpiDto` : structure normalisée d'un indicateur (clé, libellé, valeur, unité et description).
+- `KpiReported` : événement public de remontée d'un indicateur.
+- Permission dédiée : `reporting.kpi.read`.
+
+Ce lot ne fournit pas de route HTTP KPI ni de producteur métier raccordé. Les réglages d'alertes restent documentés dans OpenAPI.
+
+### Compatibilité
+Les contrats sont regroupés dans `src/Contracts` afin de faciliter
+l'intégration avec les autres modules Afree-ERP.
+
+### Tests
+Les contrats publics doivent être vérifiés par des tests dédiés
+afin de garantir leur stabilité et leur compatibilité.
+
+Le vrai tableau de bord lit les mêmes rapports que l’écran et les exports. Il expose les sources indisponibles comme telles, sans les remplacer par zéro. Les alertes de stock correspondent aux alertes actives maintenant ; les autres cartes appliquent les filtres de période, fuseau et devise. Accès : reporting.dashboard.read pour l’écran et reporting.kpi.read pour les données JSON.

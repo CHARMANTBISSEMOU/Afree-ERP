@@ -30,10 +30,14 @@ Route::middleware('auth')->group(function (): void {
 
         Route::get('/parametres/administration/communications',[AdminSettingsController::class,'channels'])->name('afree.admin.channels');
         Route::post('/parametres/administration/communications',[AdminSettingsController::class,'saveChannels'])->middleware('throttle:6,1')->name('afree.admin.channels.save');
+        Route::post('/parametres/administration/communications/telegram',[\Afree\Base\Identity\TelegramSettingsController::class,'save'])->middleware('throttle:6,1')->name('afree.admin.telegram.save');
+        Route::post('/parametres/administration/communications/telegram/connexion',[\Afree\Base\Identity\TelegramWebConnectionController::class,'connect'])->middleware('throttle:8,1,telegram-auth')->block(25,5)->name('afree.admin.telegram.connect');
         Route::get('/parametres/administration/roles',[AdminSettingsController::class,'roles'])->name('afree.admin.roles');
         Route::post('/parametres/administration/roles/{membership}',[AdminSettingsController::class,'updateRole'])->whereNumber('membership')->middleware('throttle:10,1')->name('afree.admin.roles.save');
         Route::get('/organisation/utilisateurs/inviter',[InvitationController::class,'index'])->name('afree.invite.index');
         Route::post('/organisation/utilisateurs/inviter',[InvitationController::class,'invite'])->middleware('throttle:10,1')->name('afree.invite.store');
+        Route::get('/profil/recette/recommencer',[\Afree\Base\Identity\ResetLocalRecipe::class,'show'])->name('afree.local-recipe.confirm');
+        Route::post('/profil/recette/recommencer',[\Afree\Base\Identity\ResetLocalRecipe::class,'reset'])->middleware('throttle:3,1')->name('afree.local-recipe.reset');
         Route::get('/profil/photo',[ProfilePhotoController::class,'show'])->name('afree.profile.photo');
         Route::post('/profil/photo',[ProfilePhotoController::class,'store'])->middleware('throttle:10,1')->name('afree.profile.photo.store');
         Route::delete('/profil/photo',[ProfilePhotoController::class,'remove'])->middleware('throttle:10,1')->name('afree.profile.photo.remove');

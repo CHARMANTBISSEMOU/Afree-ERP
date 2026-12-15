@@ -47,6 +47,30 @@ final class AdminSettingsTest extends TestCase
         $decoded=json_decode(Crypt::decryptString($encrypted),true);
         $this->assertSame($telegramSecret,$decoded['telegram_token']);
         $this->get($channels)->assertOk()->assertSee('smtp.example.org')->assertDontSee($smtpSecret)->assertDontSee($telegramSecret);
+        $telegramPath="$channels/telegram";
+        $hash=str_repeat('b',32);
+        $this->from($channels)->post($telegramPath,['telegram_api_id'=>123,'telegram_api_hash'=>$hash,'telegram_public_url'=>'https://127.0.0.1'])
+            ->assertSessionHasErrors('telegram_public_url')->assertSessionMissing('_old_input.telegram_api_hash');
+        $this->post($telegramPath,['telegram_api_id'=>123,'telegram_api_hash'=>$hash,'telegram_public_url'=>'https://erp.example.org','telegram_active'=>'1'])
+            ->assertRedirect($channels)->assertSessionHasNoErrors();
+        $saved=app(\Afree\Base\Identity\TelegramOrganizationSettings::class);
+        $this->assertTrue($saved->enabled($org));
+        $this->assertNull($saved->read($outside));
+        $this->get($channels)->assertOk()->assertSee('https://erp.example.org')->assertDontSee($hash)->assertDontSee('Jeton du bot Telegram');
+        $this->assertSame($hash,$saved->read($org)['api_hash']);
+        $this->post($telegramPath,['telegram_api_id'=>123,'telegram_public_url'=>'https://erp.example.org'])->assertSessionHasNoErrors();
+        $this->assertFalse($saved->enabled($org));
+        $this->post($telegramPath,['telegram_api_id'=>123])->assertSessionHasNoErrors();
+        $this->assertSame('', $saved->read($org)['public_url']);
+        $this->travel(61)->seconds();
+        $this->from($channels)->post($telegramPath,['telegram_api_id'=>123,'telegram_active'=>'1'])
+            ->assertSessionHasErrors('telegram_public_url');
+        $this->from($channels)->post($telegramPath,['telegram_api_id'=>123,'telegram_active'=>'1','telegram_public_url'=>'http://127.0.0.1:8000'])
+            ->assertSessionHasErrors('telegram_public_url');
+        $this->assertSame($hash,$saved->read($org)['api_hash']);
+        $this->assertSame($telegramSecret,json_decode(Crypt::decryptString(DB::table('base_delivery_settings')->where('organization_id',$org)->value('encrypted_config')),true)['telegram_token']);
+        $this->actingAs($member)->post($telegramPath,['telegram_api_id'=>123])->assertForbidden();
+        $this->actingAs($admin);
         $this->get($roles)->assertOk()->assertSee('Membre de test')->assertDontSee('Compte hors périmètre');
         $this->post("$roles/$o",['role'=>'admin'])->assertNotFound();
         $this->post("$roles/$a",['role'=>'member'])->assertForbidden();

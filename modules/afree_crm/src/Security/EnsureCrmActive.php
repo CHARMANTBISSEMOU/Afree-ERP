@@ -33,6 +33,9 @@ final class EnsureCrmActive
             ? ['crm_leads', 'crm_opportunities', 'crm_activities']
             : ['crm_leads'];
 
+        if ($request->routeIs('crm.settings.email.*')) {
+            $tables = ['crm_email_settings'];
+        }
         foreach ($tables as $table) {
             if (! Schema::hasTable($table)) {
                 return $this->needsDatabaseUpdate($request);

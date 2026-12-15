@@ -84,8 +84,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
     .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
 }
 @media print{.shell>.rail{position:static;height:auto;overflow:visible}}
-</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=8"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
-@include('afree::layouts.wallpaper-birds')
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=9"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -101,23 +100,34 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
 <nav aria-label="Navigation principale" class="business-nav">
 <div class="nav-group">
-<a class="nav-link overview" href="{{ route('afree.home') }}" @if(request()->routeIs('afree.home') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
-@include('afree::modules.photo-icon',['name' => isset($allowed['afree_reports']) ? 'tableau-de-bord' : 'accueil'])
-{{ isset($allowed['afree_reports'])?'Tableau de bord':'Accueil' }}</a>
+@php($canSeeReportingDashboard = isset($allowed['afree_reports']) && \Illuminate\Support\Facades\Route::has('reporting.dashboard') && $lifecycle->permitted($uid, $org, 'reporting.dashboard.read'))
+<a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs('afree.home', 'reporting.dashboard') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
+@include('afree::modules.photo-icon',['name' => $canSeeReportingDashboard ? 'tableau-de-bord' : 'accueil'])
+{{ $canSeeReportingDashboard ? 'Tableau de bord' : 'Accueil' }}</a>
 </div>
 @php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
 @php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
-@foreach($nav->visibleGroups($allowed, $canUseWorkspaceTab) as $group=>$links)
-<div class="nav-group"><div class="nav-label">{{ $group }}</div>
+@php($workspaceGroups = $nav->visibleGroups($allowed, $canUseWorkspaceTab))
+@php($uiMenuGroups = collect($uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))->groupBy(fn ($menu) => $menu->section ?? '')->map(fn ($menus) => $menus->all())->all())
+@php($sidebarSections = \Afree\Base\Modules\WorkspaceNavigation::SECTIONS)
+@foreach($sidebarSections as $section => $group)
+@php($links = $workspaceGroups[$group] ?? [])
+@php($sectionMenus = $uiMenuGroups[$section] ?? [])
+@if($links !== [] || $sectionMenus !== [])
+<div class="nav-group" data-nav-section="{{ $section }}"><div class="nav-label">{{ $group }}</div>
 @foreach($links as $link)
 <a class="nav-link" href="{{ route('afree.module.page',[$link['module'],$link['tab']]) }}"
 @if(request()->route('module')===$link['module'] && request()->route('tab')===$link['tab'])aria-current="page"@endif>
 @include('afree::modules.photo-icon',['name' => $link['tab']])
 {{ $link['label'] }}</a>
 @endforeach
-</div>
+@foreach($sectionMenus as $menu)
+@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
 @endforeach
-@php($uiMenus = $uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))
+</div>
+@endif
+@endforeach
+@php($uiMenus = collect(array_diff_key($uiMenuGroups, $sidebarSections))->flatten(1)->all())
 @if($uiMenus !== [])
 <div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
 @foreach($uiMenus as $menu)
@@ -135,7 +145,9 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <a href="{{ route('afree.module.page','afree_org') }}">@include('afree::modules.photo-icon',['name' => 'organisation', 'size' => 20])<span>Organisation</span></a>
 @if($canManage)<a href="{{ route('afree.modules.index') }}">@include('afree::modules.photo-icon',['name' => 'extensions', 'size' => 20])<span>Télécharger les extensions</span></a><a href="{{ route('afree.modules.installed') }}">@include('afree::modules.photo-icon',['name' => 'extensions-installees', 'size' => 20])<span>Extensions installées</span></a>@endif
 @if(isset($allowed['afree_reports']))
+@if(!\Illuminate\Support\Facades\Route::has('reporting.reports.index') || $lifecycle->permitted($uid, $org, 'reporting.report.run'))
 <a href="{{ route('afree.module.page',['afree_reports','rapports']) }}">@include('afree::modules.photo-icon',['name' => 'rapports', 'size' => 20])<span>Consulter les rapports</span></a>
+@endif
 <a href="{{ route('afree.module.page',['afree_reports','alertes']) }}">@include('afree::modules.photo-icon',['name' => 'alertes', 'size' => 20])<span>Voir les alertes</span></a>
 @endif
 </nav>
@@ -153,7 +165,6 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <small>E-mail : {{ auth()->user()->email ?: 'Non renseigné' }}</small>
 <small>Téléphone : {{ auth()->user()->contact_phone ?: 'Non renseigné' }}</small>
 <a class="quiet-link" href="{{ route('afree.profile.settings') }}">Paramètres</a>
-<button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button>
 </div>
 <form method="post" action="{{ route('afree.logout') }}">@csrf<button class="logout" type="submit">Se déconnecter</button></form>
 </div>
@@ -172,11 +183,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </main>
 </div></div>
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a><button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endif
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a><button class="secondary" type="button" data-bird-toggle hidden>Mettre en pause les animations du décor</button></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endauth
 </body></html>
