@@ -19,6 +19,9 @@ use Illuminate\Support\Str;
 
 final class StockLevelService
 {
+    /** Période (en jours) utilisée pour calculer la consommation moyenne. */
+    public const FORECAST_WINDOW_DAYS = 30;
+
     public function __construct(
         private readonly StockLevelStore $store,
         private readonly CatalogProductValidator $validator,
@@ -229,6 +232,8 @@ final class StockLevelService
             )
             : [];
 
+        $dailyUsage = $this->dailyUsageByLevel($organizationId, $productIds);
+
         foreach ($items as &$item) {
             $rawExpected = $expectedByProduct[$item['product_id']] ?? null;
             if ($rawExpected !== null) {
@@ -236,6 +241,17 @@ final class StockLevelService
                 $item['expected_quantity'] = $expectedQty->toDatabase();
                 $item['expected_display'] = $expectedQty->display($item['allowed_decimals']);
             }
+
+            // Stock prévisionnel = disponible (physique − réservé) + attendu (0 tant qu'aucun module ne fournit l'attendu).
+            $forecast = Quantity::fromDatabase($item['available_quantity'])
+                ->add(Quantity::fromDatabase($item['expected_quantity'] ?? '0'));
+            $item['forecast_quantity'] = $forecast->toDatabase();
+            $item['forecast_display'] = $forecast->display($item['allowed_decimals']);
+
+            // Consommation moyenne par jour (sorties des 30 derniers jours) et couverture en jours.
+            $usage = $dailyUsage[$item['product_id'].'|'.$item['warehouse_id']] ?? 0;
+            $item['daily_usage_display'] = $usage > 0 ? Quantity::fromMilliUnits($usage)->display() : null;
+            $item['coverage_days'] = $usage > 0 ? intdiv($forecast->milliUnits, $usage) : null;
         }
         unset($item);
 
@@ -273,6 +289,38 @@ final class StockLevelService
             'paginator' => $paginator,
             'expectedAvailable' => $expectedByProduct !== [],
         ];
+    }
+
+    /**
+     * Consommation moyenne par jour, par article et entrepôt, sur les FORECAST_WINDOW_DAYS derniers jours.
+     * On compte ce qui sort vraiment : sorties (dont expéditions des réservations), transferts sortants,
+     * ajustements négatifs.
+     *
+     * @param list<string> $productIds
+     * @return array<string, int> clé "productId|warehouseId" => millièmes d'unité par jour
+     */
+    private function dailyUsageByLevel(string $organizationId, array $productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('inventory_movements')
+            ->where('organization_id', $organizationId)
+            ->whereIn('product_id', $productIds)
+            ->whereIn('type', ['issue', 'transfer_out', 'adjustment_out'])
+            ->where('created_at', '>=', now()->subDays(self::FORECAST_WINDOW_DAYS))
+            ->groupBy('product_id', 'warehouse_id')
+            ->select(['product_id', 'warehouse_id', DB::raw('SUM(quantity) as total')])
+            ->get();
+
+        $usage = [];
+        foreach ($rows as $row) {
+            $total = Quantity::fromDatabase((string) $row->total)->milliUnits;
+            $usage[$row->product_id.'|'.$row->warehouse_id] = intdiv($total, self::FORECAST_WINDOW_DAYS);
+        }
+
+        return $usage;
     }
 
     /**
