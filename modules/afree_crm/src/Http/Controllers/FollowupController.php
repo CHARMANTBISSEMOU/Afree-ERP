@@ -46,6 +46,9 @@ final class FollowupController
         }
 
         return view('crm::followups.index', [
+            'timezones' => \DateTimeZone::listIdentifiers(),
+            'displayTimezone' => in_array($request->query('fuseau'), \DateTimeZone::listIdentifiers(), true) ? $request->query('fuseau') : 'UTC',
+            'hourFormat' => $request->query('format') === '12' ? '12' : '24',
             'followups' => $query->paginate(20)->withQueryString(),
             'statuses' => self::STATUSES,
             'currentStatus' => is_string($status) ? $status : '',
@@ -66,7 +69,7 @@ final class FollowupController
         return view('crm::followups.create', [
             'lead' => $row,
             'sendKey' => (string) Str::uuid(),
-            'defaultScheduledAt' => Carbon::now()->addHour()->format('Y-m-d\TH:i'),
+            'timezones' => \DateTimeZone::listIdentifiers(),
         ]);
     }
 
