@@ -7,7 +7,6 @@
 </div>
 <a class="btn secondary" href="{{ route('inventory.stock.index') }}">Annuler</a>
 </div>
-
 @if($products === [] || $warehouses === [])
 <p class="paper">Il faut au moins un article stockable actif dans le Catalogue et un entrepôt actif avant d’enregistrer une entrée.</p>
 @else
@@ -35,6 +34,9 @@
 </label>
 <label>Motif *
 <input type="text" name="reason" required maxlength="255" value="{{ old('reason', 'Entrée manuelle') }}">
+</label>
+<label>Référence (facultatif)
+<input type="text" name="source_reference" maxlength="120" value="{{ old('source_reference') }}" placeholder="Ex. BL-2026-014">
 </label>
 </div>
 <div class="inventory-actions">
