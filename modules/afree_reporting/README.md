@@ -1,9 +1,26 @@
 # Module Pilotage (afree_reporting)
 
 ## Lot B : ingestion et rejeu
-Fait : paiements, commandes, factures, mouvements de stock (fait + trace dans une même transaction,
-sans doublon), avec des événements fictifs.
-À faire : vrais événements, reconstruction, test de performance, OpenAPI.
+
+| Flux | Source | Table |
+|---|---|---|
+| Paiements | `PaymentReceived` (Facturation) | `reporting_fact_payments` |
+| Factures | `InvoiceIssued` (Facturation) | `reporting_fact_invoices` |
+| Stock | `StockMovementRecorded` (Stocks) | `reporting_fact_stock_movements` |
+| Commandes | `OrderValidated` (Ventes) | `reporting_fact_sales` |
+
+Les vrais événements sont pris en compte seulement si Pilotage et le module source sont actifs.
+La trace et le fait sont écrits dans la même transaction, et des index uniques empêchent les doublons.
+
+Limites :
+- `StockMovementRecorded` ne fournit pas de date : la date de réception est enregistrée.
+- La reconstruction n'est pas faite : il manque un contrat public paginé listant les factures
+  et les paiements d'une entreprise. Un événement manqué n'est donc pas rattrapé.
+
+OpenAPI : le lot B n'expose aucune route HTTP, il n'ajoute donc aucune entrée.
+
+Performance : `IngestionPerformanceTest` traite 1 000 paiements, chacun notifié deux fois
+(événements fictifs, SQLite en mémoire). Il ne mesure pas PostgreSQL.
 
 Tests : `php vendor/bin/phpunit --bootstrap tests/bootstrap-modules.php modules/afree_reporting/tests`
 
