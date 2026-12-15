@@ -17,6 +17,7 @@ use Afree\Billing\Infrastructure\Models\BillingPayment;
 use Afree\Billing\Infrastructure\Repositories\EloquentPaymentQuery;
 use Afree\Billing\Security\BillingGate;
 use Afree\Partners\Contracts\Services\PartnerSearch;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -128,6 +129,7 @@ final class PaymentWebController
             ->where('organization_id', $organizationId)
             ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
             ->withSum('allocations', 'amount')
+            ->withSum(['creditNotes as credit_notes_sum_amount' => static fn ($q) => $q->where('status', 'issued')], 'amount')
             ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END ASC')
             ->orderBy('due_date')
             ->orderBy('number')
@@ -155,56 +157,88 @@ final class PaymentWebController
         }
         uasort($customerOptions, static fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
 
+        $today = now()->toDateString();
+        $defaultCurrency = (string) config('billing.default_currency', 'XAF');
+        $requestedInvoiceNumber = trim((string) $request->query('invoice_number', ''));
         $selectedInvoiceId = trim((string) $request->query('invoice_id', ''));
         $selectedCustomerId = trim((string) $request->query('customer_id', ''));
-        if ($selectedInvoiceId !== '') {
+        $selectedCurrency = $defaultCurrency;
+        $prefilledAmount = '';
+        $loadedInvoice = null;
+        $lookupError = null;
+
+        if ($requestedInvoiceNumber !== '') {
+            $resolved = $this->resolveInvoiceByNumber($organizationId, $requestedInvoiceNumber, $today);
+            if ($resolved['ok'] && is_array($resolved['payload'])) {
+                $loadedInvoice = $resolved['payload'];
+                $selectedInvoiceId = $loadedInvoice['id'];
+                $selectedCustomerId = $loadedInvoice['customer_id'];
+                $selectedCurrency = $loadedInvoice['currency'];
+                $prefilledAmount = $loadedInvoice['balance_input'];
+            } else {
+                $lookupError = $resolved['message'];
+            }
+        } elseif ($selectedInvoiceId !== '') {
             $matched = $openInvoices->firstWhere('id', $selectedInvoiceId);
             if ($matched !== null) {
-                $selectedCustomerId = (string) $matched->customer_id;
+                $loadedInvoice = $this->formatInvoicePayload($matched, $today);
+                $selectedCustomerId = $loadedInvoice['customer_id'];
+                $selectedCurrency = $loadedInvoice['currency'];
+                $prefilledAmount = $loadedInvoice['balance_input'];
             }
         }
+
         if ($selectedCustomerId === '' && $openInvoices->isNotEmpty()) {
             $selectedCustomerId = (string) $openInvoices->first()->customer_id;
         }
 
-        $today = now()->toDateString();
-        $invoicesPayload = $openInvoices->map(static function (BillingInvoice $invoice) use ($today): array {
-            $dueDate = $invoice->due_date?->format('Y-m-d');
-            $paid = $invoice->computedPaidAmount();
-            $balance = $invoice->computedBalanceAmount();
-            $currency = (string) $invoice->currency;
-
-            return [
-                'id' => (string) $invoice->id,
-                'invoice_number' => (string) ($invoice->number ?? $invoice->id),
-                'customer_id' => (string) $invoice->customer_id,
-                'customer_name' => (string) ($invoice->customer_name ?? 'Client'),
-                'currency' => $currency,
-                'status' => (string) $invoice->status,
-                'total_amount' => (int) $invoice->total_amount,
-                'paid_amount' => $paid,
-                'balance_amount' => $balance,
-                'due_date' => $dueDate,
-                'is_overdue' => $dueDate !== null && $dueDate < $today && $balance > 0,
-                'precision' => Money::precision($currency),
-                'symbol' => Money::symbol($currency),
-                'balance_formatted' => Money::format($balance, $currency),
-                'total_formatted' => Money::format((int) $invoice->total_amount, $currency),
-                'paid_formatted' => Money::format($paid, $currency),
-            ];
-        })->values()->all();
+        $invoicesPayload = $openInvoices
+            ->map(fn (BillingInvoice $invoice): array => $this->formatInvoicePayload($invoice, $today))
+            ->values()
+            ->all();
 
         return view('billing::payments.create', [
             'methods' => $methods,
             'customers' => array_values($customerOptions),
             'invoices' => $invoicesPayload,
             'currencies' => Money::currencies(),
-            'defaultCurrency' => (string) config('billing.default_currency', 'XAF'),
-            'selectedCustomerId' => old('customer_id', $selectedCustomerId),
+            'defaultCurrency' => $defaultCurrency,
+            'selectedCustomerId' => (string) old('customer_id', $selectedCustomerId),
+            'selectedCurrency' => (string) old('currency', $selectedCurrency),
             'selectedInvoiceId' => $selectedInvoiceId,
+            'prefilledAmount' => (string) old('amount', $prefilledAmount),
+            'loadedInvoice' => $loadedInvoice,
+            'requestedInvoiceNumber' => $requestedInvoiceNumber,
+            'lookupError' => $lookupError,
             'defaultIdempotencyKey' => (string) Str::uuid7(),
             'today' => $today,
         ]);
+    }
+
+    public function lookupInvoice(Request $request): JsonResponse
+    {
+        $organizationId = (string) $request->attributes->get('organization_id');
+        $userId = (int) $request->user()->id;
+        abort_unless($this->gate->allows($userId, $organizationId, 'billing.payment.create'), 403);
+
+        $resolved = $this->resolveInvoiceByNumber(
+            organizationId: $organizationId,
+            rawNumber: (string) $request->query('number', ''),
+            today: now()->toDateString(),
+        );
+
+        if (! $resolved['ok']) {
+            return response()->json([
+                'ok' => false,
+                'code' => $resolved['code'],
+                'message' => $resolved['message'],
+            ], $resolved['status']);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'invoice' => $resolved['payload'],
+        ], 200);
     }
 
     public function store(StorePaymentRequest $request, RecordPayment $recordPayment): RedirectResponse
@@ -266,6 +300,7 @@ final class PaymentWebController
                 ->where('currency', $summary->currency)
                 ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
                 ->withSum('allocations', 'amount')
+                ->withSum(['creditNotes as credit_notes_sum_amount' => static fn ($q) => $q->where('status', 'issued')], 'amount')
                 ->when($alreadyAllocatedInvoiceIds !== [], static function ($q) use ($alreadyAllocatedInvoiceIds): void {
                     $q->whereNotIn('id', $alreadyAllocatedInvoiceIds);
                 })
@@ -318,5 +353,125 @@ final class PaymentWebController
         return redirect()
             ->route('billing.payments.show', $updated->id)
             ->with('status', 'L’imputation de '.Money::format($newlyAllocated, $updated->currency).' a bien été enregistrée.');
+    }
+
+    /**
+     * Recherche une facture payable par son numéro dans l'entreprise courante.
+     *
+     * @return array{ok: bool, status: int, code: string, message: ?string, invoice: ?BillingInvoice, payload: ?array<string, mixed>}
+     */
+    private function resolveInvoiceByNumber(string $organizationId, string $rawNumber, string $today): array
+    {
+        $number = trim($rawNumber);
+        if ($number === '') {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'code' => 'EMPTY_NUMBER',
+                'message' => 'Veuillez saisir un numéro de facture (ex. FAC-2026-0001).',
+                'invoice' => null,
+                'payload' => null,
+            ];
+        }
+
+        $invoice = BillingInvoice::query()
+            ->where('organization_id', $organizationId)
+            ->whereNotNull('number')
+            ->whereRaw('LOWER(number) = ?', [mb_strtolower($number)])
+            ->withSum('allocations', 'amount')
+            ->withSum(['creditNotes as credit_notes_sum_amount' => static fn ($q) => $q->where('status', 'issued')], 'amount')
+            ->first();
+
+        if ($invoice === null) {
+            return [
+                'ok' => false,
+                'status' => 404,
+                'code' => 'INVOICE_NOT_FOUND',
+                'message' => "Aucune facture trouvée avec le numéro « {$number} » dans cette entreprise.",
+                'invoice' => null,
+                'payload' => null,
+            ];
+        }
+
+        if ($invoice->status === 'draft') {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'code' => 'INVOICE_DRAFT',
+                'message' => "La facture {$invoice->number} est encore en brouillon : émettez-la d’abord avant d’enregistrer un paiement.",
+                'invoice' => null,
+                'payload' => null,
+            ];
+        }
+
+        if ($invoice->status === 'cancelled') {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'code' => 'INVOICE_CANCELLED',
+                'message' => "La facture {$invoice->number} est annulée et ne peut pas recevoir de paiement.",
+                'invoice' => null,
+                'payload' => null,
+            ];
+        }
+
+        $balance = $invoice->computedBalanceAmount();
+        if (in_array($invoice->status, ['paid', 'credited', 'settled'], true) || $balance <= 0) {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'code' => 'INVOICE_ALREADY_SETTLED',
+                'message' => "La facture {$invoice->number} est déjà entièrement soldée (solde restant dû : ".Money::format(0, (string) $invoice->currency).').',
+                'invoice' => null,
+                'payload' => null,
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'status' => 200,
+            'code' => 'OK',
+            'message' => null,
+            'invoice' => $invoice,
+            'payload' => $this->formatInvoicePayload($invoice, $today),
+        ];
+    }
+
+    /**
+     * Formate une facture ouverte pour l'écran et la réponse JSON de chargement par numéro.
+     *
+     * @return array<string, mixed>
+     */
+    private function formatInvoicePayload(BillingInvoice $invoice, string $today): array
+    {
+        $dueDate = $invoice->due_date?->format('Y-m-d');
+        $issueDate = $invoice->issue_date?->format('Y-m-d');
+        $paid = $invoice->computedPaidAmount();
+        $credited = $invoice->computedCreditedAmount();
+        $balance = $invoice->computedBalanceAmount();
+        $currency = (string) $invoice->currency;
+
+        return [
+            'id' => (string) $invoice->id,
+            'invoice_number' => (string) ($invoice->number ?? $invoice->id),
+            'customer_id' => (string) $invoice->customer_id,
+            'customer_name' => (string) ($invoice->customer_name ?? 'Client'),
+            'currency' => $currency,
+            'status' => (string) $invoice->status,
+            'issue_date' => $issueDate,
+            'due_date' => $dueDate,
+            'total_amount' => (int) $invoice->total_amount,
+            'paid_amount' => $paid,
+            'credited_amount' => $credited,
+            'balance_amount' => $balance,
+            'is_overdue' => $dueDate !== null && $dueDate < $today && $balance > 0,
+            'precision' => Money::precision($currency),
+            'symbol' => Money::symbol($currency),
+            'balance_formatted' => Money::format($balance, $currency),
+            'total_formatted' => Money::format((int) $invoice->total_amount, $currency),
+            'paid_formatted' => Money::format($paid, $currency),
+            'credited_formatted' => Money::format($credited, $currency),
+            'balance_input' => Money::toDecimalString($balance, $currency),
+        ];
     }
 }

@@ -62,7 +62,7 @@ final class InvoiceController
         ]);
     }
 
-    public function show(Request $request, string $invoice): View|JsonResponse
+    public function show(Request $request, string $invoice, OrganizationContext $context): View|JsonResponse
     {
         $organization = $request->attributes->get('organization_id');
 
@@ -101,6 +101,7 @@ final class InvoiceController
             'invoice' => $row,
             'lines' => $lines,
             'statuses' => self::STATUSES,
+            'canCreatePayment' => $context->permits((int) $request->user()->id, (string) $organization, 'billing.payment.create'),
         ]);
     }
 

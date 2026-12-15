@@ -10,7 +10,12 @@
 <p>État : {{ $statuses[$invoice->status] ?? $invoice->status }}</p>
 <p>Date : {{ $invoice->issue_date ?? '—' }} · Échéance : {{ $invoice->due_date ?? '—' }}</p>
 @if($invoice->status !== 'draft' && $invoice->status !== 'cancelled')
-    <p><a href="{{ route('billing.invoices.pdf', $invoice->id) }}">Télécharger le PDF</a></p>
+    <p>
+        <a href="{{ route('billing.invoices.pdf', $invoice->id) }}">Télécharger le PDF</a>
+        @if(($canCreatePayment ?? false) && !empty($invoice->number) && in_array($invoice->status, ['issued', 'partially_paid', 'partially_credited'], true))
+            · <a href="{{ route('billing.payments.create', ['invoice_number' => $invoice->number]) }}">Enregistrer un paiement</a>
+        @endif
+    </p>
 @endif
 @if($invoice->status === 'draft')
     <form method="POST" action="{{ route('billing.invoices.issue', $invoice->id) }}" style="display:inline">

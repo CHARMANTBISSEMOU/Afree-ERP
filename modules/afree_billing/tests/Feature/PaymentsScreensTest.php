@@ -75,4 +75,136 @@ final class PaymentsScreensTest extends TestCase
         self::assertSame(30000, $inv1->fresh()->computedBalanceAmount());
         self::assertSame(5000, $inv2->fresh()->computedBalanceAmount());
     }
+
+    public function test_lookup_invoice_by_number_returns_payload_and_enforces_rules_and_isolation(): void
+    {
+        $org = $this->organization();
+        $otherOrg = $this->organization();
+        $customerId = $this->createCustomer($org, 'Librairie Centrale');
+        $otherCustomerId = $this->createCustomer($otherOrg, 'Autre Client');
+
+        $issued = $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-WEB-01',
+            'total_amount' => 45000,
+            'status' => 'issued',
+        ]);
+        $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-DRAFT-01',
+            'total_amount' => 10000,
+            'status' => 'draft',
+        ]);
+        $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-CANC-01',
+            'total_amount' => 10000,
+            'status' => 'cancelled',
+        ]);
+        $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-PAID-01',
+            'total_amount' => 12000,
+            'status' => 'paid',
+        ]);
+        $this->createInvoice($otherOrg, $otherCustomerId, [
+            'number' => 'FAC-OTHER-01',
+            'total_amount' => 25000,
+            'status' => 'issued',
+        ]);
+
+        $this->declarePermission('billing.payment.create');
+        $reader = $this->memberWith($org, ['billing.payment.read']);
+        $cashier = $this->memberWith($org, ['billing.payment.read', 'billing.payment.create']);
+
+        $this->actAs($reader, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=FAC-WEB-01')
+            ->assertForbidden();
+
+        $this->actAs($cashier, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=%20fac-web-01%20')
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'invoice' => [
+                    'id' => (string) $issued->id,
+                    'invoice_number' => 'FAC-WEB-01',
+                    'customer_id' => $customerId,
+                    'currency' => 'XAF',
+                    'balance_amount' => 45000,
+                    'balance_input' => '45000',
+                ],
+            ]);
+
+        $this->actAs($cashier, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=FAC-OTHER-01')
+            ->assertNotFound()
+            ->assertJson(['ok' => false, 'code' => 'INVOICE_NOT_FOUND']);
+
+        $this->actAs($cashier, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=FAC-INEXISTANTE')
+            ->assertNotFound()
+            ->assertJson(['ok' => false, 'code' => 'INVOICE_NOT_FOUND']);
+
+        $this->actAs($cashier, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=FAC-DRAFT-01')
+            ->assertUnprocessable()
+            ->assertJson(['ok' => false, 'code' => 'INVOICE_DRAFT']);
+
+        $this->actAs($cashier, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=FAC-CANC-01')
+            ->assertUnprocessable()
+            ->assertJson(['ok' => false, 'code' => 'INVOICE_CANCELLED']);
+
+        $this->actAs($cashier, $org)
+            ->getJson('/espace/afree_billing/paiements/facture-par-numero?number=FAC-PAID-01')
+            ->assertUnprocessable()
+            ->assertJson(['ok' => false, 'code' => 'INVOICE_ALREADY_SETTLED']);
+    }
+
+    public function test_create_screen_loads_invoice_by_number_and_completes_payment(): void
+    {
+        $org = $this->organization();
+        $customerId = $this->createCustomer($org, 'Entreprise Horizon');
+        $invoice = $this->createInvoice($org, $customerId, [
+            'number' => 'FAC-LOAD-01',
+            'total_amount' => 35000,
+            'status' => 'issued',
+        ]);
+
+        $this->declarePermission('billing.invoice.read');
+        $this->declarePermission('billing.payment.create');
+        $cashier = $this->memberWith($org, ['billing.invoice.read', 'billing.payment.read', 'billing.payment.create']);
+
+        $this->actAs($cashier, $org)
+            ->get('/espace/afree_billing/factures/'.$invoice->id)
+            ->assertOk()
+            ->assertSee('Enregistrer un paiement');
+
+        $this->actAs($cashier, $org)
+            ->get('/espace/afree_billing/paiements/nouveau?invoice_number=FAC-LOAD-01')
+            ->assertOk()
+            ->assertSee('FAC-LOAD-01')
+            ->assertSee('Entreprise Horizon')
+            ->assertSee('35 000 FCFA')
+            ->assertSee('Facture FAC-LOAD-01 chargée');
+
+        $this->actAs($cashier, $org)
+            ->get('/espace/afree_billing/paiements/nouveau?invoice_number=FAC-INCONNUE')
+            ->assertOk()
+            ->assertSee('Aucune facture trouvée avec le numéro');
+
+        $post = $this->actAs($cashier, $org)->post('/espace/afree_billing/paiements', [
+            'customer_id' => $customerId,
+            'payment_date' => '2026-12-15',
+            'method_code' => 'cash',
+            'amount' => '35000',
+            'currency' => 'XAF',
+            'idempotency_key' => 'web-load-pay-1',
+            'allocations' => [
+                ['invoice_id' => (string) $invoice->id, 'amount' => '35000'],
+            ],
+        ]);
+        $post->assertRedirect();
+
+        $fresh = $invoice->fresh();
+        self::assertSame('paid', $fresh->status);
+        self::assertSame(0, $fresh->computedBalanceAmount());
+    }
 }

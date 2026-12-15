@@ -293,6 +293,23 @@
 .bl-pagination { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; font-size: .9rem; }
 .bl-alloc-input { min-width: 8.5rem; text-align: right; font-variant-numeric: tabular-nums; }
 
+.bl-lookup-card { border-left: 4px solid var(--bl-accent); background: linear-gradient(135deg, #ffffff 0%, #f7fbfd 100%); }
+.bl-lookup-bar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .75rem; }
+.bl-lookup-bar .bl-field { flex: 1 1 17rem; min-width: 0; }
+.bl-lookup-input { font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.bl-lookup-feedback { margin-top: .8rem; padding: .68rem .9rem; border-radius: .6rem; font-size: .9rem; font-weight: 600; border: 1px solid transparent; }
+.bl-lookup-feedback--ok { background: #ecf9f2; border-color: #a9dec7; color: #17543b; }
+.bl-lookup-feedback--error { background: #fff4f5; border-color: #eab3ba; color: #8f1d2c; }
+.bl-lookup-summary { margin-top: .9rem; padding: .95rem 1rem; border-radius: .75rem; background: #f2f8fb; border: 1px solid #cce0ea; }
+.bl-lookup-summary-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; margin-bottom: .75rem; }
+.bl-lookup-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: .65rem; }
+.bl-lookup-metric { background: #fff; border: 1px solid var(--bl-line); border-radius: .55rem; padding: .55rem .75rem; }
+.bl-lookup-metric span { display: block; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--bl-muted); font-weight: 700; }
+.bl-lookup-metric strong { display: block; margin-top: .18rem; color: var(--bl-ink); font-size: .96rem; font-variant-numeric: tabular-nums; }
+.bl-lookup-metric--accent { border-color: #9ec9d8; background: #eef7fa; }
+.bl-lookup-metric--accent strong { color: var(--bl-accent-dark); }
+.bl-table tbody tr.is-loaded-invoice { background: #eaf6fa; outline: 2px solid #2d7d9a; outline-offset: -2px; }
+
 @media (max-width: 980px) {
     .bl-filters, .bl-entry-grid { grid-template-columns: 1fr; }
     .bl-summary-card { position: static; }

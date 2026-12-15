@@ -46,6 +46,98 @@
         </div>
     @endif
 
+    <section class="bl-panel bl-lookup-card" aria-labelledby="lookup-heading">
+        <div class="bl-panel-head">
+            <div>
+                <h2 id="lookup-heading">Charger une facture par son numéro</h2>
+                <p class="bl-sub" style="margin-top:.2rem">Saisissez le numéro d’une facture émise (ex. <strong>FAC-2026-0001</strong>) pour charger ses détails et pré-remplir le paiement.</p>
+            </div>
+        </div>
+
+        <form method="get"
+              action="{{ route('billing.payments.create') }}"
+              id="invoice-lookup-form"
+              data-lookup-url="{{ route('billing.payments.lookup-invoice') }}"
+              class="bl-lookup-bar">
+            <div class="bl-field">
+                <label for="invoice_number_lookup">Numéro de facture</label>
+                <input id="invoice_number_lookup"
+                       class="bl-lookup-input"
+                       type="text"
+                       name="invoice_number"
+                       list="open-invoice-numbers"
+                       value="{{ $requestedInvoiceNumber !== '' ? $requestedInvoiceNumber : ($loadedInvoice['invoice_number'] ?? '') }}"
+                       placeholder="Ex : FAC-2026-0001"
+                       autocomplete="off">
+                <datalist id="open-invoice-numbers">
+                    @foreach($invoices as $inv)
+                        <option value="{{ $inv['invoice_number'] }}">{{ $inv['customer_name'] }} — Solde {{ $inv['balance_formatted'] }}</option>
+                    @endforeach
+                </datalist>
+            </div>
+            <button type="submit" id="btn-lookup-invoice" class="bl-btn">Charger la facture</button>
+            <button type="button" id="btn-clear-loaded-invoice" class="bl-btn bl-btn--secondary" @if($loadedInvoice === null) hidden @endif>Effacer</button>
+        </form>
+
+        <div id="lookup-feedback"
+             role="status"
+             aria-live="polite"
+             class="bl-lookup-feedback {{ $lookupError ? 'bl-lookup-feedback--error' : ($loadedInvoice ? 'bl-lookup-feedback--ok' : '') }}"
+             @if(!$lookupError && !$loadedInvoice) hidden @endif>
+            @if($lookupError)
+                {{ $lookupError }}
+            @elseif($loadedInvoice)
+                Facture {{ $loadedInvoice['invoice_number'] }} chargée : client, devise et solde pré-remplis (vous pouvez ajuster le montant pour un paiement partiel).
+            @endif
+        </div>
+
+        <div id="loaded-invoice-card" class="bl-lookup-summary" @if($loadedInvoice === null) hidden @endif>
+            <div class="bl-lookup-summary-head">
+                <div>
+                    <strong class="bl-strong" id="loaded-inv-number">{{ $loadedInvoice['invoice_number'] ?? '' }}</strong>
+                    <span class="bl-sub" id="loaded-inv-customer" style="display:inline;margin-left:.45rem">{{ $loadedInvoice['customer_name'] ?? '' }}</span>
+                </div>
+                <span class="bl-pill {{ ($loadedInvoice['is_overdue'] ?? false) ? 'bl-pill--overdue' : (($loadedInvoice['status'] ?? '') === 'partially_paid' ? 'bl-pill--partial' : 'bl-pill--issued') }}" id="loaded-inv-status">
+                    @if($loadedInvoice['is_overdue'] ?? false)
+                        En retard
+                    @elseif(($loadedInvoice['status'] ?? '') === 'partially_paid')
+                        Partiellement payée
+                    @else
+                        Émise
+                    @endif
+                </span>
+            </div>
+            <div class="bl-lookup-metrics">
+                <div class="bl-lookup-metric">
+                    <span>Échéance</span>
+                    <strong id="loaded-inv-due">
+                        @if(!empty($loadedInvoice['due_date']))
+                            {{ \Illuminate\Support\Carbon::parse($loadedInvoice['due_date'])->format('d/m/Y') }}
+                        @else
+                            Sans échéance
+                        @endif
+                    </strong>
+                </div>
+                <div class="bl-lookup-metric">
+                    <span>Montant total</span>
+                    <strong id="loaded-inv-total">{{ $loadedInvoice['total_formatted'] ?? '—' }}</strong>
+                </div>
+                <div class="bl-lookup-metric">
+                    <span>Déjà payé</span>
+                    <strong id="loaded-inv-paid">{{ $loadedInvoice['paid_formatted'] ?? '—' }}</strong>
+                </div>
+                <div class="bl-lookup-metric" id="loaded-inv-credited-wrap" @if(($loadedInvoice['credited_amount'] ?? 0) <= 0) hidden @endif>
+                    <span>Avoirs déduits</span>
+                    <strong id="loaded-inv-credited">{{ $loadedInvoice['credited_formatted'] ?? '0' }}</strong>
+                </div>
+                <div class="bl-lookup-metric bl-lookup-metric--accent">
+                    <span>Solde restant dû</span>
+                    <strong id="loaded-inv-balance">{{ $loadedInvoice['balance_formatted'] ?? '—' }}</strong>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <form method="post" action="{{ route('billing.payments.store') }}" id="payment-form">
         @csrf
         <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $defaultIdempotencyKey) }}">
@@ -90,7 +182,7 @@
 
                         <div class="bl-field">
                             <label for="amount">Montant reçu *</label>
-                            <input id="amount" type="text" name="amount" inputmode="decimal" value="{{ old('amount', '') }}" placeholder="Ex : 20000" required>
+                            <input id="amount" type="text" name="amount" inputmode="decimal" value="{{ $prefilledAmount }}" placeholder="Ex : 20000" required>
                             <small>Saisissez le montant exact reçu (aucun dépassement toléré).</small>
                         </div>
 
@@ -101,7 +193,7 @@
                                     <option value="{{ $code }}"
                                             data-precision="{{ $meta['precision'] }}"
                                             data-symbol="{{ $meta['symbol'] }}"
-                                            @selected(old('currency', $defaultCurrency) === $code)>
+                                            @selected($selectedCurrency === $code)>
                                         {{ $meta['label'] }}
                                     </option>
                                 @endforeach
@@ -155,7 +247,7 @@
                                                 $oldAmount = Money::toDecimalString($inv['balance_amount'], $inv['currency']);
                                             }
                                         @endphp
-                                        <tr class="bl-invoice-row"
+                                        <tr class="bl-invoice-row @if($selectedInvoiceId === $inv['id']) is-loaded-invoice @endif"
                                             data-invoice-id="{{ $inv['id'] }}"
                                             data-customer-id="{{ $inv['customer_id'] }}"
                                             data-currency="{{ $inv['currency'] }}"
@@ -255,6 +347,21 @@
     const sumWarningEl = document.getElementById('sum-warning');
     const form = document.getElementById('payment-form');
     const submitBtn = document.getElementById('btn-submit-payment');
+    const lookupForm = document.getElementById('invoice-lookup-form');
+    const lookupInput = document.getElementById('invoice_number_lookup');
+    const lookupBtn = document.getElementById('btn-lookup-invoice');
+    const clearLookupBtn = document.getElementById('btn-clear-loaded-invoice');
+    const lookupFeedback = document.getElementById('lookup-feedback');
+    const loadedCard = document.getElementById('loaded-invoice-card');
+    const loadedNumberEl = document.getElementById('loaded-inv-number');
+    const loadedCustomerEl = document.getElementById('loaded-inv-customer');
+    const loadedStatusEl = document.getElementById('loaded-inv-status');
+    const loadedDueEl = document.getElementById('loaded-inv-due');
+    const loadedTotalEl = document.getElementById('loaded-inv-total');
+    const loadedPaidEl = document.getElementById('loaded-inv-paid');
+    const loadedCreditedWrap = document.getElementById('loaded-inv-credited-wrap');
+    const loadedCreditedEl = document.getElementById('loaded-inv-credited');
+    const loadedBalanceEl = document.getElementById('loaded-inv-balance');
 
     function currentCurrencyMeta() {
         const opt = currencySelect.options[currencySelect.selectedIndex];
@@ -425,6 +532,146 @@
     currencySelect.addEventListener('change', filterInvoices);
     methodSelect.addEventListener('change', syncMethodRequirement);
     amountInput.addEventListener('input', recalc);
+
+    function showLookupFeedback(message, isError) {
+        if (!lookupFeedback) return;
+        if (!message) {
+            lookupFeedback.hidden = true;
+            lookupFeedback.textContent = '';
+            lookupFeedback.className = 'bl-lookup-feedback';
+            return;
+        }
+        lookupFeedback.hidden = false;
+        lookupFeedback.textContent = message;
+        lookupFeedback.className = 'bl-lookup-feedback ' + (isError ? 'bl-lookup-feedback--error' : 'bl-lookup-feedback--ok');
+    }
+
+    function formatDisplayDate(isoDate) {
+        if (!isoDate) return 'Sans échéance';
+        const parts = String(isoDate).split('-');
+        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+    }
+
+    function applyLoadedInvoice(invoice) {
+        if (!Array.from(customerSelect.options).some((opt) => opt.value === invoice.customer_id)) {
+            const opt = document.createElement('option');
+            opt.value = invoice.customer_id;
+            opt.textContent = invoice.customer_name || 'Client';
+            customerSelect.appendChild(opt);
+        }
+        customerSelect.value = invoice.customer_id;
+        currencySelect.value = invoice.currency;
+
+        filterInvoices();
+
+        amountInput.value = invoice.balance_input || '';
+        rows.forEach((row) => {
+            row.classList.remove('is-loaded-invoice');
+            const input = row.querySelector('.bl-alloc-input');
+            if (!row.hidden && input) {
+                input.value = '';
+            }
+        });
+
+        const targetRow = rows.find((row) => row.dataset.invoiceId === invoice.id);
+        if (targetRow) {
+            targetRow.classList.add('is-loaded-invoice');
+            const targetInput = targetRow.querySelector('.bl-alloc-input');
+            if (targetInput) {
+                targetInput.value = invoice.balance_input || '';
+            }
+        }
+
+        if (loadedCard) {
+            loadedCard.hidden = false;
+            loadedNumberEl.textContent = invoice.invoice_number;
+            loadedCustomerEl.textContent = invoice.customer_name;
+            loadedDueEl.textContent = formatDisplayDate(invoice.due_date);
+            loadedTotalEl.textContent = invoice.total_formatted;
+            loadedPaidEl.textContent = invoice.paid_formatted;
+            loadedBalanceEl.textContent = invoice.balance_formatted;
+            if (Number(invoice.credited_amount || 0) > 0) {
+                loadedCreditedWrap.hidden = false;
+                loadedCreditedEl.textContent = invoice.credited_formatted;
+            } else {
+                loadedCreditedWrap.hidden = true;
+            }
+            if (invoice.is_overdue) {
+                loadedStatusEl.className = 'bl-pill bl-pill--overdue';
+                loadedStatusEl.textContent = 'En retard';
+            } else if (invoice.status === 'partially_paid') {
+                loadedStatusEl.className = 'bl-pill bl-pill--partial';
+                loadedStatusEl.textContent = 'Partiellement payée';
+            } else {
+                loadedStatusEl.className = 'bl-pill bl-pill--issued';
+                loadedStatusEl.textContent = 'Émise';
+            }
+        }
+
+        if (clearLookupBtn) clearLookupBtn.hidden = false;
+        showLookupFeedback(
+            `Facture ${invoice.invoice_number} chargée : client, devise et solde pré-remplis (vous pouvez ajuster le montant pour un paiement partiel).`,
+            false,
+        );
+        recalc();
+        amountInput.focus();
+    }
+
+    if (lookupForm && lookupInput) {
+        lookupForm.addEventListener('submit', async (event) => {
+            const lookupUrl = lookupForm.dataset.lookupUrl;
+            if (!lookupUrl) return;
+            event.preventDefault();
+
+            const rawNumber = lookupInput.value.trim();
+            if (!rawNumber) {
+                showLookupFeedback('Veuillez saisir un numéro de facture (ex. FAC-2026-0001).', true);
+                lookupInput.focus();
+                return;
+            }
+
+            if (lookupBtn) {
+                lookupBtn.disabled = true;
+                lookupBtn.textContent = 'Recherche…';
+            }
+
+            try {
+                const res = await fetch(`${lookupUrl}?number=${encodeURIComponent(rawNumber)}`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+                const payload = await res.json();
+                if (!res.ok || !payload.ok || !payload.invoice) {
+                    if (loadedCard) loadedCard.hidden = true;
+                    rows.forEach((row) => row.classList.remove('is-loaded-invoice'));
+                    showLookupFeedback(payload.message || 'Impossible de charger cette facture.', true);
+                    return;
+                }
+                lookupInput.value = payload.invoice.invoice_number;
+                applyLoadedInvoice(payload.invoice);
+            } catch (_error) {
+                showLookupFeedback('Erreur réseau lors du chargement de la facture. Réessayez.', true);
+            } finally {
+                if (lookupBtn) {
+                    lookupBtn.disabled = false;
+                    lookupBtn.textContent = 'Charger la facture';
+                }
+            }
+        });
+    }
+
+    if (clearLookupBtn) {
+        clearLookupBtn.addEventListener('click', () => {
+            if (lookupInput) lookupInput.value = '';
+            if (loadedCard) loadedCard.hidden = true;
+            clearLookupBtn.hidden = true;
+            rows.forEach((row) => row.classList.remove('is-loaded-invoice'));
+            showLookupFeedback('', false);
+            lookupInput?.focus();
+        });
+    }
 
     form.addEventListener('submit', () => {
         submitBtn.disabled = true;

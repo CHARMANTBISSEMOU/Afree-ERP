@@ -41,6 +41,9 @@ Route::middleware([
             Route::get('impayes', [ReceivablesWebController::class, 'index'])->name('receivables.index');
         });
         Route::middleware(RequireActiveOrganization::class.':billing.payment.create')->group(function (): void {
+            Route::get('paiements/facture-par-numero', [PaymentWebController::class, 'lookupInvoice'])
+                ->middleware('throttle:60,1')
+                ->name('payments.lookup-invoice');
             Route::post('paiements', [PaymentWebController::class, 'store'])->middleware('throttle:30,1')->name('payments.store');
             Route::post('paiements/{payment}/imputer', [PaymentWebController::class, 'allocate'])
                 ->whereUuid('payment')->middleware('throttle:30,1')->name('payments.allocate');
