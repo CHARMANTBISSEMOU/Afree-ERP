@@ -16,7 +16,10 @@
         <div><span class="pt-kicker">{{ $supplier ? 'Achats et approvisionnement' : 'Relations clients' }}</span>
             <h1>{{ $title }}</h1>
             <p>{{ $supplier ? 'Retrouvez les entreprises et personnes auprès desquelles vous achetez.' : 'Retrouvez les entreprises et personnes à qui vous vendez.' }}</p></div>
-        @if($permissions[$role]['create'])<a class="btn pt-primary" data-afree-action href="{{ route($route.'create') }}"><span aria-hidden="true">＋</span> Ajouter un {{ $singular }}</a>@endif
+        @if($permissions[$role]['create'])<div class="pt-actions">
+            @if(!$supplier && $permissions['import'])<a class="btn secondary" href="{{ route('partners.customers.import') }}">Importer des clients CSV</a>@endif
+            <a class="btn pt-primary" data-afree-action href="{{ route($route.'create') }}"><span aria-hidden="true">＋</span> Ajouter un {{ $singular }}</a>
+        </div>@endif
     </header>
     <nav class="pt-tabs" aria-label="Registre des partenaires">
         @if($permissions['customer']['read'])<a @if(!$supplier) aria-current="page" @endif href="{{ route('partners.customers.index') }}">@includeIf('afree::modules.photo-icon',['name' => 'clients', 'size' => 31])<span>Clients</span></a>@endif

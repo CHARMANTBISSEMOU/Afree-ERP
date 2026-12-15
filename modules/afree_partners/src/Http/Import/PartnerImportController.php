@@ -19,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -41,10 +42,72 @@ final class PartnerImportController
         private readonly PartnersGate $gate,
     ) {}
 
+    /** Page web d'import réservée aux clients de l'organisation active. */
+    public function page(Request $request): View
+    {
+        $actor = Actor::fromRequest($request);
+        $this->authorizeRun($actor);
+        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('customer', 'create')), 403);
+
+        return view('partners::import.customers', [
+            'uploadUrl' => route('partners.api.import.customers.store'),
+            'confirmUrl' => route('partners.api.import.customers.confirm', ['import' => '__IMPORT_ID__']),
+            'templateUrl' => route('partners.customers.import.template'),
+        ]);
+    }
+
+    /** Télécharge le modèle CSV livré avec le module. */
+    public function template(Request $request)
+    {
+        $actor = Actor::fromRequest($request);
+        $this->authorizeRun($actor);
+        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('customer', 'create')), 403);
+
+        return response()->download(dirname(__DIR__, 3).'/resources/templates/partners_customers_import_modele.csv', 'modele-import-clients.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /** Aperçu CSV limité au rôle client pour l'écran web. */
+    public function storeCustomers(Request $request): JsonResponse
+    {
+        $actor = Actor::fromRequest($request);
+        $this->authorizeCustomerImport($actor);
+        $request->merge(['dry_run' => true]);
+
+        return $this->upload($request, $actor, ['customer']);
+    }
+
+    /** Confirmation de l'aperçu client : aucun rôle fournisseur ne peut être créé par ce parcours. */
+    public function confirmCustomers(Request $request, string $import): JsonResponse
+    {
+        $actor = Actor::fromRequest($request);
+        $this->authorizeCustomerImport($actor);
+        $request->validate(['allow_possible_duplicates' => ['sometimes', 'boolean']]);
+        $entry = $this->find($actor, $import);
+        abort_unless($entry->status === PartnerImport::PREVIEWED, 409);
+
+        try {
+            $result = $this->import->confirm($entry, $actor, ['customer'], $request->boolean('allow_possible_duplicates'));
+        } catch (ImportAlreadyConfirmed) {
+            abort(409);
+        } catch (ImportFileMissing) {
+            abort(410);
+        }
+
+        return response()->json(['data' => $this->present($result)]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $actor = Actor::fromRequest($request);
         $this->authorizeRun($actor);
+        return $this->upload($request, $actor, $this->creatableRoles($actor));
+    }
+
+    /** @param list<string> $roles */
+    private function upload(Request $request, Actor $actor, array $roles): JsonResponse
+    {
         $request->validate([
             'file' => ['required', 'file'],
             'dry_run' => ['sometimes', 'boolean'],
@@ -57,7 +120,7 @@ final class PartnerImportController
                 $actor,
                 (string) $file->getRealPath(),
                 $file->getClientOriginalName(),
-                $this->creatableRoles($actor),
+                $roles,
                 $request->boolean('dry_run'),
                 $request->boolean('allow_possible_duplicates'),
             );
@@ -100,6 +163,12 @@ final class PartnerImportController
     private function authorizeRun(Actor $actor): void
     {
         abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('import', 'run')), 403);
+    }
+
+    private function authorizeCustomerImport(Actor $actor): void
+    {
+        $this->authorizeRun($actor);
+        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('customer', 'create')), 403);
     }
 
     /** Un import d'une autre organisation répond 404 ; celui d'un autre utilisateur de la même organisation répond 403. */
