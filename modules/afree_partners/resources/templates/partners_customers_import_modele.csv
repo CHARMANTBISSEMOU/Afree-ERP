@@ -1,0 +1,2 @@
+name;kind;is_customer;is_supplier;trade_name;tax_id;email;phone;website;notes
+École Les Acacias;company;oui;non;Les Acacias;M012345678901A;contact@acacias.example;+237 600 00 00 01;https://acacias.example;Client depuis 2024
