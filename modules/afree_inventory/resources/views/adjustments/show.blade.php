@@ -34,8 +34,13 @@
 @csrf
 <h2>Saisir un comptage</h2>
 <div class="inventory-grid">
-<label>SKU de l'article
-<input type="text" name="sku" maxlength="80" required value="{{ old('sku') }}" placeholder="Ex. CAH-0001">
+<label>Article compté *
+<select name="product_id" required>
+<option value="">Choisir…</option>
+@foreach($products as $product)
+<option value="{{ $product['id'] }}" @selected(old('product_id') === $product['id'])>{{ $product['sku'] }} · {{ $product['name'] }} ({{ $product['unit_code'] }})</option>
+@endforeach
+</select>
 </label>
 <label>Quantité comptée
 <input type="text" name="counted_qty" inputmode="decimal" maxlength="20" required value="{{ old('counted_qty') }}" placeholder="Ex. 8">

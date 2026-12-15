@@ -6,7 +6,9 @@ namespace Afree\Inventory\Http\Controllers;
 
 use Afree\Catalog\Contracts\Services\ProductQuery;
 use Afree\Inventory\Application\AdjustmentService;
+use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
+use Afree\Inventory\Domain\AdjustmentStatus;
 use Afree\Inventory\Domain\InventoryDomainException;
 use Afree\Inventory\Infrastructure\Models\StockAdjustment;
 use Afree\Inventory\Infrastructure\Models\StockAdjustmentLine;
@@ -23,6 +25,7 @@ final class AdjustmentController
         private readonly WarehouseService $warehouses,
         private readonly ProductQuery $products,
         private readonly InventoryGate $gate,
+        private readonly StockLevelService $stockLevels,
     ) {}
 
     /** Liste des inventaires, filtrable par statut et entrepôt. */
@@ -147,33 +150,26 @@ final class AdjustmentController
             'productInfo' => $productInfo,
             'warehouseName' => $this->warehouseNames($org)[$record->warehouse_id] ?? '—',
             'can' => $this->canHelper($request),
+            // Liste des articles stockables actifs : on choisit le produit (son id), on ne tape plus de SKU.
+            'products' => $record->status === AdjustmentStatus::Draft ? $this->stockLevels->activeStockableChoices($org) : [],
         ]);
     }
 
-    /** Saisie d'un comptage : l'article est désigné par son SKU (ou son identifiant pour l'API). */
+    /** Saisie d'un comptage : l'article est désigné par son identifiant produit (product_id). */
     public function storeLine(Request $request, string $adjustment): JsonResponse|RedirectResponse
     {
         $this->requireAny($request, 'inventory.adjustment.create');
         $org = $this->org($request);
 
         $data = $request->validate([
-            'sku' => ['required_without:product_id', 'nullable', 'string', 'max:80'],
-            'product_id' => ['required_without:sku', 'nullable', 'uuid'],
+            'product_id' => ['required', 'uuid'],
             'counted_qty' => ['required', 'string', 'max:20'],
             'reason' => ['nullable', 'string', 'max:255'],
+        ], [
+            'product_id.required' => 'Choisissez l\'article compté.',
         ]);
 
-        $productId = $data['product_id'] ?? null;
-        if ($productId === null) {
-            $product = $this->products->findActiveBySku($org, (string) $data['sku']);
-            if ($product === null) {
-                return $this->domainError($request, new InventoryDomainException(
-                    'inventory.product_not_found',
-                    'Aucun article actif ne porte ce SKU dans le catalogue.'
-                ));
-            }
-            $productId = $product->id;
-        }
+        $productId = $data['product_id'];
 
         try {
             $line = $this->adjustments->recordCount(

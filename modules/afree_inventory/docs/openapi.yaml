@@ -435,7 +435,7 @@ paths:
       summary: Saisir ou corriger le comptage d'un article
       description: |
         Requiert `inventory.adjustment.create`. Inventaire en brouillon uniquement.
-        L'article (par `sku` ou `product_id`) doit être actif et stockable selon `ProductQuery`.
+        L'article est désigné par son `product_id` et doit être actif et stockable selon `ProductQuery`.
         L'écart vaut quantité comptée moins stock physique théorique. Recompter un article corrige sa ligne.
       parameters:
         - $ref: '#/components/parameters/AdjustmentId'
@@ -591,10 +591,8 @@ components:
         created_at: { type: string, format: date-time }
     AdjustmentCountInput:
       type: object
-      required: [counted_qty]
-      description: Fournir `sku` ou `product_id`.
+      required: [product_id, counted_qty]
       properties:
-        sku: { type: string, maxLength: 80, example: CAH-0001 }
         product_id: { type: string, format: uuid }
         counted_qty: { type: string, example: '8', description: Quantité positive ou nulle, 3 décimales au plus selon l'unité. }
         reason: { type: [string, 'null'], maxLength: 255, example: Casse }
