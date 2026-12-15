@@ -38,6 +38,7 @@ final class AdminSettingsController
             'telegramApiId'=>$telegram['api_id']??'',
             'telegramApiHashSaved'=>isset($telegram['api_hash']),
             'telegramPublicUrl'=>$telegram['public_url']??'',
+            'telegramLocalUrl'=>TelegramInvitationDelivery::localOrigin(),
             'telegramEnabled'=>$telegram['enabled']??false,
             'telegramReady'=>isset($telegram['account_id']),
             'organizationKey'=>DB::table('base_organizations')->where('id',$org)->value('key'),

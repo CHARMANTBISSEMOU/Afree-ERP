@@ -27,9 +27,12 @@
 <input type="number" min="1" max="2147483647" required id="telegram_api_id" name="telegram_api_id" value="{{ old('telegram_api_id',$telegramApiId) }}">
 <label for="telegram_api_hash">API Hash</label>
 <input type="password" id="telegram_api_hash" name="telegram_api_hash" maxlength="32" autocomplete="new-password" placeholder="{{ $telegramApiHashSaved?'Enregistré. Laissez vide pour conserver.':'Secret fourni par Telegram' }}">
-<label for="telegram_public_url">Adresse HTTPS de l’application</label>
-<input type="url" required id="telegram_public_url" name="telegram_public_url" maxlength="255" placeholder="https://erp.example.org" value="{{ old('telegram_public_url',$telegramPublicUrl) }}">
-<p>Cette adresse doit être accessible depuis l’appareil du destinataire.</p>
+<label for="telegram_public_url">Adresse de l’application</label>
+<input type="url" id="telegram_public_url" name="telegram_public_url" maxlength="255" placeholder="https://erp.example.org" value="{{ old('telegram_public_url',$telegramPublicUrl ?: $telegramLocalUrl) }}">
+@if($telegramLocalUrl)
+<p>Adresse de test : <code>{{ $telegramLocalUrl }}</code>. Un lien utilisant cette adresse s’ouvre uniquement sur ce PC.</p>
+@endif
+<p>Vous pouvez enregistrer l’API sans adresse si l’envoi est désactivé. Pour inviter des membres sur d’autres appareils, utilisez une adresse HTTPS qui leur est accessible.</p>
 <label><input type="checkbox" name="telegram_active" value="1" @checked(old('telegram_active',$telegramEnabled))> Activer les invitations par Telegram</label>
 <p>{{ $telegramReady ? 'Compte expéditeur associé.' : 'Compte expéditeur à associer. Enregistrez l’API, puis connectez le compte dédié sur le serveur.' }}</p>
 @if(!$telegramReady && $telegramApiHashSaved)

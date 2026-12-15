@@ -4,7 +4,7 @@ L’administrateur sélectionne **Telegram** dans **Organisation → Inviter un 
 
 ## Configuration depuis l’interface (désactivée par défaut)
 
-Dans **Paramètres → E-mail et Telegram**, utilisez la section **Telegram : compte expéditeur, sans bot**. Renseignez l’API ID, l’API Hash et l’adresse HTTPS accessible aux membres. Cochez **Activer les invitations par Telegram**, puis enregistrez. Le secret est chiffré et ne s’affiche plus. Les paramètres sont propres à l’organisation active.
+Dans **Paramètres → E-mail et Telegram**, utilisez la section **Telegram : compte expéditeur, sans bot**. Renseignez l’API ID, l’API Hash et l’adresse HTTPS accessible aux membres. Cochez **Activer les invitations par Telegram**, puis enregistrez. Le secret est chiffré et ne s’affiche plus. Les paramètres sont propres à l’organisation active. En mode local le navigateur propose l’adresse du PC pour un essai sur ce même appareil. Elle n’est pas autorisée sur un déploiement public. Sans adresse, l’API peut être enregistrée si l’envoi est désactivé.
 
 Une fois les dépendances Python installées (voir ci-dessous), associez le compte dédié une seule fois avec la commande affichée dans l’interface : **php artisan afree:telegram-connect IDENTIFIANT**. Saisissez le numéro, le code de connexion Telegram et, si demandé, le mot de passe de vérification en deux étapes dans le terminal. Cette commande utilise les identifiants API enregistrés dans Afree-ERP : aucune modification du fichier **.env** n’est nécessaire. L’interface affiche ensuite que le compte est associé.
 

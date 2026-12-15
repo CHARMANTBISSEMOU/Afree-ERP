@@ -137,6 +137,13 @@ final class InvitationEnrollmentTest extends TestCase
             ->assertRedirect($page)->assertSessionHas('module_status','Invitation non envoyée : Telegram ne peut pas joindre ce numéro.');
         $this->assertDatabaseHas('base_invitations',['recipient'=>'+237600000001','telegram_delivery_status'=>'unreachable']);
         $this->get($page)->assertOk()->assertSee('Non envoyé : numéro non joignable');
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->app->instance('env','local');
+        $this->configureTelegram('http://127.0.0.1:8000');
+        $this->post('http://127.0.0.1:8001'.$page,['channel'=>'telegram','recipient'=>'+237600000002'])->assertRedirect();
+        $this->assertDatabaseHas('base_invitations',['recipient'=>'+237600000002','telegram_delivery_status'=>'unreachable']);
+        $process->assertRan(fn ($pending) => str_contains(json_decode($pending->input, true)['link'],'http://127.0.0.1:8001/inscription/'));
     }
 
     private function delivery(string $recipient): array

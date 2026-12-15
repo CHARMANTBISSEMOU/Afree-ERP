@@ -27,13 +27,27 @@ final class TelegramInvitationDelivery
         return true;
     }
 
+    public static function localOrigin(): ?string
+    {
+        $origin = request()->getSchemeAndHttpHost();
+        return app()->environment('local') && self::isLocalUrl($origin)
+            && in_array(request()->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true) ? $origin : null;
+    }
+
+    public static function isLocalUrl(string $url): bool
+    {
+        return (bool) preg_match('~^http://(?:127\.0\.0\.1|localhost)(?::[0-9]{1,5})?/?$~iD', $url);
+    }
+
     public function send(string $org, string $recipient, string $token, string $code): string
     {
         $store = app(TelegramOrganizationSettings::class);
         $settings = $store->read($org);
         $cfg = $settings === null ? config('invitations.telegram') : $store->transport($org, $settings);
         $url = rtrim((string) $cfg['public_url'], '/');
-        if (!self::validPublicUrl($url)) {
+        if (self::isLocalUrl($url) && ($local = self::localOrigin()) !== null) {
+            $url = $local;
+        } elseif (!self::validPublicUrl($url)) {
             return 'url_invalid';
         }
 

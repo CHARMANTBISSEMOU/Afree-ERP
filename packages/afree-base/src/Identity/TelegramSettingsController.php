@@ -18,9 +18,10 @@ final class TelegramSettingsController
         $data = $request->validate([
             'telegram_api_id' => ['required', 'integer', 'between:1,2147483647'],
             'telegram_api_hash' => ['nullable', 'string', 'regex:/^[a-f0-9]{32}$/iD'],
-            'telegram_public_url' => ['required', 'string', 'max:255', function ($field, $value, $fail): void {
-                if (!TelegramInvitationDelivery::validPublicUrl($value)) {
-                    $fail('Saisissez une adresse HTTPS accessible aux destinataires, pas une adresse locale.');
+            'telegram_public_url' => ['nullable', 'required_if:telegram_active,1,true', 'string', 'max:255', function ($field, $value, $fail): void {
+                if (!TelegramInvitationDelivery::validPublicUrl($value)
+                    && !(TelegramInvitationDelivery::localOrigin() && TelegramInvitationDelivery::isLocalUrl($value))) {
+                    $fail('Saisissez une adresse HTTPS accessible aux destinataires ou utilisez l’adresse de test sur ce PC.');
                 }
             }],
             'telegram_active' => ['sometimes', 'boolean'],
@@ -37,7 +38,7 @@ final class TelegramSettingsController
             return [
                 'api_id' => $id,
                 'api_hash' => $hash,
-                'public_url' => rtrim($data['telegram_public_url'], '/'),
+                'public_url' => rtrim($data['telegram_public_url'] ?? '', '/'),
                 'enabled' => $request->boolean('telegram_active'),
                 'account_id' => $sameAccount ? ($previous['account_id'] ?? null) : null,
             ];

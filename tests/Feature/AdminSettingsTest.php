@@ -60,6 +60,13 @@ final class AdminSettingsTest extends TestCase
         $this->assertSame($hash,$saved->read($org)['api_hash']);
         $this->post($telegramPath,['telegram_api_id'=>123,'telegram_public_url'=>'https://erp.example.org'])->assertSessionHasNoErrors();
         $this->assertFalse($saved->enabled($org));
+        $this->post($telegramPath,['telegram_api_id'=>123])->assertSessionHasNoErrors();
+        $this->assertSame('', $saved->read($org)['public_url']);
+        $this->travel(61)->seconds();
+        $this->from($channels)->post($telegramPath,['telegram_api_id'=>123,'telegram_active'=>'1'])
+            ->assertSessionHasErrors('telegram_public_url');
+        $this->from($channels)->post($telegramPath,['telegram_api_id'=>123,'telegram_active'=>'1','telegram_public_url'=>'http://127.0.0.1:8000'])
+            ->assertSessionHasErrors('telegram_public_url');
         $this->assertSame($hash,$saved->read($org)['api_hash']);
         $this->assertSame($telegramSecret,json_decode(Crypt::decryptString(DB::table('base_delivery_settings')->where('organization_id',$org)->value('encrypted_config')),true)['telegram_token']);
         $this->actingAs($member)->post($telegramPath,['telegram_api_id'=>123])->assertForbidden();
