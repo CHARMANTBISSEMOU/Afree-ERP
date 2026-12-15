@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Inventory\Http\Controllers\MovementController;
 use Afree\Inventory\Http\Controllers\AdjustmentController;
+use Afree\Inventory\Http\Controllers\AlertController;
 use Afree\Inventory\Http\Controllers\StockLevelController;
 use Afree\Inventory\Http\Controllers\ReservationController;
 use Afree\Inventory\Http\Controllers\WarehouseController;
@@ -21,10 +22,28 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
         Route::post('niveaux/seuil', [StockLevelController::class, 'updateThreshold'])
             ->middleware('throttle:30,1')
             ->name('stock.threshold');
-                Route::get('entrees/nouvelle', [MovementController::class, 'createReceipt'])->name('movements.receipt.create');
+        Route::get('alertes', [AlertController::class, 'index'])->name('alerts.index');
+        Route::post('alertes/tout-vu', [AlertController::class, 'acknowledgeAll'])
+            ->middleware('throttle:30,1')
+            ->name('alerts.acknowledge_all');
+        Route::post('alertes/{alert}/vue', [AlertController::class, 'acknowledge'])
+            ->whereUuid('alert')
+            ->middleware('throttle:60,1')
+            ->name('alerts.acknowledge');
+
+        Route::get('entrees/nouvelle', [MovementController::class, 'createReceipt'])->name('movements.receipt.create');
         Route::post('entrees', [MovementController::class, 'storeReceipt'])
             ->middleware('throttle:30,1')
             ->name('movements.receipt.store');
+        Route::get('sorties/nouvelle', [MovementController::class, 'createIssue'])->name('movements.issue.create');
+        Route::post('sorties', [MovementController::class, 'storeIssue'])
+            ->middleware('throttle:30,1')
+            ->name('movements.issue.store');
+        Route::get('transferts/nouveau', [MovementController::class, 'createTransfer'])->name('movements.transfer.create');
+        Route::post('transferts', [MovementController::class, 'storeTransfer'])
+            ->middleware('throttle:30,1')
+            ->name('movements.transfer.store');
+        Route::get('mouvements', [MovementController::class, 'history'])->name('movements.index');
 
         Route::get('reservations', [ReservationController::class, 'webIndex'])->name('reservations.index');
         Route::post('reservations', [ReservationController::class, 'webStore'])

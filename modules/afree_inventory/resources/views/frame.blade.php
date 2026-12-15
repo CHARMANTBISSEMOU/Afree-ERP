@@ -10,6 +10,7 @@
 .inventory-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.8rem 1rem; align-items:end; }
 .inventory-grid label { margin-top:0; }
 .inventory-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem; }
+.inventory-alert-banner { padding:.7rem .9rem; margin:.6rem 0; border-radius:.45rem; background:#fdecea; color:#8e2820; font-weight:600; }
 .inventory-notice { padding:.7rem .9rem; margin:.6rem 0; border-radius:.45rem; background:#e9f5ec; color:#214d31; }
 .inventory-badge { display:inline-block; padding:.16rem .5rem; border-radius:999px; font-size:.8rem; font-weight:700; background:#edf3f9; color:#183954; }
 .inventory-badge.low { background:#fdecea; color:#8e2820; }
@@ -29,13 +30,22 @@
 <div class="breadcrumb"><a href="{{ route('afree.home') }}">Accueil</a> / Stocks</div>
 <nav class="inventory-nav" aria-label="Stocks">
 <a href="{{ route('inventory.stock.index') }}" @if(request()->routeIs('inventory.stock.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Stock disponible</span></a>
-@if(\Illuminate\Support\Facades\Route::has('inventory.movements.receipt.create'))
-<a href="{{ route('inventory.movements.receipt.create') }}" @if(request()->routeIs('inventory.movements.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Enregistrer une entrée</span></a>
+<a href="{{ route('inventory.alerts.index') }}" @if(request()->routeIs('inventory.alerts.*')) aria-current="page" @endif><span>Alertes</span>@if(($openAlertCount ?? 0) > 0) <span class="inventory-badge low" aria-label="{{ $openAlertCount }} alerte(s) non vue(s)">{{ $openAlertCount }}</span>@endif</a>
+@if($canMoveStock ?? false)
+<a href="{{ route('inventory.movements.receipt.create') }}" @if(request()->routeIs('inventory.movements.receipt.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Entrée</span></a>
+<a href="{{ route('inventory.movements.issue.create') }}" @if(request()->routeIs('inventory.movements.issue.*')) aria-current="page" @endif><span>Sortie</span></a>
+<a href="{{ route('inventory.movements.transfer.create') }}" @if(request()->routeIs('inventory.movements.transfer.*')) aria-current="page" @endif><span>Transfert</span></a>
 @endif
+<a href="{{ route('inventory.movements.index') }}" @if(request()->routeIs('inventory.movements.index')) aria-current="page" @endif><span>Historique</span></a>
+@if($canManageReservations ?? false)
 <a href="{{ route('inventory.reservations.index') }}" @if(request()->routeIs('inventory.reservations.*')) aria-current="page" @endif><span>{{ __('inventory::inventory.nav.reservations') }}</span></a>
+@endif
 <a href="{{ route('inventory.adjustments.index') }}" @if(request()->routeIs('inventory.adjustments.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Inventaires</span></a>
 <a href="{{ route('inventory.warehouses.index') }}" @if(request()->routeIs('inventory.warehouses.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'organisation', 'size' => 28])<span>Entrepôts</span></a>
 </nav>
+@if(($openAlertCount ?? 0) > 0 && !request()->routeIs('inventory.alerts.*'))
+<p class="inventory-alert-banner" role="status">⚠ {{ $openAlertCount }} nouvelle(s) alerte(s) de stock : des articles sont passés sous leur seuil. <a href="{{ route('inventory.alerts.index') }}">Voir les alertes</a></p>
+@endif
 @if(session('inventory_notice'))<p class="inventory-notice" role="status">{{ session('inventory_notice') }}</p>@endif
 @if($errors->any())
 <div class="error" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
