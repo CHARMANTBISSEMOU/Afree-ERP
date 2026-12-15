@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Crm\Http\Controllers\Api\CrmReadApiController;
+use Afree\Crm\Http\Controllers\FollowupController;
 use Afree\Crm\Http\Controllers\LeadConversionController;
 use Afree\Crm\Security\EnsureCrmActive;
 use Illuminate\Support\Facades\Route;
@@ -24,4 +25,13 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureCrmActive::cl
             ->whereUuid('id')
             ->middleware('throttle:30,1')
             ->name('leads.convert');
+        Route::get('followups', [FollowupController::class, 'apiIndex'])->name('followups.index');
+        Route::post('leads/{id}/followups', [FollowupController::class, 'apiStore'])
+            ->whereUuid('id')
+            ->middleware('throttle:30,1')
+            ->name('followups.store');
+        Route::post('followups/{id}/cancel', [FollowupController::class, 'apiCancel'])
+            ->whereUuid('id')
+            ->middleware('throttle:30,1')
+            ->name('followups.cancel');
     });

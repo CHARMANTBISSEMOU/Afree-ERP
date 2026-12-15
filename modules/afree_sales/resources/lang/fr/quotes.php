@@ -14,6 +14,9 @@ return [
     'statuses' => ['draft' => 'Brouillon', 'sent' => 'Envoyé', 'accepted' => 'Accepté', 'refused' => 'Refusé', 'expired' => 'Expiré'],
     'fields' => [
         'number' => 'Numéro', 'customer' => 'Client', 'customer_id' => 'Identifiant du client',
+        'customer_choose' => 'Choisir un client',
+        'product_choose' => 'Choisir un article',
+        'sku_alt' => 'ou saisir le SKU',
         'customer_hint' => 'Identifiant (UUID) du client, visible dans la fiche client.',
         'issued_on' => 'Date du devis', 'valid_until' => 'Valable jusqu\'au', 'status' => 'Statut', 'notes' => 'Notes',
         'from' => 'Du', 'to' => 'Au', 'search_customer' => 'Client (nom ou référence)',
@@ -24,7 +27,7 @@ return [
     'lines_hint' => 'Saisissez la référence article ; le prix, la TVA et la désignation sont repris du catalogue. Les lignes vides sont ignorées.',
     'actions' => [
         'save' => 'Enregistrer', 'edit' => 'Modifier', 'send' => 'Envoyer au client', 'accept' => 'Marquer accepté',
-        'reject' => 'Marquer refusé', 'print' => 'Imprimer / PDF', 'back' => 'Retour à la liste', 'cancel' => 'Annuler',
+        'reject' => 'Marquer refusé', 'print' => 'Imprimer / PDF', 'create_order' => 'Créer la commande', 'back' => 'Retour à la liste', 'cancel' => 'Annuler',
         'confirm_accept' => 'Confirmer l\'acceptation de ce devis ?', 'confirm_reject' => 'Confirmer le refus de ce devis ?',
     ],
     'flash' => [

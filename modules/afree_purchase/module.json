@@ -1,0 +1,132 @@
+{
+  "id": "afree_purchase",
+  "name": "Achats",
+  "version": "1.0.0",
+  "table_prefix": "purchase_",
+  "namespace": "Afree\\Purchase",
+  "provider": "Afree\\Purchase\\PurchaseServiceProvider",
+  "dependencies": {
+    "required": {
+      "afree_base": "^1.0",
+      "afree_partners": "^1.0",
+      "afree_catalog": "^1.0"
+    },
+    "optional": {
+      "afree_inventory": "^1.0"
+    }
+  },
+  "permissions": [
+    "purchase.order.read",
+    "purchase.order.create",
+    "purchase.order.submit",
+    "purchase.order.approve",
+    "purchase.order.cancel",
+    "purchase.receipt.create",
+    "purchase.approval.manage"
+  ],
+  "ui_extensions": [
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.orders",
+      "label": "Commandes fournisseurs",
+      "route": "purchase.orders.index",
+      "permission": "purchase.order.read",
+      "order": 10
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.approval_rules",
+      "label": "Règles d'approbation",
+      "route": "purchase.approval_rules.index",
+      "permission": "purchase.approval.manage",
+      "order": 20
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.approvals",
+      "label": "Approbations",
+      "route": "purchase.approvals.index",
+      "permission": "purchase.order.approve",
+      "order": 30
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.receipts",
+      "label": "Réceptions",
+      "route": "purchase.receipts.index",
+      "permission": "purchase.receipt.create",
+      "order": 40
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.reorder",
+      "label": "Réapprovisionnement",
+      "route": "purchase.reorder.index",
+      "permission": "purchase.order.read",
+      "order": 50
+    },
+    {
+      "target": "sidebar.purchase",
+      "id": "purchase.quotes",
+      "label": "Demandes de prix",
+      "route": "purchase.quotes.index",
+      "permission": "purchase.order.read",
+      "order": 60
+    }
+  ],
+  "menus": [
+    {
+      "id": "purchase.orders",
+      "label": "Commandes fournisseurs",
+      "route": "purchase.orders.index",
+      "permission": "purchase.order.read",
+      "order": 40
+    },
+    {
+      "id": "purchase.approval_rules",
+      "label": "Règles d'approbation",
+      "route": "purchase.approval_rules.index",
+      "permission": "purchase.approval.manage",
+      "order": 41
+    },
+    {
+      "id": "purchase.approvals",
+      "label": "Approbations",
+      "route": "purchase.approvals.index",
+      "permission": "purchase.order.approve",
+      "order": 42
+    },
+    {
+      "id": "purchase.receipts",
+      "label": "Réceptions",
+      "route": "purchase.receipts.index",
+      "permission": "purchase.receipt.create",
+      "order": 43
+    },
+    {
+      "id": "purchase.reorder",
+      "label": "Réapprovisionnement",
+      "route": "purchase.reorder.index",
+      "permission": "purchase.order.read",
+      "order": 44
+    },
+    {
+      "id": "purchase.quotes",
+      "label": "Demandes de prix",
+      "route": "purchase.quotes.index",
+      "permission": "purchase.order.read",
+      "order": 45
+    }
+  ],
+  "services": [
+    "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderQuery",
+    "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderStatusUpdater"
+  ],
+  "events": [
+    "purchase.order.created",
+    "purchase.order.approved",
+    "purchase.order.cancelled",
+    "purchase.goods.received"
+  ],
+  "openapi": "docs/openapi.yaml"
+}

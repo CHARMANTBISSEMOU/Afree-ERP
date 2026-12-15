@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use Afree\Base\Modules\RepositoryProviders;
 use DomainException;
 use Illuminate\Filesystem\Filesystem;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 final class RepositoryProvidersTest extends TestCase
@@ -40,6 +41,47 @@ final class RepositoryProvidersTest extends TestCase
             [$provider],
             (new RepositoryProviders())->load($this->modulesRoot, includeTests: true),
         );
+    }
+
+    public function test_http_login_page_boots_without_organization_module(): void
+    {
+        $projectRoot = dirname(__DIR__, 2);
+        $appRoot = $this->temporaryRoot.'/application';
+        $filesystem = new Filesystem();
+        foreach (['bootstrap', 'config', 'routes', 'app'] as $directory) {
+            $filesystem->copyDirectory($projectRoot.'/'.$directory, $appRoot.'/'.$directory);
+        }
+        mkdir($appRoot.'/modules', 0700, true);
+        foreach (['cache', 'sessions', 'views', 'testing'] as $directory) {
+            mkdir($appRoot.'/storage/framework/'.$directory, 0700, true);
+        }
+        mkdir($appRoot.'/storage/logs', 0700, true);
+        self::assertDirectoryDoesNotExist($appRoot.'/modules/afree_org');
+
+        $script = sprintf(
+            'require %s; $app = require %s; $kernel = $app->make(\\Illuminate\\Contracts\\Http\\Kernel::class); '
+            .'$request = \\Illuminate\\Http\\Request::create("/connexion", "GET", [], [], [], '
+            .'["HTTP_HOST" => "erp.example", "REMOTE_ADDR" => "192.0.2.10"]); '
+            .'$response = $kernel->handle($request); echo "STATUS=".$response->getStatusCode()."\\n".$response->getContent(); '
+            .'$kernel->terminate($request, $response);',
+            var_export($projectRoot.'/vendor/autoload.php', true),
+            var_export($appRoot.'/bootstrap/app.php', true),
+        );
+        $process = new Process([PHP_BINARY, '-r', $script], $appRoot, [
+            'APP_ENV' => 'testing',
+            'APP_KEY' => 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+            'CACHE_STORE' => 'array',
+            'DB_CONNECTION' => 'sqlite',
+            'DB_DATABASE' => ':memory:',
+            'MAIL_MAILER' => 'array',
+            'QUEUE_CONNECTION' => 'sync',
+            'SESSION_DRIVER' => 'array',
+        ]);
+        $process->run();
+
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput().$process->getOutput());
+        self::assertStringContainsString('STATUS=200', $process->getOutput());
+        self::assertStringContainsString('<h1>Connexion</h1>', $process->getOutput());
     }
 
     public function test_reviewed_package_with_manifest_registers_without_editing_root_composer(): void

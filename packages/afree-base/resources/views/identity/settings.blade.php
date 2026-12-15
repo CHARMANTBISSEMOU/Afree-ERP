@@ -21,7 +21,7 @@
 <div class="buttons"><button type="submit">{{ $hasPhoto ? 'Remplacer la photo' : 'Ajouter la photo' }}</button></div>
 </form>
 @if($hasPhoto)
-<form method="post" action="{{ route('afree.profile.photo.remove') }}">@csrf @method('DELETE')
+<form method="post" action="{{ route('afree.profile.photo.remove') }}" style="margin-top: 0.75rem;">@csrf @method('DELETE')
 <div class="buttons"><button type="submit">Retirer la photo</button></div></form>
 @endif
 
@@ -44,6 +44,9 @@
 <div class="buttons">
 <a class="btn secondary" href="{{ route('afree.admin.channels') }}">E-mail et Telegram</a>
 <a class="btn secondary" href="{{ route('afree.admin.roles') }}">Rôles des utilisateurs</a>
+@if(app(\Afree\Base\Identity\ResetLocalRecipe::class)->allowed(request()))
+<a class="btn secondary" href="{{ route('afree.local-recipe.confirm') }}">Réinitialiser l’application</a>
+@endif
 </div>
 @endif
 </div>

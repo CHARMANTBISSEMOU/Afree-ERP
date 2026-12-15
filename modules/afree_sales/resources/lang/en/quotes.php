@@ -14,6 +14,9 @@ return [
     'statuses' => ['draft' => 'Draft', 'sent' => 'Sent', 'accepted' => 'Accepted', 'refused' => 'Refused', 'expired' => 'Expired'],
     'fields' => [
         'number' => 'Number', 'customer' => 'Customer', 'customer_id' => 'Customer ID',
+        'customer_choose' => 'Choose a customer',
+        'product_choose' => 'Choose a product',
+        'sku_alt' => 'or enter the SKU',
         'customer_hint' => 'Customer identifier (UUID), shown on the customer record.',
         'issued_on' => 'Quote date', 'valid_until' => 'Valid until', 'status' => 'Status', 'notes' => 'Notes',
         'from' => 'From', 'to' => 'To', 'search_customer' => 'Customer (name or reference)',
@@ -24,7 +27,7 @@ return [
     'lines_hint' => 'Enter the item reference; price, tax and description come from the catalog. Empty lines are ignored.',
     'actions' => [
         'save' => 'Save', 'edit' => 'Edit', 'send' => 'Send to customer', 'accept' => 'Mark accepted',
-        'reject' => 'Mark refused', 'print' => 'Print / PDF', 'back' => 'Back to list', 'cancel' => 'Cancel',
+        'reject' => 'Mark refused', 'print' => 'Print / PDF', 'create_order' => 'Create order', 'back' => 'Back to list', 'cancel' => 'Cancel',
         'confirm_accept' => 'Confirm acceptance of this quote?', 'confirm_reject' => 'Confirm refusal of this quote?',
     ],
     'flash' => [

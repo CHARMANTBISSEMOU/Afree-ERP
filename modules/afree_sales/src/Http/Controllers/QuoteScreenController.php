@@ -8,6 +8,7 @@ use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Catalog\Contracts\Services\ProductQuery;
 use Afree\Partners\Contracts\Exceptions\PartnerArchived;
 use Afree\Partners\Contracts\Exceptions\PartnerNotFound;
+use Afree\Partners\Contracts\Services\PartnerSearch;
 use Afree\Sales\Application\QuoteService;
 use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Domain\Quote\Quote;
@@ -52,7 +53,7 @@ final class QuoteScreenController
 
     public function create(Request $request): View
     {
-        return view('sales::quotes.form', ['quote' => null, 'rows' => $this->rows(old('lines', [])), 'can' => $this->can($request)]);
+        return view('sales::quotes.form', $this->formData($request, null, old('lines', [])));
     }
 
     public function store(Request $request): RedirectResponse
@@ -79,11 +80,11 @@ final class QuoteScreenController
     {
         $quote = $this->load($request, $id);
         if ($quote->status() !== QuoteStatus::Draft) {
-            return redirect()->route('sales.quotes.show', $id)->withErrors(['quote' => __('sales::quotes.errors.not_editable')]);
+            return redirect()->route('sales.quotes.show', $id)->withErrors(['devis' => __('sales::quotes.errors.not_editable')]);
         }
-        $rows = old('lines') ? $this->rows(old('lines')) : array_map(fn ($l) => ['sku' => $l->sku, 'quantity' => $l->quantity, 'discount_percent' => $l->discountPercent], $quote->lines());
+        $rows = old('lines') ? $this->rows(old('lines')) : array_map(fn ($l) => ['product_id' => $l->productId, 'sku' => '', 'quantity' => $l->quantity, 'discount_percent' => $l->discountPercent], $quote->lines());
 
-        return view('sales::quotes.form', ['quote' => $quote, 'rows' => $this->rows($rows), 'can' => $this->can($request)]);
+        return view('sales::quotes.form', $this->formData($request, $quote, $rows));
     }
 
     public function update(Request $request, string $id): RedirectResponse
@@ -108,6 +109,9 @@ final class QuoteScreenController
     public function accept(Request $request, string $id): RedirectResponse
     {
         return $this->guard($request, function () use ($request, $id) {
+            if ($this->load($request, $id)->status() === QuoteStatus::Accepted) {
+                return redirect()->route('sales.quotes.show', $id)->with('status', __('sales::quotes.flash.accepted'));
+            }
             DB::transaction(fn () => $this->quotes->accept($this->org($request), $id, (string) Str::uuid7(), new DateTimeImmutable()));
 
             return redirect()->route('sales.quotes.show', $id)->with('status', __('sales::quotes.flash.accepted'));
@@ -121,6 +125,23 @@ final class QuoteScreenController
 
             return redirect()->route('sales.quotes.show', $id)->with('status', __('sales::quotes.flash.refused'));
         });
+    }
+
+    /** @param array<int, array<string, mixed>> $rows */
+    private function formData(Request $request, ?Quote $quote, array $rows): array
+    {
+        $org = $this->org($request);
+        $customers = $quote === null
+            ? app(PartnerSearch::class)->search($org, (string) $request->query('client', ''), 'customer', 60)
+            : [];
+
+        return [
+            'quote' => $quote,
+            'rows' => $this->rows($rows),
+            'customers' => $customers,
+            'products' => $this->products->searchActive($org, '', 100),
+            'can' => $this->can($request),
+        ];
     }
 
     private function org(Request $request): string
@@ -146,6 +167,7 @@ final class QuoteScreenController
         foreach (['create', 'update', 'send', 'accept', 'reject'] as $r) {
             $out[$r] = $this->context->permits($uid, $org, 'sales.quote.'.$r);
         }
+        $out['order'] = $this->context->permits($uid, $org, 'sales.order.create');
 
         return $out;
     }
@@ -154,25 +176,30 @@ final class QuoteScreenController
     private function validated(Request $request, bool $creating): array
     {
         $v = $request->validate([
-            'customer_id' => [$creating ? 'required' : 'prohibited', 'uuid'],
-            'issued_on' => ['required', 'date_format:Y-m-d'],
-            'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:issued_on'],
+            'customer_id' => [$creating ? 'required' : 'nullable', 'uuid'],
+            'issued_on' => ['nullable', 'date_format:Y-m-d'],
+            'valid_until' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.($request->input('issued_on') ? 'issued_on' : 'today')],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:200'],
+            'lines.*.product_id' => ['nullable', 'uuid'],
             'lines.*.sku' => ['nullable', 'string', 'max:64'],
             'lines.*.quantity' => ['nullable', 'regex:/^\d+(\.\d{1,3})?$/'],
             'lines.*.discount_percent' => ['nullable', 'regex:/^\d{1,3}(\.\d{1,2})?$/'],
         ]);
         $lines = [];
         foreach ($v['lines'] as $row) {
-            if (blank($row['sku'] ?? null)) {
+            $productId = $row['product_id'] ?? null;
+            if (blank($productId) && blank($row['sku'] ?? null)) {
                 continue; // ligne vide ignorée
             }
-            $product = $this->products->findActiveBySku($this->org($request), trim((string) $row['sku']));
-            if ($product === null) {
-                throw new InvalidArgumentException(__('sales::quotes.errors.unknown_sku', ['sku' => $row['sku']]));
+            if (blank($productId)) {
+                $product = $this->products->findActiveBySku($this->org($request), trim((string) $row['sku']));
+                if ($product === null) {
+                    throw new InvalidArgumentException(__('sales::quotes.errors.unknown_sku', ['sku' => $row['sku']]));
+                }
+                $productId = $product->id;
             }
-            $line = ['product_id' => $product->id, 'quantity' => (string) ($row['quantity'] ?: '1')];
+            $line = ['product_id' => (string) $productId, 'quantity' => (string) ($row['quantity'] ?: '1')];
             if (filled($row['discount_percent'] ?? null)) {
                 $line['discount_percent'] = (string) $row['discount_percent'];
             }
@@ -183,8 +210,8 @@ final class QuoteScreenController
         }
 
         return [
-            'customer_id' => (string) ($v['customer_id'] ?? ''),
-            'issued_on' => new DateTimeImmutable($v['issued_on']),
+            'customer_id' => $creating ? (string) ($v['customer_id'] ?? '') : '',
+            'issued_on' => new DateTimeImmutable($v['issued_on'] ?? 'today'),
             'valid_until' => new DateTimeImmutable($v['valid_until']),
             'notes' => $v['notes'] ?? null,
             'lines' => $lines,
@@ -196,7 +223,7 @@ final class QuoteScreenController
     {
         $rows = array_values($rows);
         while (count($rows) < 5) {
-            $rows[] = ['sku' => '', 'quantity' => '', 'discount_percent' => ''];
+            $rows[] = ['product_id' => '', 'sku' => '', 'quantity' => '', 'discount_percent' => ''];
         }
 
         return $rows;
@@ -209,9 +236,9 @@ final class QuoteScreenController
         } catch (SalesException $e) {
             abort_if($e->errorCode === 'sales.not_found', 404);
 
-            return back()->withInput()->withErrors(['quote' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['devis' => $e->getMessage()]);
         } catch (PartnerNotFound|PartnerArchived|QuoteLineException|InvalidArgumentException $e) {
-            return back()->withInput()->withErrors(['quote' => $e instanceof InvalidArgumentException || $e instanceof QuoteLineException ? $e->getMessage() : __('sales::quotes.errors.customer')]);
+            return back()->withInput()->withErrors(['devis' => $e instanceof InvalidArgumentException || $e instanceof QuoteLineException ? $e->getMessage() : __('sales::quotes.errors.customer')]);
         }
     }
 }

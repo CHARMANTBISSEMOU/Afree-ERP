@@ -74,6 +74,11 @@ final class ModuleLifecycle
     public function activeModuleIds(string $org): array
     {
         $active = $this->states($org)->where('state', 'active')->pluck('module_id')->all();
+        foreach (['afree_stock' => 'afree_inventory', 'afree_purchases' => 'afree_purchase'] as $extension => $module) {
+            if (in_array($extension, $active, true)) {
+                $active[] = $module;
+            }
+        }
         $active[] = 'afree_org';
 
         return array_values(array_unique(array_map('strval', $active)));

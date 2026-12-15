@@ -4,26 +4,40 @@ use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Sales\Http\Controllers\QuoteScreenController;
 use Illuminate\Support\Facades\Route;
 
-// Préfixe /espace/afree_sales déjà appliqué (auth, entreprise active, module actif).
+// Prefixe /espace/afree_sales deja applique (auth, entreprise active, module actif).
 // Ajouter le droit sur chaque route : ->middleware(RequireActiveOrganization::class.':sales.quote.read')
-// Chacun n'édite QUE son bloc.
+// Chaque membre edite uniquement son propre bloc.
 
 // === Membre 1 : devis ===
 Route::get('quotes', [QuoteScreenController::class, 'index'])->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.index');
 Route::get('quotes/create', [QuoteScreenController::class, 'create'])->middleware(RequireActiveOrganization::class.':sales.quote.create')->name('quotes.create');
 Route::post('quotes', [QuoteScreenController::class, 'store'])->middleware(RequireActiveOrganization::class.':sales.quote.create')->name('quotes.store');
-Route::get('quotes/{id}', [QuoteScreenController::class, 'show'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.show');
-Route::get('quotes/{id}/print', [QuoteScreenController::class, 'print'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.print');
-Route::get('quotes/{id}/edit', [QuoteScreenController::class, 'edit'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.update')->name('quotes.edit');
-Route::put('quotes/{id}', [QuoteScreenController::class, 'update'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.update')->name('quotes.update');
-Route::post('quotes/{id}/send', [QuoteScreenController::class, 'send'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.send')->name('quotes.send');
-Route::post('quotes/{id}/accept', [QuoteScreenController::class, 'accept'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.accept')->name('quotes.accept');
-Route::post('quotes/{id}/reject', [QuoteScreenController::class, 'reject'])->whereUuid('id')->middleware(RequireActiveOrganization::class.':sales.quote.reject')->name('quotes.reject');
+Route::get('quotes/{quoteId}', [QuoteScreenController::class, 'show'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.show');
+Route::get('quotes/{quoteId}/print', [QuoteScreenController::class, 'print'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.read')->name('quotes.print');
+Route::get('quotes/{quoteId}/edit', [QuoteScreenController::class, 'edit'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.update')->name('quotes.edit');
+Route::match(['put', 'patch'], 'quotes/{quoteId}', [QuoteScreenController::class, 'update'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.update')->name('quotes.update');
+Route::post('quotes/{quoteId}/send', [QuoteScreenController::class, 'send'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.send')->name('quotes.send');
+Route::post('quotes/{quoteId}/accept', [QuoteScreenController::class, 'accept'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.accept')->name('quotes.accept');
+Route::post('quotes/{quoteId}/reject', [QuoteScreenController::class, 'reject'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.reject')->name('quotes.reject');
 
 // === fin Membre 1 ===
 
 // === Membre 2 : commandes ===
 
+Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.read')->group(function (): void {
+    Route::get('/commandes', [\Afree\Sales\Http\Controllers\OrderController::class, 'index'])->name('orders.index');
+    Route::get('/commandes/{orderId}', [\Afree\Sales\Http\Controllers\OrderController::class, 'show'])->whereUuid('orderId')->name('orders.show');
+    Route::post('/devis/{quoteId}/commande', [\Afree\Sales\Http\Controllers\OrderController::class, 'fromQuote'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.create')
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.quote.read')
+        ->whereUuid('quoteId')->name('orders.from-quote');
+    Route::post('/commandes/{orderId}/valider', [\Afree\Sales\Http\Controllers\OrderController::class, 'validateOrder'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.validate')
+        ->whereUuid('orderId')->name('orders.validate');
+    Route::post('/commandes/{orderId}/annuler', [\Afree\Sales\Http\Controllers\OrderController::class, 'cancelOrder'])
+        ->middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.order.cancel')
+        ->whereUuid('orderId')->name('orders.cancel');
+});
 // === fin Membre 2 ===
 
 // === Membre 3 : liaison stock ===
@@ -32,4 +46,24 @@ Route::post('quotes/{id}/reject', [QuoteScreenController::class, 'reject'])->whe
 
 // === Membre 4 : livraisons ===
 
+use Afree\Sales\Http\Controllers\DeliveryController;
+
+Route::middleware(RequireActiveOrganization::class.':sales.order.read')->group(function (): void {
+    Route::get('/livraisons', [DeliveryController::class, 'index'])
+        ->name('deliveries.index');
+
+    Route::get('/livraisons/{deliveryId}', [DeliveryController::class, 'show'])
+        ->whereUuid('deliveryId')
+        ->name('deliveries.show');
+});
+
+Route::middleware(RequireActiveOrganization::class.':sales.delivery.create')->group(function (): void {
+    Route::get('/commandes/{orderId}/livraisons/create', [DeliveryController::class, 'create'])
+        ->whereUuid('orderId')
+        ->name('deliveries.create');
+
+    Route::post('/commandes/{orderId}/livraisons', [DeliveryController::class, 'store'])
+        ->whereUuid('orderId')
+        ->name('deliveries.store');
+});
 // === fin Membre 4 ===

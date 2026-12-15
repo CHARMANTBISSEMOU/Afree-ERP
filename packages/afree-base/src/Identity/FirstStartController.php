@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Afree\Base\Identity;
 
+use Afree\Base\Modules\ManifestRegistry;
+use Afree\Base\Modules\SyncModulePermissions;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +36,7 @@ final class FirstStartController
     {
         abort_unless($this->isLocal($request) && $this->isEmpty(), 404);
         $data = $request->validate([
-            'workspace' => ['required', 'string', 'regex:/^[a-z][a-z0-9-]{1,60}$/'],
+            'workspace' => ['required', 'string', 'regex:/\A[A-Za-z][A-Za-z0-9-]{1,60}\z/'],
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'min:12', 'confirmed', function ($attribute, $value, $fail) {
@@ -42,7 +44,21 @@ final class FirstStartController
                     $fail('Choisissez un mot de passe ne dépassant pas 72 octets, sans caractère nul.');
                 }
             }],
-        ], [], ['workspace' => 'identifiant de l’entreprise', 'name' => 'nom', 'email' => 'adresse e-mail']);
+        ], [
+            'workspace.required' => 'Saisissez un identifiant pour votre entreprise.',
+            'workspace.string' => 'Saisissez l’identifiant de votre entreprise sous forme de texte.',
+            'workspace.regex' => 'Choisissez un identifiant de 2 à 61 caractères. Commencez par une lettre et utilisez uniquement des lettres, des chiffres ou des tirets. Exemple : Papeterie-Centre.',
+            'name.required' => 'Saisissez votre nom.',
+            'name.string' => 'Saisissez votre nom sous forme de texte.',
+            'name.max' => 'Le nom ne doit pas dépasser 120 caractères.',
+            'email.required' => 'Saisissez votre adresse e-mail.',
+            'email.email' => 'Saisissez une adresse e-mail valide, par exemple nom@exemple.com.',
+            'email.max' => 'L’adresse e-mail ne doit pas dépasser 255 caractères.',
+            'password.required' => 'Choisissez un mot de passe.',
+            'password.string' => 'Saisissez votre mot de passe sous forme de texte.',
+            'password.min' => 'Le mot de passe doit contenir au moins 12 caractères.',
+            'password.confirmed' => 'Saisissez le même mot de passe dans les deux champs.',
+        ]);
 
         [$user, $organization] = DB::transaction(function () use ($data): array {
             if (DB::connection()->getDriverName() === 'pgsql') {
@@ -53,7 +69,7 @@ final class FirstStartController
 
             $organization = (string) Str::uuid();
             DB::table('base_organizations')->insert([
-                'id' => $organization, 'key' => $data['workspace'], 'created_at' => now(), 'updated_at' => now(),
+                'id' => $organization, 'key' => strtolower($data['workspace']), 'created_at' => now(), 'updated_at' => now(),
             ]);
             $user = User::create([
                 'name' => $data['name'], 'email' => strtolower($data['email']), 'password' => $data['password'],
@@ -69,6 +85,8 @@ final class FirstStartController
                 $permission = DB::table('base_permissions')->where('code', $code)->value('id');
                 DB::table('base_role_permissions')->insertOrIgnore(['role_id' => $role, 'permission_id' => $permission]);
             }
+
+            SyncModulePermissions::sync(app(ManifestRegistry::class), base_path('modules'));
 
             return [$user, $organization];
         });

@@ -10,7 +10,11 @@
     @if($quote)@method('PUT')@endif
     <div class="sq-grid">
         @if(! $quote)
-        <label>{{ __('sales::quotes.fields.customer_id') }}<input name="customer_id" value="{{ old('customer_id') }}" required maxlength="36" pattern="[0-9a-fA-F-]{36}"><small>{{ __('sales::quotes.fields.customer_hint') }}</small></label>
+        <label>{{ __('sales::quotes.fields.customer') }}
+            <select name="customer_id" required>
+                <option value="">{{ __('sales::quotes.fields.customer_choose') }}</option>
+                @foreach($customers as $c)<option value="{{ $c->id }}" @selected(old('customer_id') === $c->id)>{{ $c->name }} ({{ $c->reference }})</option>@endforeach
+            </select></label>
         @else
         <div><strong>{{ __('sales::quotes.fields.customer') }}</strong><br>{{ $quote->customer->name }} ({{ $quote->customer->reference }})</div>
         @endif
@@ -21,7 +25,8 @@
     <p>{{ __('sales::quotes.lines_hint') }}</p>
     <div class="sq-table"><table><thead><tr><th>{{ __('sales::quotes.fields.sku') }}</th><th>{{ __('sales::quotes.fields.quantity') }}</th><th>{{ __('sales::quotes.fields.discount') }}</th></tr></thead><tbody>
     @foreach($rows as $i => $row)<tr>
-        <td><input name="lines[{{ $i }}][sku]" value="{{ $row['sku'] ?? '' }}" maxlength="64"></td>
+        <td><select name="lines[{{ $i }}][product_id]"><option value="">{{ __('sales::quotes.fields.product_choose') }}</option>@foreach($products as $p)<option value="{{ $p->id }}" @selected(($row['product_id'] ?? '') === $p->id)>{{ $p->sku }} - {{ $p->name }}</option>@endforeach</select>
+            <input name="lines[{{ $i }}][sku]" value="{{ $row['sku'] ?? '' }}" maxlength="64" placeholder="{{ __('sales::quotes.fields.sku_alt') }}"></td>
         <td><input name="lines[{{ $i }}][quantity]" value="{{ $row['quantity'] ?? '' }}" inputmode="decimal" maxlength="12" placeholder="1"></td>
         <td><input name="lines[{{ $i }}][discount_percent]" value="{{ $row['discount_percent'] ?? '' }}" inputmode="decimal" maxlength="6" placeholder="0"></td>
     </tr>@endforeach</tbody></table></div>

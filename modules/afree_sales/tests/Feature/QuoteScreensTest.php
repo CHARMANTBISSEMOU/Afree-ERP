@@ -184,8 +184,8 @@ final class QuoteScreensTest extends TestCase
         $this->actAsMemberWith(['sales.quote.create']);
         $base = ['customer_id' => $this->customer, 'issued_on' => '2026-12-14', 'valid_until' => '2026-12-31'];
 
-        $this->post(self::BASE, $base + ['lines' => [['sku' => 'NOPE', 'quantity' => '1']]])->assertSessionHasErrors('quote');
-        $this->post(self::BASE, $base + ['lines' => [['sku' => '', 'quantity' => '']]])->assertSessionHasErrors('quote');
+        $this->post(self::BASE, $base + ['lines' => [['sku' => 'NOPE', 'quantity' => '1']]])->assertSessionHasErrors('devis');
+        $this->post(self::BASE, $base + ['lines' => [['sku' => '', 'quantity' => '']]])->assertSessionHasErrors('devis');
         $this->assertSame(0, DB::table('sales_quotes')->count());
     }
 }
