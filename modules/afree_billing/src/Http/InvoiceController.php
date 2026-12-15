@@ -8,6 +8,7 @@ use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Billing\Application\Invoice\CancelDraftInvoice;
 use Afree\Billing\Application\Invoice\IssueInvoice;
 use Afree\Billing\Application\Invoice\InvoicePdfRenderer;
+use Afree\Billing\Contracts\Exceptions\BillingException;
 use Afree\Billing\Domain\Money;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -163,12 +164,19 @@ final class InvoiceController
     public function issue(Request $request, string $invoice, IssueInvoice $issueInvoice): \Illuminate\Http\RedirectResponse
     {
         $organizationId = (string) $request->attributes->get('organization_id');
-        $issueInvoice->handle(
-            organizationId: $organizationId,
-            invoiceId: $invoice,
-            actorUserId: (int) $request->user()->id,
-            correlationId: $request->header('X-Correlation-Id'),
-        );
+        try {
+            $issueInvoice->handle(
+                organizationId: $organizationId,
+                invoiceId: $invoice,
+                actorUserId: (int) $request->user()->id,
+                correlationId: $request->header('X-Correlation-Id'),
+            );
+        } catch (BillingException $exception) {
+            // Facture inconnue ou d'une autre entreprise : même réponse, sans rien révéler.
+            abort_if($exception->errorCode() === BillingException::CODE_INVOICE_NOT_FOUND, 404);
+
+            return redirect()->route('billing.invoices.show', $invoice)->withErrors(['invoice' => $exception->getMessage()]);
+        }
 
         return redirect()->route('billing.invoices.show', $invoice)->with('status', 'La facture a été émise.');
     }
