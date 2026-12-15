@@ -6,7 +6,7 @@
 <h1>Historique des mouvements</h1>
 <p>Toutes les entrées, sorties, transferts et ajustements. Un mouvement validé n’est jamais modifié ni supprimé.</p>
 </div>
-@if(\Illuminate\Support\Facades\Route::has('inventory.movements.transfer.create'))
+@if(($canMoveStock ?? false) && \Illuminate\Support\Facades\Route::has('inventory.movements.transfer.create'))
 <a class="btn" href="{{ route('inventory.movements.transfer.create') }}">Nouveau transfert</a>
 @endif
 </div>

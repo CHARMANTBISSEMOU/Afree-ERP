@@ -21,6 +21,7 @@ use Afree\Inventory\Contracts\Services\StockReceiptCommand;
 use Afree\Inventory\Listeners\HandleCatalogProductArchived;
 use Afree\Inventory\Listeners\HandleCatalogProductCreated;
 use Afree\Inventory\Listeners\RecordLowStockAlert;
+use Afree\Inventory\Security\InventoryGate;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -57,6 +58,16 @@ final class InventoryServiceProvider extends ServiceProvider
         View::composer('inventory::frame', function ($view): void {
             $org = request()->attributes->get('organization_id');
             $view->with('openAlertCount', is_string($org) ? $this->app->make(StockAlertService::class)->openCount($org) : 0);
+        });
+
+        // Onglets et boutons de saisie : masqués pour un compte en lecture seule.
+        View::composer(['inventory::frame', 'inventory::movements.index'], function ($view): void {
+            $org = request()->attributes->get('organization_id');
+            $user = request()->user();
+            $can = fn (string $permission): bool => is_string($org) && $user !== null
+                && $this->app->make(InventoryGate::class)->allows((int) $user->id, $org, $permission);
+            $view->with('canMoveStock', $can('inventory.movement.create'));
+            $view->with('canManageReservations', $can('inventory.reservation.manage'));
         });
 
         if (!$this->app->routesAreCached()) {

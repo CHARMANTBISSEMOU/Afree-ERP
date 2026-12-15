@@ -31,11 +31,15 @@
 <nav class="inventory-nav" aria-label="Stocks">
 <a href="{{ route('inventory.stock.index') }}" @if(request()->routeIs('inventory.stock.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Stock disponible</span></a>
 <a href="{{ route('inventory.alerts.index') }}" @if(request()->routeIs('inventory.alerts.*')) aria-current="page" @endif><span>Alertes</span>@if(($openAlertCount ?? 0) > 0) <span class="inventory-badge low" aria-label="{{ $openAlertCount }} alerte(s) non vue(s)">{{ $openAlertCount }}</span>@endif</a>
+@if($canMoveStock ?? false)
 <a href="{{ route('inventory.movements.receipt.create') }}" @if(request()->routeIs('inventory.movements.receipt.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Entrée</span></a>
 <a href="{{ route('inventory.movements.issue.create') }}" @if(request()->routeIs('inventory.movements.issue.*')) aria-current="page" @endif><span>Sortie</span></a>
 <a href="{{ route('inventory.movements.transfer.create') }}" @if(request()->routeIs('inventory.movements.transfer.*')) aria-current="page" @endif><span>Transfert</span></a>
+@endif
 <a href="{{ route('inventory.movements.index') }}" @if(request()->routeIs('inventory.movements.index')) aria-current="page" @endif><span>Historique</span></a>
+@if($canManageReservations ?? false)
 <a href="{{ route('inventory.reservations.index') }}" @if(request()->routeIs('inventory.reservations.*')) aria-current="page" @endif><span>{{ __('inventory::inventory.nav.reservations') }}</span></a>
+@endif
 <a href="{{ route('inventory.adjustments.index') }}" @if(request()->routeIs('inventory.adjustments.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'disponibilites', 'size' => 28])<span>Inventaires</span></a>
 <a href="{{ route('inventory.warehouses.index') }}" @if(request()->routeIs('inventory.warehouses.*')) aria-current="page" @endif>@include('afree::modules.photo-icon', ['name' => 'organisation', 'size' => 28])<span>Entrepôts</span></a>
 </nav>
