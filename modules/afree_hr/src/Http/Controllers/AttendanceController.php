@@ -33,6 +33,46 @@ final class AttendanceController
         return $this->run($request, false);
     }
 
+    /** Liste les pointages de l'organisation pour les personnes disposant du droit de lecture RH. */
+    public function index(Request $request): JsonResponse
+    {
+        $userId = (int) $request->user()->id;
+        $organizationId = (string) $request->attributes->get('organization_id');
+        abort_unless($this->gate->allows($userId, $organizationId, AttendanceGate::READ), 403);
+
+        $filters = $request->validate([
+            'employee_id' => ['sometimes', 'nullable', 'uuid'],
+            'from' => ['sometimes', 'nullable', 'date'],
+            'to' => array_merge(['sometimes', 'nullable', 'date'], $request->filled('from') ? ['after_or_equal:from'] : []),
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = AttendanceRecordModel::query()->where('organization_id', $organizationId);
+        if (! empty($filters['employee_id'])) {
+            $query->where('employee_id', $filters['employee_id']);
+        }
+        if (! empty($filters['from'])) {
+            $query->whereDate('work_on', '>=', $filters['from']);
+        }
+        if (! empty($filters['to'])) {
+            $query->whereDate('work_on', '<=', $filters['to']);
+        }
+
+        $timezone = $this->service->timezone();
+        $records = $query->orderByDesc('work_on')
+            ->orderByDesc('check_in_at')
+            ->paginate((int) ($filters['per_page'] ?? 30))
+            ->withQueryString()
+            ->through(fn (AttendanceRecordModel $record): array => [
+                ...$this->payload($record),
+                'work_on' => $record->work_on->format('Y-m-d'),
+                'check_in_local' => $record->check_in_at->copy()->setTimezone($timezone)->toIso8601String(),
+                'check_out_local' => $record->check_out_at?->copy()->setTimezone($timezone)->toIso8601String(),
+            ]);
+
+        return response()->json($records);
+    }
+
     /** État de la journée du compte connecté. */
     public function today(Request $request): JsonResponse
     {
@@ -59,6 +99,25 @@ final class AttendanceController
             'timezone' => $timezone->getName(),
             'state' => $state,
             'records' => $records->map(fn (AttendanceRecordModel $r): array => $this->dayPayload($r, $timezone))->values()->all(),
+        ]]);
+    }
+
+    /** Lecture détaillée d'un pointage de l'organisation active. */
+    public function show(Request $request, string $record): JsonResponse
+    {
+        $userId = (int) $request->user()->id;
+        $organizationId = (string) $request->attributes->get('organization_id');
+        abort_unless($this->gate->allows($userId, $organizationId, AttendanceGate::READ), 403);
+        $attendance = AttendanceRecordModel::query()
+            ->where('organization_id', $organizationId)
+            ->findOrFail($record);
+        $timezone = $this->service->timezone();
+
+        return response()->json(['data' => [
+            ...$this->payload($attendance),
+            'work_on' => $attendance->work_on->format('Y-m-d'),
+            'check_in_local' => $attendance->check_in_at->copy()->setTimezone($timezone)->toIso8601String(),
+            'check_out_local' => $attendance->check_out_at?->copy()->setTimezone($timezone)->toIso8601String(),
         ]]);
     }
 

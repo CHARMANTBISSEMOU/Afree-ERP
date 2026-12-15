@@ -47,6 +47,11 @@ final class LeaveBalance
         $this->available -= $days;
     }
 
+    public function refund(int $days): void
+    {
+        $this->available += $days;
+    }
+
     public function release(int $days): void
     {
         $this->pending -= $days;

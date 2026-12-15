@@ -64,6 +64,21 @@ final class LeaveRequest
         $this->status = 'rejected';
     }
 
+    public function cancel(LeaveBalance $balance): void
+    {
+        if (! in_array($this->status, ['pending', 'approved'], true)) {
+            throw LeaveException::invalidTransition($this->status, 'cancelled');
+        }
+
+        $balance->requireEmployee($this->employeeId);
+        if ($this->status === 'pending') {
+            $balance->release($this->days);
+        } else {
+            $balance->refund($this->days);
+        }
+        $this->status = 'cancelled';
+    }
+
     public function status(): string
     {
         return $this->status;

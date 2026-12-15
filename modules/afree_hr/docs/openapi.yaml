@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: Afree-ERP - Ressources humaines (M1)
-  version: 1.1.0
+  title: Afree-ERP - Ressources humaines
+  version: 1.3.0
   description: API des dossiers du personnel, postes, contrats et documents protégés.
 servers:
   - url: /api/v1/hr
@@ -31,7 +31,50 @@ components:
       properties:
         message: {type: string}
 paths:
+  /attendance/check-in:
+    post:
+      summary: Enregistrer une arrivée du compte connecté
+      responses:
+        '201': {description: Arrivée enregistrée}
+        '403': {description: Droit de pointage requis ou aucun dossier associé}
+        '409': {description: Une arrivée est déjà ouverte}
+  /attendance/check-out:
+    post:
+      summary: Enregistrer un départ du compte connecté
+      responses:
+        '200': {description: Départ enregistré}
+        '403': {description: Droit de pointage requis ou aucun dossier associé}
+        '409': {description: Aucun pointage ouvert}
+  /attendance/today:
+    get:
+      summary: Consulter l’état du pointage du jour pour le compte connecté
+      responses:
+        '200': {description: Pointages du jour local, avec heures UTC et locales}
+        '403': {description: Permission hr.attendance.read requise ou aucun dossier associé}
+  /attendance:
+    get:
+      operationId: listAttendance
+      summary: Consulter les pointages de l’organisation
+      description: Exige hr.attendance.read. Les filtres de dates portent sur le jour local de travail.
+      parameters:
+        - {name: employee_id, in: query, schema: {type: string, format: uuid}}
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: Liste paginée des pointages avec heures UTC et locales}
+        '403': {description: Permission hr.attendance.read requise}
+        '422': {description: Filtres invalides}
   /attendance/{record}:
+    get:
+      operationId: showAttendance
+      summary: Consulter un pointage de l’organisation active
+      parameters:
+        - {name: record, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Pointage avec heures UTC et locales}
+        '403': {description: Permission hr.attendance.read requise}
+        '404': {description: Pointage introuvable dans l’organisation}
     patch:
       operationId: correctAttendance
       summary: Corriger les heures d’un pointage et enregistrer le motif
@@ -110,6 +153,12 @@ paths:
         '200': {description: Dossier modifié}
         '422': {description: Validation échouée}
         '403': {description: Permission refusée}
+    delete:
+      summary: Sortir l’employé des effectifs sans supprimer son dossier
+      responses:
+        '204': {description: Employé sorti et contrats concernés clôturés}
+        '403': {description: Permission hr.employee.terminate requise}
+        '404': {description: Employé introuvable dans l’organisation}
   /employees/{employee}/terminate:
     post:
       summary: Mettre fin à l'emploi et clôturer les contrats actifs concernés
@@ -123,6 +172,28 @@ paths:
       responses:
         '200': {description: Dossier réactivé}
         '403': {description: Permission refusée}
+  /positions/{position}:
+    parameters:
+      - {name: position, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Consulter un poste
+      responses:
+        '200': {description: Poste de l’organisation active}
+        '403': {description: Permission hr.position.read requise}
+        '404': {description: Poste introuvable}
+    patch:
+      summary: Modifier un poste
+      responses:
+        '200': {description: Poste modifié}
+        '403': {description: Permission hr.position.update requise}
+        '404': {description: Poste introuvable dans l’organisation}
+        '422': {description: Données invalides}
+    delete:
+      summary: Désactiver un poste sans supprimer son historique
+      responses:
+        '204': {description: Poste désactivé}
+        '403': {description: Permission hr.position.delete requise}
+        '404': {description: Poste introuvable dans l’organisation}
   /positions:
     get: {summary: Lister les postes, responses: {'200': {description: Liste paginée}, '403': {description: Permission refusée}}}
     post: {summary: Créer un poste, responses: {'201': {description: Poste créé}, '422': {description: Validation échouée}}}
@@ -144,6 +215,12 @@ paths:
         '200': {description: Contrat modifié}
         '422': {description: Validation échouée}
         '403': {description: Permission refusée}
+    delete:
+      summary: Annuler un contrat sans supprimer son historique
+      responses:
+        '204': {description: Contrat annulé}
+        '403': {description: Permission hr.contract.delete requise}
+        '404': {description: Contrat absent de l'organisation}
   /contracts/{contract}/document:
     parameters:
       - {name: contract, in: path, required: true, schema: {type: string, format: uuid}}
@@ -188,6 +265,132 @@ paths:
         '401': {description: Authentification requise}
         '403': {description: Permission refusée ou dossier absent}
         '422': {description: Période, chevauchement ou solde invalide}
+  /leaves/{leaveRequest}:
+    parameters:
+      - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Consulter une demande accessible à l’employé ou à son responsable
+      responses:
+        '200': {description: Demande de congé}
+        '403': {description: Permission ou périmètre refusé}
+        '404': {description: Demande introuvable dans l’organisation}
+    patch:
+      summary: Modifier une demande encore en attente
+      responses:
+        '200': {description: Demande modifiée, soldes et historique mis à jour}
+        '403': {description: Permission ou périmètre refusé}
+        '404': {description: Demande introuvable dans l’organisation}
+        '422': {description: Transition, solde ou période invalide}
+    delete:
+      summary: Annuler une demande et conserver sa trace
+      responses:
+        '204': {description: Demande annulée; le solde est réconcilié}
+        '403': {description: Permission ou périmètre refusé}
+        '404': {description: Demande introuvable dans l’organisation}
+        '422': {description: La demande ne peut plus être annulée}
+  /leave-types:
+    get:
+      summary: Lister les types de congé de l’organisation
+      parameters:
+        - {name: status, in: query, schema: {type: string, enum: [active, archived]}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: Types paginés}
+        '403': {description: Permission hr.leave_type.read requise}
+    post:
+      summary: Créer un type de congé
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: {type: string, maxLength: 30}
+                name: {type: string, maxLength: 120}
+                is_paid: {type: boolean, default: true}
+                annual_days: {type: integer, minimum: 0, maximum: 65535, default: 0}
+                requires_approval: {type: boolean, default: true}
+      responses:
+        '201': {description: Type créé}
+        '403': {description: Permission hr.leave_type.create requise}
+        '422': {description: Code ou configuration invalide}
+  /leave-types/{leaveType}:
+    parameters:
+      - {name: leaveType, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      summary: Modifier ou archiver un type de congé
+      responses:
+        '200': {description: Type modifié}
+        '403': {description: Permission hr.leave_type.update requise}
+        '404': {description: Type introuvable dans l’organisation}
+        '422': {description: Configuration invalide}
+    get:
+      summary: Lire un type de congé, y compris archivé
+      responses:
+        '200': {description: Type de congé}
+        '403': {description: Permission hr.leave_type.read requise}
+        '404': {description: Type introuvable}
+    delete:
+      summary: Archiver un type sans supprimer les demandes historiques
+      responses:
+        '204': {description: Type archivé}
+        '403': {description: Permission hr.leave_type.update requise}
+        '404': {description: Type introuvable}
+    put:
+      summary: Modifier ou archiver un type de congé
+      responses:
+        '200': {description: Type modifié}
+        '403': {description: Permission hr.leave_type.update requise}
+        '404': {description: Type introuvable dans l’organisation}
+        '422': {description: Configuration invalide}
+  /leave-balances:
+    get:
+      summary: Consulter les soldes annuels de congés
+      parameters:
+        - {name: employee_id, in: query, schema: {type: string, format: uuid}}
+        - {name: year, in: query, schema: {type: integer, minimum: 2000, maximum: 9999}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: Soldes paginés de l’organisation}
+        '403': {description: Permission hr.leave_balance.read requise}
+    put:
+      summary: Attribuer ou ajuster le solde annuel d’un employé
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [employee_id, leave_type_id, year, available_days]
+              properties:
+                employee_id: {type: string, format: uuid}
+                leave_type_id: {type: string, format: uuid}
+                year: {type: integer, minimum: 2000, maximum: 9999}
+                available_days: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Solde modifié}
+        '201': {description: Solde créé}
+        '403': {description: Permission hr.leave_balance.manage requise}
+        '404': {description: Employé ou type actif introuvable dans l’organisation}
+        '422': {description: Le solde disponible ne peut pas passer sous les jours en attente}
+  /leave-balances/{balance}:
+    parameters:
+      - {name: balance, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Lire un solde annuel
+      responses:
+        '200': {description: Solde annuel}
+        '403': {description: Permission hr.leave_balance.read requise}
+        '404': {description: Solde introuvable}
+    delete:
+      summary: Supprimer un solde sans demandes en attente
+      responses:
+        '204': {description: Solde supprimé}
+        '403': {description: Permission hr.leave_balance.manage requise}
+        '404': {description: Solde introuvable}
+        '409': {description: Des demandes en attente utilisent ce solde}
   /leaves/{leaveRequest}/approve:
     parameters:
       - {name: leaveRequest, in: path, required: true, schema: {type: string, format: uuid}}
@@ -226,3 +429,141 @@ paths:
         '200': {description: Journal des transitions et soldes}
         '403': {description: Permission ou périmètre refusé}
         '404': {description: Demande absente de l'organisation}
+  /teams:
+    get:
+      summary: Lister les équipes, avec filtre optionnel de département
+      parameters:
+        - {name: department_id, in: query, schema: {type: string, format: uuid}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: Liste paginée des équipes de l’organisation}
+        '403': {description: Permission hr.team.read requise}
+    post:
+      summary: Créer une équipe dans un département actif
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [department_id, name]
+              properties:
+                department_id: {type: string, format: uuid}
+                name: {type: string, maxLength: 150}
+                description: {type: string, nullable: true}
+                lead_user_id: {type: integer, nullable: true}
+      responses:
+        '201': {description: Équipe créée}
+        '403': {description: Permission hr.team.create requise}
+        '409': {description: Nom déjà utilisé dans ce département}
+        '422': {description: Équipe ou département invalide}
+  /teams/{team}:
+    parameters:
+      - {name: team, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Lire une équipe
+      responses:
+        '200': {description: Équipe de l’organisation active}
+        '403': {description: Permission hr.team.read requise}
+        '404': {description: Équipe introuvable dans l’organisation}
+    patch:
+      summary: Modifier une équipe ou la déplacer dans un département actif
+      responses:
+        '200': {description: Équipe modifiée}
+        '403': {description: Permission hr.team.update requise}
+        '409': {description: Nom déjà utilisé dans le département cible}
+        '422': {description: Équipe ou département invalide}
+    put:
+      summary: Modifier une équipe ou la déplacer dans un département actif
+      responses:
+        '200': {description: Équipe modifiée}
+        '403': {description: Permission hr.team.update requise}
+        '409': {description: Nom déjà utilisé dans le département cible}
+        '422': {description: Équipe ou département invalide}
+    delete:
+      summary: Supprimer une équipe et ses adhésions
+      responses:
+        '204': {description: Équipe supprimée}
+        '403': {description: Permission hr.team.delete requise}
+        '404': {description: Équipe introuvable dans l’organisation}
+  /teams/{team}/members:
+    parameters:
+      - {name: team, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Lister les identifiants des membres d’une équipe
+      responses:
+        '200': {description: Identifiants des comptes membres}
+        '403': {description: Permission hr.team_member.read requise}
+        '404': {description: Équipe introuvable dans l’organisation}
+    post:
+      summary: Ajouter un membre actif de l’organisation à une équipe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: {type: integer, minimum: 1}
+      responses:
+        '201': {description: Membre ajouté}
+        '403': {description: Permission hr.team_member.add requise}
+        '409': {description: Utilisateur déjà membre de l’équipe}
+        '422': {description: Utilisateur non membre actif de l’organisation}
+  /teams/{team}/members/{user}:
+    delete:
+      summary: Retirer un membre d’une équipe
+      parameters:
+        - {name: team, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: user, in: path, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '204': {description: Membre retiré}
+        '403': {description: Permission hr.team_member.remove requise}
+        '404': {description: Équipe ou membre introuvable}
+  /departments:
+    get:
+      summary: Lister les départements actifs
+      responses:
+        '200': {description: Départements actifs de l’organisation}
+        '403': {description: Permission hr.department.read requise}
+    post:
+      summary: Créer un département
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 150}
+                description: {type: string, nullable: true}
+                manager_user_id: {type: integer, nullable: true}
+      responses:
+        '201': {description: Département créé}
+        '403': {description: Permission hr.department.create requise}
+        '409': {description: Nom déjà utilisé}
+        '422': {description: Nom invalide}
+  /departments/{department}:
+    parameters:
+      - {name: department, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Lire un département
+      responses:
+        '200': {description: Département, y compris s’il est archivé}
+        '403': {description: Permission hr.department.read requise}
+        '404': {description: Département introuvable dans l’organisation}
+    put:
+      summary: Modifier un département
+      responses:
+        '200': {description: Département modifié}
+        '403': {description: Permission hr.department.update requise}
+        '409': {description: Nom déjà utilisé}
+        '422': {description: Données invalides}
+    delete:
+      summary: Archiver un département
+      responses:
+        '204': {description: Département archivé}
+        '403': {description: Permission hr.department.delete requise}
+        '404': {description: Département introuvable dans l’organisation}

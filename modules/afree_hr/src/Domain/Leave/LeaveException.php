@@ -25,6 +25,11 @@ final class LeaveException extends \DomainException
         return new self("Solde insuffisant : $available jour(s) disponible(s), $requested demandé(s).", 'hr.leave.insufficient_balance');
     }
 
+    public static function inactiveType(): self
+    {
+        return new self('Ce type de congé n’est pas disponible.', 'hr.leave.inactive_type');
+    }
+
     public static function overlapping(): self
     {
         return new self('Une demande existe déjà sur cette période.', 'hr.leave.overlapping_request');

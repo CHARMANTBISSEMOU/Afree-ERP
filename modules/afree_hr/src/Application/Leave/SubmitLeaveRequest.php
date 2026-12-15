@@ -26,6 +26,16 @@ final class SubmitLeaveRequest
     public function handle(SubmitLeaveInput $input, LeaveActor $actor): string
     {
         return DB::transaction(function () use ($input, $actor): string {
+            $leaveType = DB::table('hr_leave_types')
+                ->where('organization_id', $actor->organizationId)
+                ->where('id', $input->leaveTypeId)
+                ->where('status', 'active')
+                ->first();
+
+            if ($leaveType === null) {
+                throw LeaveException::inactiveType();
+            }
+
             $balanceRow = DB::table('hr_leave_balances')
                 ->where('organization_id', $actor->organizationId)
                 ->where('employee_id', $input->employeeId)
@@ -52,7 +62,13 @@ final class SubmitLeaveRequest
                 $this->activeRequestsOverlapping($actor->organizationId, $input),
             );
 
+            $requiresApproval = (bool) $leaveType->requires_approval;
+            if (! $requiresApproval) {
+                $request->approve($balance);
+            }
+
             DB::table('hr_leave_balances')->where('id', $balanceRow->id)->update([
+                'available_days' => $balance->available(),
                 'pending_days' => $balance->pending(),
                 'updated_by' => $actor->userId,
                 'updated_at' => now(),
@@ -69,6 +85,8 @@ final class SubmitLeaveRequest
                 'days' => $request->days,
                 'status' => $request->status(),
                 'reason' => $input->reason,
+                'decided_by_user_id' => $requiresApproval ? null : $actor->userId,
+                'decided_at' => $requiresApproval ? null : now(),
                 'created_by' => $actor->userId,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -76,7 +94,7 @@ final class SubmitLeaveRequest
 
             LeaveHistory::record(
                 $actor, $id, $input->employeeId, $input->leaveTypeId, (int) $input->from->format('Y'),
-                'requested', null, $request->status(), $balance, $input->reason,
+                $requiresApproval ? 'requested' : 'auto_approved', null, $request->status(), $balance, $input->reason,
             );
 
             return $id;

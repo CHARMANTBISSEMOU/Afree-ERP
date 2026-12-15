@@ -1,7 +1,7 @@
 {
   "id": "afree_hr",
   "name": "Ressources humaines",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "table_prefix": "hr_",
   "provider": "Afree\\Hr\\HrServiceProvider",
   "dependencies": {
@@ -18,9 +18,11 @@
     "hr.position.read",
     "hr.position.create",
     "hr.position.update",
+    "hr.position.delete",
     "hr.contract.read",
     "hr.contract.create",
     "hr.contract.update",
+    "hr.contract.delete",
     "hr.contract.read_document",
     "hr.contract.upload_document",
     "hr.employee.read_self",
@@ -40,8 +42,15 @@
     "hr.team_member.remove",
     "hr.leave.read",
     "hr.leave.request",
+    "hr.leave.update",
+    "hr.leave.cancel",
     "hr.leave.approve",
-    "hr.leave.history"
+    "hr.leave.history",
+    "hr.leave_type.read",
+    "hr.leave_type.create",
+    "hr.leave_type.update",
+    "hr.leave_balance.read",
+    "hr.leave_balance.manage"
   ],
   "services": [
     "Afree\\Hr\\Contracts\\Services\\EmployeeAccountResolver",
@@ -67,6 +76,15 @@
       "icon": "personnel",
       "permission": "hr.employee.read",
       "order": 30
+    },
+    {
+      "id": "hr-admin",
+      "label": "Administration RH",
+      "route": "hr.admin.index",
+      "section": "equipe",
+      "icon": "personnel",
+      "permission": "hr.employee.read",
+      "order": 35
     },
     {
       "id": "hr-leaves",

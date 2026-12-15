@@ -6,10 +6,12 @@ namespace Afree\Hr\Http\Controllers;
 
 use Afree\Hr\Application\Attendance\EmployeeLookup;
 use Afree\Hr\Application\Leave\DecideLeaveRequest;
+use Afree\Hr\Application\Leave\CancelLeaveRequest;
 use Afree\Hr\Application\Leave\LeaveActor;
 use Afree\Hr\Application\Leave\LeaveApplicationException;
 use Afree\Hr\Application\Leave\SubmitLeaveInput;
 use Afree\Hr\Application\Leave\SubmitLeaveRequest;
+use Afree\Hr\Application\Leave\ReviseLeaveRequest;
 use DateTimeImmutable;
 use Illuminate\Contracts\View\View;
 use Afree\Hr\Infrastructure\TeamEmployeeScope;
@@ -28,6 +30,8 @@ final class LeaveController
         private readonly HrGate $gate,
         private readonly SubmitLeaveRequest $submitLeave,
         private readonly DecideLeaveRequest $decideLeave,
+        private readonly ReviseLeaveRequest $reviseLeave,
+        private readonly CancelLeaveRequest $cancelLeave,
         private readonly TeamEmployeeScope $scope,
         private readonly EmployeeLookup $employees,
     ) {}
@@ -109,10 +113,85 @@ final class LeaveController
         }
 
         if (! $request->expectsJson() && ! $request->routeIs('api.hr.*')) {
-            return redirect()->route('hr.leaves.index')->with('status', __('hr::hr.leaves.submitted'));
+            return redirect()->route('hr.leaves.index')->with(
+                'status',
+                __($leave->status === 'approved' ? 'hr::hr.leaves.approved' : 'hr::hr.leaves.submitted'),
+            );
         }
 
         return response()->json(['data' => $leave], 201);
+    }
+
+    public function show(Request $request, string $leaveRequest): JsonResponse
+    {
+        $organizationId = $this->organization($request);
+        abort_unless($this->gate->allows((int) $request->user()->id, $organizationId, 'hr.leave.read'), 403);
+        $leave = LeaveRequest::query()->where('organization_id', $organizationId)->whereKey($leaveRequest)->firstOrFail();
+        abort_unless($this->canAccessRequest($request, $organizationId, $leave->employee_id), 403);
+
+        return response()->json(['data' => $leave]);
+    }
+
+    public function update(Request $request, string $leaveRequest): JsonResponse
+    {
+        $organizationId = $this->organization($request);
+        abort_unless($this->gate->allows((int) $request->user()->id, $organizationId, 'hr.leave.update'), 403);
+        $leave = LeaveRequest::query()->where('organization_id', $organizationId)->whereKey($leaveRequest)->firstOrFail();
+        abort_unless($this->canChangeRequest($request, $organizationId, $leave->employee_id), 403);
+        $data = $request->validate([
+            'starts_on' => ['sometimes', 'required', 'date_format:Y-m-d'],
+            'ends_on' => ['sometimes', 'required', 'date_format:Y-m-d'],
+            'reason' => ['sometimes', 'nullable', 'string', 'max:2000'],
+        ]);
+        $startsOn = new DateTimeImmutable($data['starts_on'] ?? $leave->starts_on->format('Y-m-d'));
+        $endsOn = new DateTimeImmutable($data['ends_on'] ?? $leave->ends_on->format('Y-m-d'));
+
+        try {
+            $this->reviseLeave->handle(
+                $leaveRequest,
+                new LeaveActor((int) $request->user()->id, $organizationId),
+                $startsOn,
+                $endsOn,
+                array_key_exists('reason', $data) ? $data['reason'] : $leave->reason,
+            );
+        } catch (LeaveApplicationException $exception) {
+            $status = $exception->errorCode === 'hr.leave.request_not_found' ? 404 : 422;
+
+            return $this->problem($request, $exception->getMessage(), $status, $exception->errorCode);
+        } catch (LeaveException $exception) {
+            return $this->problem($request, $exception->getMessage(), 422, $exception->errorCode);
+        }
+
+        return response()->json(['data' => $leave->fresh()]);
+    }
+
+    public function destroy(Request $request, string $leaveRequest): JsonResponse|RedirectResponse
+    {
+        $organizationId = $this->organization($request);
+        abort_unless($this->gate->allows((int) $request->user()->id, $organizationId, 'hr.leave.cancel'), 403);
+        $leave = LeaveRequest::query()->where('organization_id', $organizationId)->whereKey($leaveRequest)->firstOrFail();
+        abort_unless($this->canChangeRequest($request, $organizationId, $leave->employee_id), 403);
+        $data = $request->validate(['decision_note' => ['nullable', 'string', 'max:2000']]);
+
+        try {
+            $this->cancelLeave->handle(
+                $leaveRequest,
+                new LeaveActor((int) $request->user()->id, $organizationId),
+                $data['decision_note'] ?? null,
+            );
+        } catch (LeaveApplicationException $exception) {
+            $status = $exception->errorCode === 'hr.leave.request_not_found' ? 404 : 422;
+
+            return $this->problem($request, $exception->getMessage(), $status, $exception->errorCode);
+        } catch (LeaveException $exception) {
+            return $this->problem($request, $exception->getMessage(), 422, $exception->errorCode);
+        }
+
+        if (! $request->expectsJson() && ! $request->routeIs('api.hr.*')) {
+            return redirect()->route('hr.leaves.index')->with('status', __('hr::hr.leaves.cancelled'));
+        }
+
+        return response()->json([], 204);
     }
 
     public function approve(Request $request, string $leaveRequest): JsonResponse|RedirectResponse
@@ -211,6 +290,26 @@ final class LeaveController
     {
         return $this->gate->allows((int) $request->user()->id, $organizationId, 'hr.leave.read')
             && $this->employees->employeeIdForUser((int) $request->user()->id, $organizationId) === $employeeId;
+    }
+
+    private function canAccessRequest(Request $request, string $organizationId, string $employeeId): bool
+    {
+        return $this->canReadOwn($request, $organizationId, $employeeId)
+            || $this->canManageRequest($request, $organizationId, $employeeId);
+    }
+
+    private function canManageRequest(Request $request, string $organizationId, string $employeeId): bool
+    {
+        $userId = (int) $request->user()->id;
+
+        return $this->gate->allows($userId, $organizationId, 'hr.leave.approve')
+            && $this->scope->manages($userId, $organizationId, $employeeId);
+    }
+
+    private function canChangeRequest(Request $request, string $organizationId, string $employeeId): bool
+    {
+        return $this->employees->employeeIdForUser((int) $request->user()->id, $organizationId) === $employeeId
+            || $this->canManageRequest($request, $organizationId, $employeeId);
     }
 
     private function problem(Request $request, string $title, int $status, string $code): JsonResponse|RedirectResponse

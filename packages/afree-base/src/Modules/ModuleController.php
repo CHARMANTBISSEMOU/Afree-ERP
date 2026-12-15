@@ -139,6 +139,16 @@ final class ModuleController
         $entry=$this->modules->entries($org)[$module]??abort(404);
         abort_unless($entry['state']==='active',404);
         abort_unless($this->modules->permitted($uid,$org,ModuleLifecycle::permission($module)),403);
+        if ($module === 'afree_hr') {
+            return match ($tab) {
+                null => redirect()->route('hr.admin.index'),
+                'personnel' => redirect()->route('hr.employees.index'),
+                'equipes' => redirect()->to(route('hr.admin.index').'#structure'),
+                'conges', 'nouveau-conge' => redirect()->route('hr.leaves.index'),
+                'presences' => redirect()->to(route('hr.admin.index').'#attendance'),
+                default => abort(404),
+            };
+        }
         if ($module === 'afree_crm' && $tab === 'nouveau-prospect'
             && \Illuminate\Support\Facades\Route::has('crm.leads.create')) {
             return redirect()->route('crm.leads.create');
@@ -156,7 +166,6 @@ final class ModuleController
         if ($module==='afree_reports' && $tab==='tableau-de-bord') {
             return $this->home($r);
         }
-        if ($module==='afree_hr' && $tab==='personnel') { $entry['preview']['tabs']['personnel']='Employés'; }
         if ($module==='afree_stock' && $tab==='disponibilites') { $entry['preview']['tabs']['disponibilites']='Stock disponible'; }
         $details=$this->flow->presentation($module);
         $own=$details['tasks'] + $entry['preview']['tabs'];
