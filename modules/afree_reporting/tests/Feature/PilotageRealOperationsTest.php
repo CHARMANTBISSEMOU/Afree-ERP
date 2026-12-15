@@ -58,9 +58,16 @@ final class PilotageRealOperationsTest extends TestCase
         ]);
         DB::table('inventory_stock_levels')->insert([
             'id' => (string) Str::uuid(), 'organization_id' => $org, 'product_id' => $product,
-            'warehouse_id' => $warehouse, 'physical_qty' => '40.000', 'reserved_qty' => '0.000',
+            'warehouse_id' => $warehouse, 'physical_qty' => '39.000', 'reserved_qty' => '0.000',
             'product_archived' => false, 'created_at' => now(), 'updated_at' => now(),
         ]);
+
+        // Configure the warehouse threshold before any reservation; Pilotage's
+        // default threshold is also 10, so the shipment must publish the alert.
+        $this->putJson('/api/v1/inventory/stock/threshold', [
+            'product_id' => $product, 'warehouse_id' => $warehouse, 'alert_threshold' => '10',
+        ])->assertOk();
+        $this->assertDatabaseCount('reporting_alerts', 0);
 
         // Les clients, produits et stocks de départ sont des fixtures. Toutes
         // les écritures du parcours commercial passent ensuite par les routes réelles.
@@ -84,7 +91,7 @@ final class PilotageRealOperationsTest extends TestCase
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('sales_orders', ['id' => $order->id, 'status' => 'validated']);
         $this->assertDatabaseHas('inventory_stock_levels', [
-            'organization_id' => $org, 'product_id' => $product, 'physical_qty' => 40, 'reserved_qty' => 30,
+            'organization_id' => $org, 'product_id' => $product, 'physical_qty' => 39, 'reserved_qty' => 30,
         ]);
         event(new OrderValidated($org, $order->id, $order->id, $customer));
         $this->assertDatabaseHas('reporting_fact_sales', ['order_id' => $order->id, 'amount' => 75000]);
@@ -101,9 +108,13 @@ final class PilotageRealOperationsTest extends TestCase
 
         $this->assertDatabaseHas('sales_orders', ['id' => $order->id, 'status' => 'partially_delivered']);
         $this->assertDatabaseHas('inventory_stock_levels', [
-            'organization_id' => $org, 'product_id' => $product, 'physical_qty' => 20, 'reserved_qty' => 10,
+            'organization_id' => $org, 'product_id' => $product, 'physical_qty' => 19, 'reserved_qty' => 10,
         ]);
         $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('reporting_alerts', 1);
+        $this->assertDatabaseHas('reporting_alerts', [
+            'organization_id' => $org, 'rule_code' => 'low_stock', 'status' => 'open',
+        ]);
         $this->assertDatabaseCount('billing_invoices', 1);
         $this->assertDatabaseHas('billing_invoices', [
             'organization_id' => $org, 'order_id' => $order->id, 'status' => 'draft', 'total_amount' => 50000,
