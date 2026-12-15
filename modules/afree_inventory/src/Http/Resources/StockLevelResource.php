@@ -33,6 +33,7 @@ final class StockLevelResource extends JsonResource
             'available_quantity' => $item['available_quantity'],
             'expected_quantity' => $item['expected_quantity'],
             'forecast_quantity' => $item['forecast_quantity'] ?? null,
+            'forecast_includes_expected' => (bool) ($item['forecast_includes_expected'] ?? false),
             'coverage_days' => $item['coverage_days'] ?? null,
             'alert_threshold' => $item['alert_threshold'],
             'low_stock' => (bool) $item['low_stock'],

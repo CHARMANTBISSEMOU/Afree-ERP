@@ -49,9 +49,13 @@ final class StockForecastTest extends TestCase
         $this->assertSame('20.000', $level['forecast_quantity']);
         $this->assertSame(100, $level['coverage_days']);
 
+        // Aucun module ne fournit l'attendu : l'API et l'écran le disent clairement.
+        $this->assertFalse($level['forecast_includes_expected']);
+
         // L'écran affiche les nouvelles colonnes.
         $this->get(self::WEB.'niveaux')->assertOk()
-            ->assertSee('Prévisionnel')->assertSee('Couverture')->assertSee('100 j');
+            ->assertSee('Prévisionnel')->assertSee('Couverture')->assertSee('100 j')
+            ->assertSee('Réceptions attendues non prises en compte');
     }
 
     public function test_expected_quantity_is_added_to_the_forecast(): void
@@ -73,6 +77,37 @@ final class StockForecastTest extends TestCase
         $level = $this->getJson('/api/v1/inventory/stock')->assertOk()->json('data.0');
         $this->assertSame('10.000', $level['expected_quantity']);
         $this->assertSame('15.000', $level['forecast_quantity']);
+        $this->assertTrue($level['forecast_includes_expected']);
+        $this->get(self::WEB.'niveaux')->assertOk()->assertDontSee('Réceptions attendues non prises en compte');
+    }
+
+    public function test_small_consumption_still_gives_a_coverage(): void
+    {
+        $org = $this->createOrganization();
+        $this->loginWithPermissions($org, ['inventory.stock.read', 'inventory.movement.create']);
+        $product = $this->createCatalogProduct($this->createCatalogUnit());
+        $a = $this->warehouse($org, 'A');
+        $this->post(self::WEB.'entrees', $this->form($product, $a, '10'))->assertRedirect();
+
+        // 0,02 sorti en 30 jours : moins de 0,001 par jour. Avant, la moyenne arrondie à 0 effaçait la couverture.
+        DB::table('inventory_movements')->insert([
+            'id' => (string) Str::uuid(), 'organization_id' => $org, 'product_id' => $product, 'warehouse_id' => $a,
+            'type' => 'issue', 'quantity' => 0.02, 'reason' => 'Échantillon', 'status' => 'validated',
+            'created_at' => now()->subDays(2), 'updated_at' => now()->subDays(2),
+        ]);
+
+        // Couverture calculée avant arrondi : 10 × 30 ÷ 0,02 = 15 000 jours.
+        $level = $this->getJson('/api/v1/inventory/stock')->assertOk()->json('data.0');
+        $this->assertSame(15000, $level['coverage_days']);
+
+        // 0,07 en 30 jours = 0,00233… par jour : 10 × 30 ÷ 0,07 = 4 285 jours (et non 10 ÷ 0,002 = 5 000).
+        DB::table('inventory_movements')->insert([
+            'id' => (string) Str::uuid(), 'organization_id' => $org, 'product_id' => $product, 'warehouse_id' => $a,
+            'type' => 'issue', 'quantity' => 0.05, 'reason' => 'Échantillon', 'status' => 'validated',
+            'created_at' => now()->subDays(1), 'updated_at' => now()->subDays(1),
+        ]);
+        $level = $this->getJson('/api/v1/inventory/stock')->assertOk()->json('data.0');
+        $this->assertSame(4285, $level['coverage_days']);
     }
 
     public function test_no_usage_means_no_coverage(): void
