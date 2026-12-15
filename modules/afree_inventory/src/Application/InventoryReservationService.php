@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Inventory\Application;
 
 use Afree\Inventory\Contracts\Dto\StockReservation;
+use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Contracts\Events\StockMovementRecorded;
 use Afree\Inventory\Contracts\Events\StockReservationReleased;
 use Afree\Inventory\Contracts\Events\StockReserved;
@@ -288,6 +289,24 @@ final class InventoryReservationService implements StockReservationGateway, Part
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        // A shipment consumes physical and reserved units together; publish the
+        // resulting available level only for a newly recorded (non-replayed) movement.
+        $threshold = $level->alert_threshold;
+        if ($threshold !== null) {
+            $limit = Quantity::fromDatabase((string) $threshold);
+            $available = $physical->subtract($quantity)->availableAfterReserving($reserved->subtract($quantity));
+            if ($available->isLessThanOrEqual($limit)) {
+                // StockLevelLow is delivered after the outer Sales transaction commits.
+                event(new StockLevelLow(
+                    organizationId: $organizationId,
+                    productId: $reservation->product_id,
+                    warehouseId: $reservation->warehouse_id,
+                    availableQuantity: $available->toDatabase(),
+                    alertThreshold: $limit->toDatabase(),
+                ));
+            }
+        }
 
         return [$this->reservation($organizationId, $reservation->id), new StockMovementRecorded(
             $organizationId,
