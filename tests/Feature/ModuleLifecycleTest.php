@@ -202,13 +202,24 @@ final class ModuleLifecycleTest extends TestCase
             $this->get(route('reporting.dashboard'))->assertForbidden();
             $this->grantToAdmin('reporting.dashboard.read');
         }
-        foreach ($entries as $key=>$module) {
-            $this->assertSame('active',$module['state']);
+        $businessTabs = [
+            'afree_stock/disponibilites' => ['inventory.stock.index', 'inventory.stock.read'],
+            'afree_purchases/commandes-fournisseurs' => ['purchase.orders.index', 'purchase.order.read'],
+        ];
+        foreach ($entries as $key => $module) {
+            $this->assertSame('active', $module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
-                $response = $this->get('/espace/'.$key.'/'.$slug);
-                if ($key === 'afree_org' && $slug === 'apercu-du-profil') {
+                $tab = $key.'/'.$slug;
+                $response = $this->get('/espace/'.$tab);
+                if ($tab === 'afree_org/apercu-du-profil') {
                     $response->assertRedirectToRoute('organisation.profil.voir');
                     $this->get(route('organisation.profil.voir'))->assertOk();
+                } elseif (isset($businessTabs[$tab]) && \Illuminate\Support\Facades\Route::has($businessTabs[$tab][0])) {
+                    [$route, $permission] = $businessTabs[$tab];
+                    $response->assertRedirectToRoute($route);
+                    $this->get(route($route))->assertForbidden();
+                    $this->grantToAdmin($permission);
+                    $this->get(route($route))->assertOk();
                 } else {
                     $response->assertOk();
                 }

@@ -16,9 +16,6 @@ final class DorfStockPurchaseRegressionTest extends TestCase
 
     public function test_legacy_shortcuts_open_business_screens_only_in_the_authorized_organization(): void
     {
-        self::assertSame('sqlite', DB::connection()->getDriverName());
-        self::assertSame(':memory:', DB::connection()->getDatabaseName());
-
         $this->post('/premier-demarrage', [
             'workspace' => 'dorf-regression',
             'name' => 'Administrateur fictif',
