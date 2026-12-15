@@ -12,7 +12,11 @@
 <select id="invite-channel" name="channel">@if(app()->environment('local','testing'))<option value="email" @selected(old('channel')!=='telegram')>E-mail</option>@endif<option value="telegram" @selected(old('channel')==='telegram')>Telegram</option></select>
 <label for="invite-recipient">Adresse e-mail ou numéro international selon le canal choisi</label>
 <input required id="invite-recipient" name="recipient" maxlength="255" value="{{ old('recipient') }}" placeholder="exemple@exemple.fr ou +237…">
-@if($telegramEnabled)
+@if($telegramConfigured && !$telegramEnabled)
+<p>Les réglages Telegram sont enregistrés, mais l’envoi est désactivé.</p>
+@elseif($telegramEnabled && $telegramConfigured && !$telegramAccountLinked)
+<p>L’API Telegram est enregistrée. <a href="{{ route('afree.admin.channels') }}">Associez le compte expéditeur</a> avant de pouvoir envoyer une invitation.</p>
+@elseif($telegramEnabled)
 <p>Telegram envoie l’invitation depuis le compte dédié. Vérifiez le numéro international du destinataire avant de valider.</p>
 @else
 <p>Essai local : utilisez des coordonnées fictives. L’envoi par e-mail et Telegram n’est pas configuré.</p>

@@ -74,6 +74,7 @@ final class TelegramInvitationDelivery
                 'phone' => $recipient,
                 'link' => $link,
                 'code' => $code,
+                ...(!empty($cfg['auth_session']) ? ['session' => $cfg['auth_session']] : []),
             ], JSON_THROW_ON_ERROR))->run([$cfg['python'], base_path('scripts/telegram_invitation.py'), 'send']);
 
             $status = trim($result->output());

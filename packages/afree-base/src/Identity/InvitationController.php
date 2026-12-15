@@ -63,7 +63,10 @@ final class InvitationController
                 }
             }
         }
-        return response()->view('afree::identity.invite',['invitations'=>$invitations,'telegramEnabled'=>app(TelegramOrganizationSettings::class)->enabled($org)],200,[
+        $telegramSettings=app(TelegramOrganizationSettings::class)->read($org);
+        return response()->view('afree::identity.invite',['invitations'=>$invitations,'telegramEnabled'=>(bool) ($telegramSettings['enabled']??config('invitations.telegram.enabled')),
+            'telegramConfigured'=>$telegramSettings!==null,
+            'telegramAccountLinked'=>isset($telegramSettings['account_id'])],200,[
             'Cache-Control'=>'private, no-store',
             'Referrer-Policy'=>'no-referrer',
         ]);

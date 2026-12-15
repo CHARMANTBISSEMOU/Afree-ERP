@@ -18,13 +18,16 @@ def prompt_phone():
 async def run(mode):
     try:
         from telethon import TelegramClient, errors, functions, types, utils
+        from telethon.sessions import StringSession
     except ImportError:
         return "unavailable"
 
+    payload = json.load(sys.stdin) if mode == "send" else {}
+    stored = payload.get("session")
     session = Path(os.environ["AFREE_TELEGRAM_SESSION"])
     if not session.is_absolute() or session.suffix != ".session":
         return "not_connected"
-    if mode == "send" and not session.is_file():
+    if mode == "send" and not stored and not session.is_file():
         return "not_connected"
 
     if mode == "authorize":
@@ -33,7 +36,7 @@ async def run(mode):
         session.parent.mkdir(parents=True, exist_ok=True)
 
     client = TelegramClient(
-        str(session),
+        StringSession(stored) if stored else str(session),
         int(os.environ["AFREE_TELEGRAM_API_ID"]),
         os.environ["AFREE_TELEGRAM_API_HASH"],
         timeout=6,
@@ -54,7 +57,6 @@ async def run(mode):
                 return "not_connected"
             return f"AFREE_TELEGRAM_ACCOUNT_ID={account.id}"
 
-        payload = json.load(sys.stdin)
         phone, link, code = (payload[key] for key in ("phone", "link", "code"))
         if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone) or not re.fullmatch(r"[0-9]{6}", code):
             return "unavailable"

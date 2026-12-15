@@ -34,10 +34,39 @@
 @endif
 <p>Vous pouvez enregistrer l’API sans adresse si l’envoi est désactivé. Pour inviter des membres sur d’autres appareils, utilisez une adresse HTTPS qui leur est accessible.</p>
 <label><input type="checkbox" name="telegram_active" value="1" @checked(old('telegram_active',$telegramEnabled))> Activer les invitations par Telegram</label>
-<p>{{ $telegramReady ? 'Compte expéditeur associé.' : 'Compte expéditeur à associer. Enregistrez l’API, puis connectez le compte dédié sur le serveur.' }}</p>
-@if(!$telegramReady && $telegramApiHashSaved)
-<p>Pour associer le compte une seule fois, exécutez dans le dossier Afree-ERP : <code>php artisan afree:telegram-connect {{ $organizationKey }}</code>.</p>
-@endif
 <div class="buttons"><button type="submit">Enregistrer les paramètres Telegram</button></div>
-</form></div>
+</form>
+
+@if($telegramApiHashSaved)
+<hr>
+<h2 class="section-title">Compte expéditeur</h2>
+<p>{{ $telegramReady ? 'Compte expéditeur associé.' : 'API enregistrée. Le compte expéditeur n’est pas encore associé.' }}</p>
+@if($telegramWebConnection)
+<form method="post" action="{{ route('afree.admin.telegram.connect') }}">
+@csrf
+<input type="hidden" name="step" value="{{ $telegramConnectionStep }}">
+@if($telegramConnectionStep === 'phone')
+<label for="telegram_phone">Numéro de votre compte Telegram expéditeur</label>
+<input id="telegram_phone" name="telegram_phone" type="tel" placeholder="+237…" inputmode="tel" autocomplete="tel" required>
+<div class="buttons"><button type="submit">{{ $telegramReady ? 'Associer un autre compte' : 'Demander le code Telegram' }}</button></div>
+@elseif($telegramConnectionStep === 'code')
+<label for="telegram_login_code">Code de connexion reçu dans Telegram</label>
+<input id="telegram_login_code" name="telegram_login_code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+<div class="buttons"><button type="submit">Vérifier le code</button></div>
+@else
+<label for="telegram_2fa_password">Mot de passe de vérification en deux étapes</label>
+<input id="telegram_2fa_password" name="telegram_2fa_password" type="password" autocomplete="current-password" required>
+<div class="buttons"><button type="submit">Associer le compte</button></div>
+@endif
+</form>
+@if($telegramConnectionStep !== 'phone')
+<form method="post" action="{{ route('afree.admin.telegram.connect') }}">@csrf
+<button class="btn secondary" name="step" value="cancel" type="submit">Annuler la connexion</button>
+</form>
+@endif
+@else
+<p>Ouvrez Afree-ERP en HTTPS pour connecter le compte.</p>
+@endif
+@endif
+</div>
 @endsection

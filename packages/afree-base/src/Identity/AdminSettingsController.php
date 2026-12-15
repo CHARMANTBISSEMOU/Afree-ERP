@@ -32,6 +32,7 @@ final class AdminSettingsController
         $org=$this->organization($r,$ctx);
         $config=$this->readConfig($org);
         $telegram=$config['telegram_account']??[];
+        $pending=app(TelegramWebConnectionController::class)->pending($r,$org,(int)$r->user()->id);
         return response()->view('afree::identity.channels',[
             'fields'=>array_intersect_key($config,array_flip(self::PUBLIC_FIELDS)),
             'smtpSaved'=>isset($config['smtp_password']),
@@ -41,7 +42,8 @@ final class AdminSettingsController
             'telegramLocalUrl'=>TelegramInvitationDelivery::localOrigin(),
             'telegramEnabled'=>$telegram['enabled']??false,
             'telegramReady'=>isset($telegram['account_id']),
-            'organizationKey'=>DB::table('base_organizations')->where('id',$org)->value('key'),
+            'telegramConnectionStep'=>$pending['step']??'phone',
+            'telegramWebConnection'=>$r->isSecure() || TelegramInvitationDelivery::localOrigin()!==null,
         ],200,['Cache-Control'=>'private, no-store']);
     }
 

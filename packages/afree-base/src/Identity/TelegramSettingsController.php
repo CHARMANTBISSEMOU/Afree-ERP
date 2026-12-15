@@ -41,6 +41,7 @@ final class TelegramSettingsController
                 'public_url' => rtrim($data['telegram_public_url'] ?? '', '/'),
                 'enabled' => $request->boolean('telegram_active'),
                 'account_id' => $sameAccount ? ($previous['account_id'] ?? null) : null,
+                'auth_session' => $sameAccount ? ($previous['auth_session'] ?? null) : null,
             ];
         });
 
