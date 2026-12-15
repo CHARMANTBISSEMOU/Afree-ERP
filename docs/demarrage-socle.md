@@ -68,7 +68,7 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 Utilisez un mot de passe local d’au moins douze caractères quand la commande vous le demande. Ouvrez `http://127.0.0.1:8000/connexion`, connectez-vous avec `admin@example.test`, puis cliquez sur **Télécharger les extensions**. Au premier lancement, les neuf cartes sont visibles. Pour essayer un raccordement complet, ouvrez **Facturation**, puis **Tout installer**. Les seuls prérequis manquants s’installent avec elle ; vous pourrez choisir de l’ouvrir ou de revenir au catalogue. Activez **Pilotage** pour voir son tableau de bord d’illustration.
 
-Pour les essais : utilisez des données fictives. La création de compte sur invitation fonctionne localement ; les envois e-mail et Telegram ne sont pas raccordés.
+Pour les essais : utilisez des données fictives. La création de compte sur invitation fonctionne localement ; l’envoi e-mail n’est pas raccordé et [l’envoi Telegram](invitations-telegram.md) est désactivé tant qu’aucun compte dédié n’est configuré.
 
 ## Où modifier quoi ?
 

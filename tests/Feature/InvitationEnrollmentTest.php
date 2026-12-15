@@ -79,6 +79,73 @@ final class InvitationEnrollmentTest extends TestCase
     }
 
 
+    private function configureTelegram(string $url = 'https://erp.example.org'): void
+    {
+        config(['invitations.telegram' => [
+            'enabled' => true,
+            'public_url' => $url,
+            'python' => 'test-python',
+            'api_id' => '12345',
+            'api_hash' => str_repeat('a', 32),
+            'account_id' => '67890',
+            'session' => '/private/telegram/invitations.session',
+        ]]);
+    }
+
+    public function test_telegram_invitation_is_sent_only_after_admin_creates_it(): void
+    {
+        $this->configureTelegram();
+        $process = \Illuminate\Support\Facades\Process::fake(['*' => \Illuminate\Support\Facades\Process::result(output: "sent\n")]);
+        [$member,$otherOrg]=$this->account('member');
+        $page='/organisation/utilisateurs/inviter';
+        $this->actingAs($member)->withSession(['organization_id'=>$otherOrg]);
+        $this->post($page,['channel'=>'telegram','recipient'=>'+237600000000'])->assertForbidden();
+        $process->assertNothingRan();
+
+        [$admin,$org]=$this->account('admin');
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $this->post($page,['channel'=>'telegram','recipient'=>'237600000000'])->assertSessionHasErrors('recipient');
+        $process->assertNothingRan();
+        $this->post($page,['channel'=>'telegram','recipient'=>'+237 600 00 00 00'])
+            ->assertRedirect($page)->assertSessionHas('module_status','Invitation envoyée par Telegram.');
+        $this->assertDatabaseHas('base_invitations',['recipient'=>'+237600000000','telegram_delivery_status'=>'sent']);
+        $delivery=$this->delivery('+237600000000');
+        $process->assertRanTimes(function ($pending) use ($delivery) {
+            $payload=json_decode($pending->input, true, flags: JSON_THROW_ON_ERROR);
+            return $payload === [
+                'phone'=>'+237600000000',
+                'link'=>'https://erp.example.org'.parse_url($delivery['url'],PHP_URL_PATH),
+                'code'=>$delivery['code'],
+            ] && $pending->command === ['test-python',base_path('scripts/telegram_invitation.py'),'send'];
+        }, 1);
+        $this->get($page)->assertOk()->assertSee('Envoyé');
+    }
+
+    public function test_telegram_rejects_local_links_and_does_not_claim_delivery_on_failure(): void
+    {
+        $page='/organisation/utilisateurs/inviter';
+        [$admin,$org]=$this->account('admin');
+        $this->actingAs($admin)->withSession(['organization_id'=>$org]);
+        $process = \Illuminate\Support\Facades\Process::fake(['*' => \Illuminate\Support\Facades\Process::result(output: "unreachable\n")]);
+        $this->configureTelegram('https://127.0.0.1:8000');
+        $this->post($page,['channel'=>'telegram','recipient'=>'+237600000000'])->assertRedirect($page);
+        $this->assertDatabaseHas('base_invitations',['recipient'=>'+237600000000','telegram_delivery_status'=>'url_invalid']);
+        $process->assertNothingRan();
+
+        $this->configureTelegram();
+        $this->post($page,['channel'=>'telegram','recipient'=>'+237600000001'])
+            ->assertRedirect($page)->assertSessionHas('module_status','Invitation non envoyée : Telegram ne peut pas joindre ce numéro.');
+        $this->assertDatabaseHas('base_invitations',['recipient'=>'+237600000001','telegram_delivery_status'=>'unreachable']);
+        $this->get($page)->assertOk()->assertSee('Non envoyé : numéro non joignable');
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->app->instance('env','local');
+        $this->configureTelegram('http://127.0.0.1:8000');
+        $this->post('http://127.0.0.1:8001'.$page,['channel'=>'telegram','recipient'=>'+237600000002'])->assertRedirect();
+        $this->assertDatabaseHas('base_invitations',['recipient'=>'+237600000002','telegram_delivery_status'=>'unreachable']);
+        $process->assertRan(fn ($pending) => str_contains(json_decode($pending->input, true)['link'],'http://127.0.0.1:8001/inscription/'));
+    }
+
     private function delivery(string $recipient): array
     {
         $row=DB::table('base_invitations')->where('recipient',$recipient)->first();
