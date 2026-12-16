@@ -23,7 +23,7 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         foreach (['afree_partners', 'afree_sales', 'afree_billing'] as $module) {
             $this->setModuleState($org, $module, 'active');
         }
-        $this->loginWithPermissions($org, [
+        $operator = $this->loginWithPermissions($org, [
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
             'sales.quote.read', 'sales.quote.create', 'sales.quote.update', 'sales.quote.send',
             'sales.quote.accept', 'sales.quote.reject', 'sales.order.create', 'sales.order.read',
@@ -98,6 +98,13 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         ]);
 
         $invoice = BillingInvoice::query()->where('organization_id', $org)->where('order_id', $order->id)->sole();
+        $invoiceDetailUrl = route('billing.invoices.show', ['invoice' => $invoice->id]);
+        $orderDetailUrl = route('sales.orders.show', ['orderId' => $order->id]);
+        $paymentFormUrl = route('billing.payments.create', ['invoice_id' => $invoice->id]);
+        $this->get($invoiceDetailUrl)->assertOk()
+            ->assertSee($orderDetailUrl)->assertSeeText($order->number)
+            ->assertDontSee($paymentFormUrl);
+        $this->get($orderDetailUrl)->assertOk();
         $issueUrl = route('billing.api.invoices.issue', ['invoice' => $invoice->id]);
         $issue = $this->postJson($issueUrl)->assertCreated()
             ->assertJsonPath('data.status', 'issued')->assertJsonPath('data.total_amount', 50000);
@@ -109,6 +116,17 @@ final class DeliveredInvoiceSettlementTest extends TestCase
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         self::assertStringStartsWith('%PDF-', $pdf->getContent());
         self::assertStringContainsString('Adresse Emission', $pdf->getContent());
+
+        $this->get($invoiceDetailUrl)->assertOk()->assertSee($paymentFormUrl);
+        $this->get($paymentFormUrl)->assertOk()
+            ->assertViewHas('selectedInvoiceId', $invoice->id)
+            ->assertViewHas('selectedCustomerId', $customer);
+
+        $this->loginWithPermissions($org, ['billing.invoice.read', 'billing.payment.read', ModuleLifecycle::permission('afree_billing')]);
+        $this->get($invoiceDetailUrl)->assertOk()->assertDontSee($paymentFormUrl)->assertDontSee($orderDetailUrl);
+        $this->get($paymentFormUrl)->assertForbidden();
+        $this->get($orderDetailUrl)->assertForbidden();
+        $this->actingAs($operator);
 
         $payment = [
             'customer_id' => $customer, 'payment_date' => now()->toDateString(), 'method_code' => 'cash',
@@ -128,5 +146,7 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         self::assertSame('paid', $invoice->fresh()->status);
         $this->assertDatabaseCount('billing_payments', 2);
         $this->assertDatabaseCount('billing_payment_allocations', 2);
+        $this->get($invoiceDetailUrl)->assertOk()->assertDontSee($paymentFormUrl);
+
     }
 }
