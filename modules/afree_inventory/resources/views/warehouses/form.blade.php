@@ -3,13 +3,20 @@
 <div class="pagehead">
 <div>
 <h1>{{ $warehouse ? 'Modifier l’entrepôt' : 'Nouvel entrepôt' }}</h1>
-<p>Définissez l’identification, le lieu, le statut et la règle de sélection de l’entrepôt.</p>
+<p>{{ isset($initialProduct)
+    ? 'Indiquez où se trouve le stock de « '.$initialProduct->name.' ». Vous reviendrez ensuite à la saisie de la quantité.'
+    : 'Définissez l’identification, le lieu, le statut et la règle de sélection de l’entrepôt.' }}</p>
 </div>
-<a class="btn secondary" href="{{ $warehouse ? route('inventory.warehouses.show', $warehouse->id) : route('inventory.warehouses.index') }}">Annuler</a>
+<a class="btn secondary" href="{{ isset($initialProduct)
+    ? route('inventory.movements.receipt.create', ['initial_product'=>$initialProduct->id])
+    : ($warehouse ? route('inventory.warehouses.show', $warehouse->id) : route('inventory.warehouses.index')) }}">Annuler</a>
 </div>
 
 <form class="paper" method="post" action="{{ $warehouse ? route('inventory.warehouses.update', $warehouse->id) : route('inventory.warehouses.store') }}">
 @csrf
+@if(isset($initialProduct))
+<input type="hidden" name="initial_product" value="{{ $initialProduct->id }}">
+@endif
 @if($warehouse) @method('PATCH') @endif
 <div class="inventory-grid">
 <label>Code *
@@ -24,7 +31,9 @@
 <label>Statut *
 <select name="status" required>
 <option value="active" @selected(old('status', $warehouse->status ?? 'active') === 'active')>Actif</option>
+@unless(isset($initialProduct))
 <option value="inactive" @selected(old('status', $warehouse->status ?? 'active') === 'inactive')>Inactif</option>
+@endunless
 </select>
 </label>
 <label>Priorité de sélection

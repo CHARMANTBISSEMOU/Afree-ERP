@@ -110,7 +110,8 @@ final class PurchaseInventoryReceiptTest extends TestCase
         $orderUrl = route('purchase.orders.show', $orderId);
         $receiptUrl = route('purchase.orders.receipts.store', $orderId);
         $this->postJson($apiUrl.'/submit')->assertOk();
-        $this->get($orderUrl)->assertOk()->assertSee('Valider la réception et mettre à jour le stock');
+        $this->get($orderUrl)->assertOk()->assertSee('href="#purchase-receive"', false)
+            ->assertSee('Valider la réception et mettre à jour le stock');
 
         $payload = [
             'warehouse_id' => $warehouse,
@@ -124,12 +125,15 @@ final class PurchaseInventoryReceiptTest extends TestCase
         $list = $this->getJson('/api/v1/inventory/movements?warehouse_id='.$warehouse)
             ->assertOk()->assertJsonCount(1, 'data');
         $movementUrl = route('inventory.movements.index', ['movement_id' => $list->json('data.0.id')]);
+        $this->get($orderUrl)->assertOk()->assertSee('Enregistrer la prochaine réception');
 
         $this->post($receiptUrl, array_replace($payload, [
             'idempotency_key' => 'web-receipt-final',
             'lines' => [['purchase_order_line_id' => $order->json('data.lines.0.id'), 'quantity' => '6']],
         ]))->assertRedirect($orderUrl);
-        $this->get($orderUrl)->assertOk()->assertSee('Voir le mouvement de stock')->assertSee($movementUrl);
+        $this->get($orderUrl)->assertOk()->assertSee('Aucune nouvelle réception n’est nécessaire')
+            ->assertDontSee('href="#purchase-receive"', false)->assertSee('href="#registered-receipts"', false)
+            ->assertSee('Voir le mouvement de stock')->assertSee($movementUrl);
         $this->get($movementUrl)->assertOk()->assertSee('Affichage d’un mouvement précis')
             ->assertSee('<strong>+4</strong>', false)->assertDontSee('<strong>+6</strong>', false);
 

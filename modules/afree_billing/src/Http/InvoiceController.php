@@ -126,17 +126,30 @@ final class InvoiceController
             }
         }
 
-        $canRecordPayment = Route::has('billing.payments.create')
-            && in_array($row->status, ['issued', 'partially_paid', 'partially_credited'], true)
+        $awaitingPayment = in_array($row->status, ['issued', 'partially_paid', 'partially_credited'], true);
+        $balance = $awaitingPayment
+            ? BillingInvoice::query()->where('organization_id', $organization)->find($row->id)?->computedBalanceAmount()
+            : null;
+        $canRecordPayment = $balance > 0
+            && Route::has('billing.payments.create')
             && $context->permits($userId, $organization, ModuleLifecycle::permission('afree_billing'))
             && $context->permits($userId, $organization, 'billing.payment.read')
-            && $context->permits($userId, $organization, 'billing.payment.create')
-            && BillingInvoice::query()->where('organization_id', $organization)->find($row->id)?->computedBalanceAmount() > 0;
+            && $context->permits($userId, $organization, 'billing.payment.create');
+        $canIssueInvoice = $row->status === 'draft'
+            && $context->permits($userId, $organization, 'billing.invoice.issue');
+        $canCancelDraft = $row->status === 'draft'
+            && $context->permits($userId, $organization, 'billing.invoice.cancel');
+        $canIssueCredit = !in_array($row->status, ['draft', 'cancelled', 'credited'], true)
+            && $context->permits($userId, $organization, 'billing.creditnote.create');
 
         return view('billing::invoices.show', [
             'invoice' => $row,
             'salesOrder' => $salesOrder,
+            'canIssueInvoice' => $canIssueInvoice,
+            'canCancelDraft' => $canCancelDraft,
+            'canIssueCredit' => $canIssueCredit,
             'canRecordPayment' => $canRecordPayment,
+            'balanceLabel' => $balance === null ? null : Money::format($balance, $row->currency),
             'lines' => $lines,
             'statuses' => self::STATUSES,
         ]);

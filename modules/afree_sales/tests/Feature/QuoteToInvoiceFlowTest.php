@@ -22,12 +22,14 @@ final class QuoteToInvoiceFlowTest extends TestCase
         foreach (['afree_partners', 'afree_sales', 'afree_billing'] as $module) {
             $this->setModuleState($org, $module, 'active');
         }
-        $this->loginWithPermissions($org, [
+        $full = [
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
             'sales.quote.read', 'sales.quote.create', 'sales.quote.update', 'sales.quote.send',
             'sales.quote.accept', 'sales.quote.reject', 'sales.order.create', 'sales.order.read',
-            'sales.order.validate', 'sales.delivery.create',
-        ]);
+            'sales.order.validate', 'sales.delivery.create', 'billing.invoice.read',
+            ModuleLifecycle::permission('afree_billing'),
+        ];
+        $this->loginWithPermissions($org, $full);
 
         $product = $this->createCatalogProduct($this->createCatalogUnit());
         $warehouse = $this->postJson('/api/v1/inventory/warehouses', [
@@ -53,16 +55,22 @@ final class QuoteToInvoiceFlowTest extends TestCase
             'lines' => [['product_id' => $product, 'quantity' => '30', 'discount_percent' => '0']],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $quote = DB::table('sales_quotes')->where('organization_id', $org)->sole();
+        $quotePage = route('sales.quotes.show', $quote->id);
+        $this->get($quotePage)->assertOk()->assertSee('Marquer comme envoyé')->assertSee('n’envoie aucun e-mail');
         $this->assertDatabaseHas('sales_quote_lines', ['quote_id' => $quote->id, 'quantity' => 30]);
         $this->post(route('sales.quotes.send', ['quoteId' => $quote->id]))
             ->assertRedirect()->assertSessionHasNoErrors();
+        $this->get($quotePage)->assertOk()->assertSee('Attendez la réponse du client');
         $this->post(route('sales.quotes.accept', ['quoteId' => $quote->id]))
             ->assertRedirect()->assertSessionHasNoErrors();
-        $this->get(route('sales.quotes.show', ['quoteId' => $quote->id]))->assertOk();
+        $this->get($quotePage)->assertOk()->assertSee('Créer la commande');
         $this->post(route('sales.orders.from-quote', ['quoteId' => $quote->id]))
             ->assertRedirect()->assertSessionHasNoErrors();
         $order = DB::table('sales_orders')->where('organization_id', $org)->where('quote_id', $quote->id)->sole();
         $this->assertSame('draft', $order->status);
+        $orderPage = route('sales.orders.show', $order->id);
+        $this->get($quotePage)->assertOk()->assertSee($orderPage)->assertDontSee('Créer la commande');
+        $this->get($orderPage)->assertOk()->assertSee('Valider et réserver le stock')->assertSee($quotePage);
         $this->post(route('sales.orders.validate', ['orderId' => $order->id]))
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('sales_orders', ['id' => $order->id, 'status' => 'validated']);
@@ -88,5 +96,22 @@ final class QuoteToInvoiceFlowTest extends TestCase
         $this->assertDatabaseHas('billing_invoices', [
             'organization_id' => $org, 'order_id' => $order->id, 'status' => 'draft', 'total_amount' => 20000,
         ]);
+        $firstDelivery = $first->headers->get('Location');
+        $this->get($orderPage)->assertOk()->assertSee('Préparer la livraison')->assertSee($firstDelivery);
+        $this->get($firstDelivery)->assertOk()->assertSee('École des Acacias')->assertSee($orderPage)
+            ->assertSee('Ouvrir le brouillon de facture');
+
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.quote.read']);
+        $this->get($quotePage)->assertOk()->assertDontSee($orderPage)->assertDontSee('Créer la commande');
+        $this->get($orderPage)->assertForbidden();
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']);
+        $this->get($orderPage)->assertOk()->assertDontSee($quotePage)->assertDontSee('Préparer la livraison')->assertSee($firstDelivery);
+        $this->get($firstDelivery)->assertOk()->assertDontSee('Ouvrir le brouillon de facture');
+
+        $this->loginWithPermissions($org, $full);
+        $second = $this->post($deliveryUrl, ['idempotency_key' => 'recette-cahiers-10', 'quantities' => [$line->id => '10']])
+            ->assertRedirect()->assertSessionHasNoErrors()->headers->get('Location');
+        $this->get($orderPage)->assertOk()->assertSee('Tout a été livré')->assertSee($firstDelivery)->assertSee($second)
+            ->assertDontSee('Préparer la livraison');
     }
 }

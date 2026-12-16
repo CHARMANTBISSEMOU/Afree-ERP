@@ -40,7 +40,16 @@ final class OrderController
         $canCancel = in_array($order->status, ['draft', 'validated', 'partially_delivered'], true)
             && $this->context->permits($userId, $org, 'sales.order.cancel');
 
-        return view('sales::orders.show', compact('order', 'lines', 'canValidate', 'canDeliver', 'canCancel'));
+        $sourceQuote = $order->quote_id && $this->context->permits($userId, $org, 'sales.quote.read')
+            ? DB::table('sales_quotes')->where('organization_id', $org)->where('id', $order->quote_id)->first(['id', 'number'])
+            : null;
+        $deliveries = in_array($order->status, ['partially_delivered', 'delivered', 'cancelled'], true)
+            ? DB::table('sales_delivery_notes')->where('organization_id', $org)->where('order_id', $orderId)
+                ->orderByDesc('delivered_at')->orderByDesc('created_at')->orderBy('id')
+                ->limit(10)->get(['id', 'delivery_number'])
+            : collect();
+
+        return view('sales::orders.show', compact('order', 'lines', 'canValidate', 'canDeliver', 'canCancel', 'sourceQuote', 'deliveries'));
     }
 
     public function fromQuote(Request $request, string $quoteId)

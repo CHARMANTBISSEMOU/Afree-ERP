@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Afree\Purchase;
 
+use Afree\Base\Modules\Contracts\WorkspacePrioritySource;
 use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Contracts\Services\StockReceiptCommand;
 use Afree\Purchase\Application\EloquentPurchaseOrderQuery;
 use Afree\Purchase\Application\EloquentPurchaseOrderStatusUpdater;
 use Afree\Purchase\Application\Ports\StockReceiver;
 use Afree\Purchase\Application\Ports\UnavailableStockReceiver;
+use Afree\Purchase\Application\ReceiptWorkspacePriority;
 use Afree\Purchase\Application\ReorderSuggestions;
 use Afree\Purchase\Console\SyncPurchasePermissions;
 use Afree\Purchase\Contracts\Services\PurchaseOrderQuery;
@@ -28,6 +30,7 @@ final class PurchaseServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->app->tag(ReceiptWorkspacePriority::class, WorkspacePrioritySource::class);
         $this->mergeConfigFrom(__DIR__.'/../config/purchase.php', 'purchase');
 
         $this->app->bind(PurchaseOrderQuery::class, EloquentPurchaseOrderQuery::class);

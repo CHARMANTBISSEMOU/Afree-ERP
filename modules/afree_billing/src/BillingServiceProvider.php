@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Afree\Billing;
 
+use Afree\Base\Modules\Contracts\WorkspacePrioritySource;
 use Afree\Billing\Application\Invoice\CreateInvoiceFromDelivery;
+use Afree\Billing\Application\Payment\OverdueWorkspacePriority;
 use Afree\Billing\Console\DetectOverdueInvoices;
 use Afree\Billing\Console\SyncBillingPermissions;
 use Afree\Billing\Contracts\Services\InvoiceQuery;
@@ -24,6 +26,7 @@ final class BillingServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->app->tag(OverdueWorkspacePriority::class, WorkspacePrioritySource::class);
         $this->mergeConfigFrom(dirname(__DIR__).'/config/billing.php', 'billing');
         $this->app->bind(InvoiceQuery::class, EloquentInvoiceQuery::class);
         $this->app->bind(PaymentQuery::class, EloquentPaymentQuery::class);

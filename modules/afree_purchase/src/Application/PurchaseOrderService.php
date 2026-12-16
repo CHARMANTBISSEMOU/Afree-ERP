@@ -70,9 +70,7 @@ final class PurchaseOrderService
 
     public function listReceivable(string $organizationId, int $perPage = 25): LengthAwarePaginator
     {
-        return PurchaseOrder::query()
-            ->where('organization_id', $organizationId)
-            ->whereIn('status', [PurchaseOrderStatus::Open->value, PurchaseOrderStatus::PartiallyReceived->value])
+        return PurchaseOrder::query()->receivableFor($organizationId)
             ->withCount('lines')
             ->orderByDesc('created_at')
             ->orderByDesc('id')

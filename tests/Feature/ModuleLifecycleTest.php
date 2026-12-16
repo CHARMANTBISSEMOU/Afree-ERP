@@ -309,7 +309,7 @@ final class ModuleLifecycleTest extends TestCase
 
         $response = $this->get('/accueil')->assertOk();
         $html = $response->getContent();
-        preg_match('/<section class="dash-card" data-workflow="approvisionnement".*?<\/section>/s', $html, $matches);
+        preg_match('/<section[^>]+data-workflow="approvisionnement".*?<\/section>/s', $html, $matches);
         $this->assertNotEmpty($matches);
         $offset = -1;
         foreach (['partners.suppliers.index', 'catalog.products.index', 'purchase.orders.index', 'purchase.receipts.index', 'inventory.stock.index', 'inventory.adjustments.index'] as $route) {
@@ -332,6 +332,51 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($other, true))->withSession(['organization_id' => $other]);
         $this->get('/accueil')->assertOk()->assertDontSee('data-workflow="vente"', false);
         $this->get(route('sales.quotes.index'))->assertNotFound();
+    }
+
+    public function test_home_action_guide_uses_real_forms_and_respects_permissions_and_organization(): void
+    {
+        $org = $this->org();
+        $other = $this->org();
+        $this->actingAs($this->member($org, true))->withSession(['organization_id' => $org]);
+
+        $markers = [
+            'data-home-action="product"',
+            'data-home-action="stock"',
+            'data-home-action="quote"',
+        ];
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
+        app(ModuleLifecycle::class)->enablePreviews($org);
+        // A user who can open these extensions cannot assume creation permissions.
+        $this->grantToAdmin('catalog.product.read', 'inventory.stock.read', 'sales.quote.read');
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
+
+        $this->grantToAdmin('catalog.product.create', 'inventory.movement.create', 'sales.quote.create');
+        $this->get('/accueil')->assertOk()
+            ->assertSee('Que voulez-vous faire ?')
+            ->assertSeeInOrder($markers, false)
+            ->assertSee('Pour démarrer votre stock');
+        foreach (['catalog.products.create', 'inventory.movements.receipt.create', 'sales.quotes.create'] as $route) {
+            $this->get(route($route))->assertOk();
+        }
+
+        $this->actingAs($this->member($org))->withSession(['organization_id' => $org]);
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
+
+        $this->actingAs($this->member($other, true))->withSession(['organization_id' => $other]);
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
     }
 
     public function test_stream_reports_real_installation_steps_and_does_not_report_false_success(): void

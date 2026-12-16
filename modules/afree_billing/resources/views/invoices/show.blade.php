@@ -10,26 +10,45 @@
 @if($salesOrder !== null)
     <p>Commande d’origine : <a href="{{ route('sales.orders.show', ['orderId' => $salesOrder->id]) }}">{{ $salesOrder->number }}</a></p>
 @endif
-@if($canRecordPayment)
-    <p><a class="btn" href="{{ route('billing.payments.create', ['invoice_id' => $invoice->id]) }}">Enregistrer un paiement</a></p>
+@if(session('status'))
+    <p class="notice" role="status">{{ session('status') }}</p>
 @endif
-<p>État : {{ $statuses[$invoice->status] ?? $invoice->status }}</p>
+<section class="sample" aria-label="État et prochaine étape">
+    <p><strong>État : {{ $statuses[$invoice->status] ?? $invoice->status }}</strong></p>
+    @if($invoice->status === 'draft')
+        <p>Ce brouillon n’a pas de numéro définitif. Vérifiez le client, les articles et les montants avant l’émission.</p>
+        @if($canIssueInvoice)
+            <form method="POST" action="{{ route('billing.invoices.issue', $invoice->id) }}">
+                @csrf
+                <button type="submit">Émettre la facture</button>
+            </form>
+        @else
+            <p>Seule une personne autorisée peut émettre cette facture.</p>
+        @endif
+    @elseif($balanceLabel !== null)
+        <p><strong>Reste à payer : {{ $balanceLabel }}</strong></p>
+        @if($canRecordPayment)
+            <p>Une fois le règlement reçu, enregistrez-le sur cette facture.</p>
+            <a class="btn" href="{{ route('billing.payments.create', ['invoice_id' => $invoice->id]) }}">Enregistrer un paiement</a>
+        @endif
+    @elseif(in_array($invoice->status, ['paid', 'credited', 'settled'], true))
+        <p>Aucun paiement supplémentaire n’est attendu.</p>
+    @elseif($invoice->status === 'cancelled')
+        <p>Cette facture est annulée. Aucun paiement ne peut être enregistré.</p>
+    @endif
+</section>
 <p>Date : {{ $invoice->issue_date ?? '—' }} · Échéance : {{ $invoice->due_date ?? '—' }}</p>
 @if($invoice->status !== 'draft' && $invoice->status !== 'cancelled')
     <p><a href="{{ route('billing.invoices.pdf', $invoice->id) }}">Télécharger le PDF</a></p>
 @endif
-@if($invoice->status === 'draft')
-    <form method="POST" action="{{ route('billing.invoices.issue', $invoice->id) }}" style="display:inline">
-        @csrf
-        <button type="submit">Émettre la facture</button>
-    </form>
+@if($canCancelDraft)
     <form method="POST" action="{{ route('billing.invoices.cancel', $invoice->id) }}" style="display:inline">
         @csrf
         <label>Motif d’annulation <input name="reason" required minlength="3" maxlength="1000"></label>
         <button type="submit">Annuler le brouillon</button>
     </form>
 @endif
-@if(!in_array($invoice->status, ['draft', 'cancelled'], true))
+@if($canIssueCredit)
     <form method="POST" action="{{ route('billing.invoices.credit-notes.store', $invoice->id) }}">
         @csrf
         <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid7() }}">

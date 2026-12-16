@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Inventory;
 
+use Afree\Base\Modules\Contracts\WorkspacePrioritySource;
 use Afree\Catalog\Contracts\Events\ProductArchived;
 use Afree\Catalog\Contracts\Events\ProductCreated;
 use Afree\Inventory\Application\CatalogLinks;
@@ -12,13 +13,14 @@ use Afree\Inventory\Application\InventoryReservationService;
 use Afree\Inventory\Application\InventoryStockReceiptCommand;
 use Afree\Inventory\Application\NullExpectedStockProvider;
 use Afree\Inventory\Application\StockAlertService;
+use Afree\Inventory\Application\StockAlertWorkspacePriority;
 use Afree\Inventory\Console\SyncInventoryPermissions;
 use Afree\Inventory\Contracts\Events\StockLevelLow;
 use Afree\Inventory\Contracts\Services\ExpectedStockProvider;
 use Afree\Inventory\Contracts\Services\PartialStockReservationGateway;
-use Afree\Inventory\Contracts\Services\StockReservationGateway;
 use Afree\Inventory\Contracts\Services\StockQuery;
 use Afree\Inventory\Contracts\Services\StockReceiptCommand;
+use Afree\Inventory\Contracts\Services\StockReservationGateway;
 use Afree\Inventory\Listeners\HandleCatalogProductArchived;
 use Afree\Inventory\Listeners\HandleCatalogProductCreated;
 use Afree\Inventory\Listeners\RecordLowStockAlert;
@@ -34,6 +36,7 @@ final class InventoryServiceProvider extends ServiceProvider
 
     public function register(): void
     {
+        $this->app->tag(StockAlertWorkspacePriority::class, WorkspacePrioritySource::class);
         $this->mergeConfigFrom(__DIR__.'/../config/inventory.php', 'inventory');
 
         $this->app->bind(ExpectedStockProvider::class, NullExpectedStockProvider::class);
