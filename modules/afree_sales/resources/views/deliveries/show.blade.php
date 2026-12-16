@@ -18,6 +18,15 @@
                 <dt class="col-sm-3">Commande</dt>
                 <dd class="col-sm-9">{{ $delivery->order_id }}</dd>
 
+                @if($invoice !== null)
+                    <dt class="col-sm-3">Facturation</dt>
+                    <dd class="col-sm-9">
+                        <a href="{{ route('billing.invoices.show', ['invoice' => $invoice->id]) }}">
+                            {{ $invoice->number ? 'Voir la facture '.$invoice->number : ($invoice->status === 'draft' ? 'Ouvrir le brouillon de facture' : 'Voir la facture sans numéro') }}
+                        </a>
+                    </dd>
+                @endif
+
                 <dt class="col-sm-3">Client</dt>
                 <dd class="col-sm-9">{{ $delivery->customer_id }}</dd>
 

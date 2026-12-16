@@ -11,6 +11,8 @@ interface InvoiceQuery
 {
     public function findById(string $organizationId, string $invoiceId): ?InvoiceSummary;
 
+    public function findByDelivery(string $organizationId, string $deliveryId): ?InvoiceSummary;
+
     /** @return list<InvoiceSummary> */
     public function listForCustomer(string $organizationId, string $customerId, int $limit = 100): array;
 }

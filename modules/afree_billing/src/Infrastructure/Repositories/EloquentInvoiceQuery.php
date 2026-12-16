@@ -20,6 +20,16 @@ final class EloquentInvoiceQuery implements InvoiceQuery
         return $invoice === null ? null : $this->toSummary($invoice);
     }
 
+    public function findByDelivery(string $organizationId, string $deliveryId): ?InvoiceSummary
+    {
+        $invoice = BillingInvoice::query()
+            ->where('organization_id', $organizationId)
+            ->where('delivery_note_id', $deliveryId)
+            ->first();
+
+        return $invoice === null ? null : $this->toSummary($invoice);
+    }
+
     /** @return list<InvoiceSummary> */
     public function listForCustomer(string $organizationId, string $customerId, int $limit = 100): array
     {

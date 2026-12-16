@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Afree\Sales\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
-
+use Afree\Billing\Contracts\Services\InvoiceQuery;
 use Afree\Sales\Application\Services\CreateDeliveryService;
 use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Contracts\Services\OrderQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -44,7 +46,7 @@ final class DeliveryController
         return view('sales::deliveries.index', compact('deliveries', 'pendingOrders'));
     }
 
-    public function show(Request $request, string $deliveryId)
+    public function show(Request $request, string $deliveryId, ModuleLifecycle $modules)
     {
         $organizationId = $request->attributes->get('organization_id');
         abort_unless(is_string($organizationId), 403);
@@ -62,7 +64,16 @@ final class DeliveryController
             ->orderBy('label')
             ->get();
 
-        return view('sales::deliveries.show', compact('delivery', 'lines'));
+        $invoice = null;
+        if (Route::has('billing.invoices.show')
+            && $this->organizationContext->permits((int) $request->user()->id, $organizationId, 'billing.invoice.read')
+            && ($modules->entries($organizationId)['afree_billing']['state'] ?? null) === 'active'
+            && app()->bound(InvoiceQuery::class)
+        ) {
+            $invoice = app(InvoiceQuery::class)->findByDelivery($organizationId, $deliveryId);
+        }
+
+        return view('sales::deliveries.show', compact('delivery', 'lines', 'invoice'));
     }
 
     public function create(Request $request, string $orderId)
