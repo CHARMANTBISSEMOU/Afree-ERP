@@ -58,6 +58,16 @@
     "web": "routes/web.php"
   },
   "openapi": "docs/openapi.yaml",
+  "ui_extensions": [
+    {
+      "id": "hr-own-employee-profile",
+      "target": "account.profile.actions",
+      "label": "Mon dossier RH",
+      "route": "hr.employees.mine",
+      "permission": "hr.employee.read_self",
+      "order": 10
+    }
+  ],
   "menus": [
     {
       "id": "hr-employees",

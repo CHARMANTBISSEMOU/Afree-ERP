@@ -56,6 +56,37 @@ final class LeaveRoutesIntegrationTest extends TestCase
         return $user;
     }
 
+    public function test_profile_links_only_to_own_employee_and_permitted_leaves(): void
+    {
+        $org = $this->organization();
+        $other = $this->organization();
+        $user = $this->member($org, ['hr.employee.read_self', 'hr.leave.read']);
+        $own = Employee::factory()->create(['organization_id'=>$org, 'user_id'=>$user->id]);
+        $foreign = Employee::factory()->create(['organization_id'=>$other, 'user_id'=>$user->id]);
+
+        $this->actingAs($user)->withSession(['organization_id'=>$org]);
+        $this->get(route('afree.profile.settings'))->assertOk()->assertSee('Mon dossier RH');
+        $this->get(route('hr.employees.mine'))->assertRedirect(route('hr.employees.show', $own->id));
+        $this->get(route('hr.employees.show', $own->id))->assertOk()
+            ->assertSee('Mes congés')->assertDontSee(route('hr.employees.index'));
+        $this->get(route('hr.leaves.index'))->assertOk();
+        $this->get(route('hr.employees.show', $foreign->id))->assertForbidden();
+
+        $member = $this->member($org, ['hr.employee.read_self']);
+        $this->actingAs($member)->get(route('hr.employees.mine'))
+            ->assertRedirect(route('afree.profile.settings'))->assertSessionHas('module_status');
+        $privateDossier = Employee::factory()->create(['organization_id'=>$org, 'user_id'=>$member->id]);
+        $this->get(route('hr.employees.show', $privateDossier->id))->assertOk()->assertDontSee('Mes congés');
+        $this->get(route('hr.leaves.index'))->assertForbidden();
+
+        $withoutSelf = $this->member($org, []);
+        $this->actingAs($withoutSelf)->get(route('afree.profile.settings'))->assertOk()->assertDontSee('Mon dossier RH');
+        $this->get(route('hr.employees.mine'))->assertForbidden();
+
+        DB::table('base_module_installations')->where('organization_id', $org)->where('module_id', 'afree_hr')->update(['state'=>'inactive']);
+        $this->actingAs($user)->get(route('afree.profile.settings'))->assertOk()->assertDontSee('Mon dossier RH');
+    }
+
     private function leaveTypeAndBalance(string $organizationId, string $employeeId): string
     {
         $typeId = (string) Str::uuid();
