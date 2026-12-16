@@ -70,8 +70,8 @@ final class LeadConversionTest extends TestCase
 
         $this->get('/espace/afree_crm/prospects/'.$leadId)
             ->assertOk()
-            ->assertSee('Ouvrir la fiche client')
-            ->assertSee('espace/afree_partners/fiche/'.$customer->id, false)
+            ->assertSee('La fiche client n’est pas accessible depuis ce compte.')
+            ->assertDontSee('espace/afree_partners/fiche/'.$customer->id, false)
             ->assertDontSee('/conversion"', false);
     }
 

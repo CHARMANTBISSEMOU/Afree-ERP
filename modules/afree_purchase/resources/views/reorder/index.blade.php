@@ -1,4 +1,7 @@
-<main class="container py-4">
+@extends('afree::layouts.app')
+@section('page_title', 'Réapprovisionnement · Afree-ERP')
+@section('content')
+<section class="container py-4">
     <nav aria-label="Achats"><a href="{{ route('purchase.orders.index') }}">Commandes</a> · <a href="{{ route('purchase.quotes.index') }}">Demandes de prix</a></nav>
     <h1 class="my-4">Suggestions de réapprovisionnement</h1>
     @isset($unavailable)
@@ -31,4 +34,5 @@
             </div>
         @endif
     @endisset
-</main>
+</section>
+@endsection

@@ -6,6 +6,7 @@ namespace Afree\Reporting\Tests\Feature\Report;
 
 require_once dirname(__DIR__, 2).'/ReportingTestCase.php';
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Reporting\Security\ReportingGate;
 use Afree\Reporting\Tests\ReportingTestCase;
 use Afree\Reporting\Tests\Support\ReportingTestHelpers;
@@ -50,6 +51,24 @@ final class ReportScreensTest extends ReportingTestCase
             ->assertSee('30 000 FCFA')
             ->assertSee('Exporter en CSV')
             ->assertSee('Exporter en PDF');
+    }
+
+    public function test_demo_reports_do_not_link_to_source_documents(): void
+    {
+        $user = $this->memberWith($this->org, [
+            ReportingGate::PERMISSION_REPORT_RUN, ModuleLifecycle::permission('afree_sales'),
+            'sales.order.read', 'billing.invoice.read',
+        ]);
+        $this->actAs($user, $this->org);
+
+        $this->get('/espace/afree_reports/rapports/sales')
+            ->assertOk()
+            ->assertSee('École Les Acacias')
+            ->assertDontSee('data-source-document', false);
+        $this->get('/espace/afree_reports/rapports/invoices_payments')
+            ->assertOk()
+            ->assertSee('50 000 FCFA')
+            ->assertDontSee('data-source-document', false);
     }
 
     public function test_active_empty_period_shows_zero_while_unavailable_source_never_shows_zero(): void

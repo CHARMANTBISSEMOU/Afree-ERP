@@ -57,5 +57,6 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
         Route::post('adjustments', [AdjustmentController::class, 'store'])->middleware('throttle:30,1')->name('adjustments.store');
         Route::get('adjustments/{adjustment}', [AdjustmentController::class, 'show'])->whereUuid('adjustment')->name('adjustments.show');
         Route::post('adjustments/{adjustment}/lines', [AdjustmentController::class, 'storeLine'])->whereUuid('adjustment')->middleware('throttle:60,1')->name('adjustments.lines.store');
+        Route::post('adjustments/{adjustment}/validate', [AdjustmentController::class, 'validateAdjustment'])->whereUuid('adjustment')->middleware('throttle:30,1')->name('adjustments.validate');
         Route::post('adjustments/{adjustment}/cancel', [AdjustmentController::class, 'cancel'])->whereUuid('adjustment')->middleware('throttle:30,1')->name('adjustments.cancel');
     });

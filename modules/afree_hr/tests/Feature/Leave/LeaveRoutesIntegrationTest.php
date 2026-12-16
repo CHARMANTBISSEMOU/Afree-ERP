@@ -56,6 +56,73 @@ final class LeaveRoutesIntegrationTest extends TestCase
         return $user;
     }
 
+    public function test_profile_links_only_to_own_employee_and_permitted_leaves(): void
+    {
+        $org = $this->organization();
+        $other = $this->organization();
+        $user = $this->member($org, ['hr.employee.read_self', 'hr.leave.read']);
+        $own = Employee::factory()->create(['organization_id'=>$org, 'user_id'=>$user->id]);
+        $foreign = Employee::factory()->create(['organization_id'=>$other, 'user_id'=>$user->id]);
+
+        $this->actingAs($user)->withSession(['organization_id'=>$org]);
+        $this->get(route('afree.profile.settings'))->assertOk()->assertSee('Mon dossier RH');
+        $this->get(route('hr.employees.mine'))->assertRedirect(route('hr.employees.show', $own->id));
+        $this->get(route('hr.employees.show', $own->id))->assertOk()
+            ->assertSee('Mes congés')->assertDontSee(route('hr.employees.index'));
+        $this->get(route('hr.leaves.index'))->assertOk();
+        $this->get(route('hr.employees.show', $foreign->id))->assertForbidden();
+
+        $member = $this->member($org, ['hr.employee.read_self']);
+        $this->actingAs($member)->get(route('hr.employees.mine'))
+            ->assertRedirect(route('afree.profile.settings'))->assertSessionHas('module_status');
+        $privateDossier = Employee::factory()->create(['organization_id'=>$org, 'user_id'=>$member->id]);
+        $this->get(route('hr.employees.show', $privateDossier->id))->assertOk()->assertDontSee('Mes congés');
+        $this->get(route('hr.leaves.index'))->assertForbidden();
+
+        $withoutSelf = $this->member($org, []);
+        $this->actingAs($withoutSelf)->get(route('afree.profile.settings'))->assertOk()->assertDontSee('Mon dossier RH');
+        $this->get(route('hr.employees.mine'))->assertForbidden();
+
+        DB::table('base_module_installations')->where('organization_id', $org)->where('module_id', 'afree_hr')->update(['state'=>'inactive']);
+        $this->actingAs($user)->get(route('afree.profile.settings'))->assertOk()->assertDontSee('Mon dossier RH');
+    }
+
+    public function test_linked_account_can_clock_from_its_profile_but_read_only_cannot_write(): void
+    {
+        $org = $this->organization();
+        $other = $this->organization();
+        $employeeAccount = $this->member($org, ['hr.employee.read_self', 'hr.leave.read', 'hr.attendance.read', 'hr.attendance.write']);
+        $readOnly = $this->member($org, ['hr.attendance.read']);
+        $operator = $this->member($org, ['hr.employee.read','hr.employee.create','hr.employee.update']);
+        $foreignUser = $this->member($other, []);
+        $foreign = Employee::factory()->create(['organization_id'=>$other, 'user_id'=>$foreignUser->id]);
+
+        $this->actingAs($operator)->withSession(['organization_id'=>$org]);
+        $this->get(route('hr.employees.index'))->assertOk();
+        $data = ['employee_number'=>'REC-100','first_name'=>'Camille','last_name'=>'Recette','hire_date'=>'2026-04-01'];
+        $dossier = $this->postJson(route('api.hr.employees.store'), $data)->assertCreated()->json('id');
+        $endpoint = route('api.hr.employees.update', $dossier);
+        $this->patchJson($endpoint, ['user_id'=>$foreignUser->id])->assertUnprocessable();
+        $this->patchJson($endpoint, ['user_id'=>$employeeAccount->id])->assertOk();
+
+        $this->actingAs($employeeAccount);
+        $this->get(route('afree.profile.settings'))->assertOk()->assertSee('Mon pointage')->assertSee('Mon dossier RH');
+        $this->get(route('hr.employees.mine'))->assertRedirect(route('hr.employees.show', $dossier));
+        $this->get(route('hr.leaves.index'))->assertOk();
+        $this->get(route('hr.attendance.mine'))->assertOk()->assertSee('Pointer mon arrivée');
+        $this->post(route('hr.attendance.mine.arrive'), ['employee_id'=>$foreign->id])->assertForbidden();
+        $this->post(route('hr.attendance.mine.arrive'))->assertRedirect(route('hr.attendance.mine'));
+        $this->get(route('hr.attendance.mine'))->assertOk()->assertSee('Pointer mon départ');
+        $this->post(route('hr.attendance.mine.depart'))->assertRedirect(route('hr.attendance.mine'));
+        $this->get(route('hr.attendance.mine'))->assertOk()->assertSee('Départ enregistré');
+        $this->assertDatabaseCount('hr_attendance_records', 1);
+
+        Employee::factory()->create(['organization_id'=>$org,'user_id'=>$readOnly->id]);
+        $this->actingAs($readOnly)->get(route('hr.attendance.mine'))->assertOk()->assertDontSee('Pointer mon arrivée');
+        $this->post(route('hr.attendance.mine.arrive'))->assertForbidden();
+        $this->actingAs($operator)->get(route('hr.attendance.mine'))->assertForbidden();
+    }
+
     private function leaveTypeAndBalance(string $organizationId, string $employeeId): string
     {
         $typeId = (string) Str::uuid();

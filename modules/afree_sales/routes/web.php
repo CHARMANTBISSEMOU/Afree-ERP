@@ -12,9 +12,12 @@ Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.
     $guard = \Afree\Base\Security\RequireActiveOrganization::class;
     Route::get('/devis', [$controller, 'index'])->name('quotes.index');
     Route::get('/devis/nouveau', [$controller, 'create'])->middleware($guard.':sales.quote.create')->name('quotes.create');
+    Route::get('/devis/clients', [$controller, 'searchCustomers'])->name('quotes.customers.search');
     Route::get('/devis/articles', [$controller, 'searchProducts'])->name('quotes.products.search');
     Route::post('/devis', [$controller, 'store'])->middleware($guard.':sales.quote.create')->name('quotes.store');
     Route::get('/devis/{quoteId}', [$controller, 'show'])->whereUuid('quoteId')->name('quotes.show');
+    Route::get('/devis/{quoteId}/pdf', \Afree\Sales\Http\Controllers\DownloadQuotePdf::class)
+        ->whereUuid('quoteId')->name('quotes.pdf');
     Route::get('/devis/{quoteId}/modifier', [$controller, 'edit'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.edit');
     Route::patch('/devis/{quoteId}', [$controller, 'update'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.update');
     foreach (['send' => 'envoyer', 'accept' => 'accepter', 'reject' => 'refuser'] as $action => $path) {
@@ -59,6 +62,10 @@ Route::middleware(RequireActiveOrganization::class.':sales.order.read')->group(f
     Route::get('/livraisons/{deliveryId}', [DeliveryController::class, 'show'])
         ->whereUuid('deliveryId')
         ->name('deliveries.show');
+
+    Route::get('/livraisons/{deliveryId}/pdf', [DeliveryController::class, 'pdf'])
+        ->whereUuid('deliveryId')
+        ->name('deliveries.pdf');
 });
 
 Route::middleware(RequireActiveOrganization::class.':sales.delivery.create')->group(function (): void {

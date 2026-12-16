@@ -1,0 +1,263 @@
+.erp-home-message {
+    max-width: 34rem;
+    margin-top: .65rem;
+    padding-inline-start: .65rem;
+    border-inline-start: 2px solid #97d7cb;
+    font-size: .98rem;
+    animation: erp-home-intro .45s ease-out both;
+}
+
+.erp-home-actions > p,
+.erp-home-workflows-header p {
+    margin: 0 0 .9rem;
+}
+
+.erp-home-action-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: .65rem;
+}
+
+.erp-home-action-list li {
+    display: flex;
+    min-width: 0;
+}
+
+.erp-home-action {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    width: 100%;
+    min-width: 0;
+    padding: .85rem;
+    border-radius: .8rem;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.erp-home-action:hover {
+    border-color: #397688;
+    background: #f2faf8;
+}
+
+.erp-home-action:focus-visible,
+.erp-home-workflows :is(a, button):focus-visible {
+    outline: 2px solid #126960;
+    outline-offset: 3px;
+}
+
+.erp-home-action strong,
+.erp-home-action small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.erp-home-action small {
+    color: var(--muted);
+    line-height: 1.34;
+    margin-top: .24rem;
+}
+
+.erp-home-arrow {
+    margin-inline-start: auto;
+    color: #176b62;
+    font-size: 1.2rem;
+}
+
+.erp-home-workflows {
+    margin-top: 1.5rem;
+}
+
+.erp-home-workflows-header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+}
+
+.erp-home-workflows-header .section-title {
+    margin: 0 0 .35rem;
+}
+
+.erp-home-carousel-controls,
+.erp-home-carousel-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .75rem;
+}
+
+.erp-home-carousel-navigation {
+    justify-content: flex-start;
+}
+
+.erp-home-carousel-controls button,
+.erp-home-carousel-navigation button,
+.erp-home-panel .erp-home-help-button {
+    min-height: 44px;
+}
+
+.erp-home-carousel-navigation button {
+    min-width: 44px;
+}
+
+.erp-home-position {
+    min-width: 4rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+.erp-home-panels {
+    display: grid;
+    gap: 1rem;
+}
+
+.erp-home-panels[data-carousel-view="single"] > .erp-home-panel {
+    grid-area: 1 / 1;
+}
+
+.erp-home-panels[data-carousel-view="single"] > .erp-home-panel[aria-hidden="true"] {
+    visibility: hidden;
+}
+
+.erp-home-panel.dash-card {
+    display: grid;
+    grid-template-columns: minmax(7.5rem, 30%) 1fr;
+    align-items: start;
+    gap: clamp(.8rem, 3vw, 1.45rem);
+    padding: clamp(.9rem, 3vw, 1.4rem);
+    border-radius: 1rem;
+    min-width: 0;
+    animation: none;
+}
+
+.erp-home-panel[data-carousel-current="true"] {
+    animation: erp-home-intro .22s ease-out both;
+}
+
+.erp-home-panel-image {
+    overflow: hidden;
+    border-radius: .65rem;
+    background: #e6eff6;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    max-width: 340px;
+}
+
+.erp-home-panel-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.erp-home-panel-symbol {
+    display: grid;
+    place-items: center;
+    background: linear-gradient(145deg, #eef8f6, #cee3ed);
+}
+
+.erp-home-panel-symbol img {
+    width: 48px;
+    height: 48px;
+    border-radius: .45rem;
+}
+
+.erp-home-panel-content { min-width: 0; }
+.erp-home-panel h3 { margin: 0 0 .55rem; font-size: clamp(1.18rem, 2.5vw, 1.55rem); }
+
+.erp-home-workflow-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: .3rem 1rem;
+    margin: 0 0 .7rem;
+    padding-inline-start: 1.4rem;
+}
+
+.erp-home-workflow-links li { min-width: 0; }
+.erp-home-workflow-links a { display: inline-block; padding: .25rem 0; overflow-wrap: anywhere; }
+
+.erp-home-help {
+    margin: .55rem 0 0;
+    padding: .55rem .72rem;
+    border-inline-start: 3px solid #277567;
+    border-radius: .35rem;
+    background: #ecf6f4;
+    color: #1b4c42;
+    font-size: .9rem;
+}
+
+.erp-home-panels[data-carousel-view="single"] .erp-home-help[hidden] {
+    display: block !important;
+    visibility: hidden;
+}
+
+.erp-home-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@keyframes erp-home-intro {
+    from { opacity: .7; transform: translateX(.4rem); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 550px) {
+    .erp-home-panel.dash-card { grid-template-columns: 1fr; }
+
+    .erp-home-carousel-controls button { flex: 1 1 auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .erp-home-message,
+    .erp-home-panel[data-carousel-current="true"] { animation: none; }
+}
+
+.erp-home-rail .business-nav[hidden] { display: none !important; }
+.erp-home-nav-toggle { min-height: 44px; }
+
+@media (max-width: 760px) {
+    .shell > .erp-home-rail:has(.erp-home-nav-toggle:not([hidden])) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: .5rem;
+    }
+    .erp-home-rail .business-nav { grid-column: 1 / -1; }
+}
+
+.erp-home-priority-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    gap: .65rem;
+}
+
+.erp-home-priority-list li {
+    padding: .85rem;
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid #a26b26;
+    border-radius: .7rem;
+    background: #fffbf2;
+}
+
+.erp-home-priority-list h3 { font-size: 1.04rem; margin: 0; }
+.erp-home-priority-list p { margin: .3rem 0 .45rem; }
+.erp-home-priority-list a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; }
+.erp-home-priority-list a:focus-visible { outline: 2px solid #126960; outline-offset: 3px; }

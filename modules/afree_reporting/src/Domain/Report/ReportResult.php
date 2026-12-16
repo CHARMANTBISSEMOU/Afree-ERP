@@ -17,6 +17,8 @@ final readonly class ReportResult
      * @param  array<string, int|null>  $summary
      * @param  list<string>  $columns
      * @param  list<list<string|int|float|null>>  $rows
+     * @param  list<string>  $sourceDocumentIds  IDs alignés sur les lignes réelles, réservés à la navigation web.
+     * @param  array<string, int>  $totalsByDate  Raw local-date aggregates for the dashboard, not serialized.
      */
     public function __construct(
         public ReportCode $code,
@@ -28,6 +30,8 @@ final readonly class ReportResult
         public array $summary,
         public array $columns,
         public array $rows,
+        public array $sourceDocumentIds = [],
+        public array $totalsByDate = [],
     ) {}
 
     public function isSourceUnavailable(): bool

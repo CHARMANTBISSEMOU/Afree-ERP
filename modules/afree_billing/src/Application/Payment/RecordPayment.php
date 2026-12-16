@@ -12,12 +12,12 @@ use Afree\Billing\Contracts\Exceptions\BillingException;
 use Afree\Billing\Domain\Money;
 use Afree\Billing\Domain\Payment\InvoiceStatus;
 use Afree\Billing\Domain\Payment\PaymentMethodCode;
+use Afree\Billing\Domain\WalkInCustomer;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
 use Afree\Billing\Infrastructure\Models\BillingPayment;
 use Afree\Billing\Infrastructure\Models\BillingPaymentAllocation;
 use Afree\Billing\Infrastructure\Models\BillingPaymentMethod;
 use Afree\Billing\Infrastructure\Repositories\EloquentPaymentQuery;
-use Afree\Partners\Contracts\Dto\CustomerSummary;
 use Afree\Partners\Contracts\Exceptions\PartnerArchived;
 use Afree\Partners\Contracts\Exceptions\PartnerNotFound;
 use Afree\Partners\Contracts\Services\CustomerQuery;
@@ -73,7 +73,7 @@ final class RecordPayment
         $validatedDate = $this->validateDate($paymentDate);
         $cleanRef = $reference !== null && trim($reference) !== '' ? trim($reference) : null;
         $requestedAllocations = $this->normalizeAllocations($allocations, $amount);
-        $customer = $this->resolveCustomer($organizationId, $customerId, $requestedAllocations !== []);
+        $customer = $this->resolveCustomer($organizationId, $customerId, $amount, $requestedAllocations);
         $corrId = $correlationId !== null && trim($correlationId) !== '' ? trim($correlationId) : (string) Str::uuid7();
 
         try {
@@ -122,7 +122,7 @@ final class RecordPayment
 
                 $lockedInvoices = $this->lockAndValidateInvoices(
                     $organizationId,
-                    $customer->id,
+                    $customer['id'],
                     $normalizedCurrency,
                     $requestedAllocations,
                 );
@@ -131,9 +131,9 @@ final class RecordPayment
                 $payment = new BillingPayment;
                 $payment->id = (string) Str::uuid7();
                 $payment->organization_id = $organizationId;
-                $payment->customer_id = $customer->id;
-                $payment->customer_name = $customer->name;
-                $payment->customer_reference = $customer->reference;
+                $payment->customer_id = $customer['id'];
+                $payment->customer_name = $customer['name'];
+                $payment->customer_reference = $customer['reference'];
                 $payment->payment_method_id = $methodRow->id;
                 $payment->method_code = $methodEnum->value;
                 $payment->payment_date = $validatedDate;
@@ -391,22 +391,35 @@ final class RecordPayment
         return $invoices->all();
     }
 
+    /**
+     * @param array<string, int> $requestedAllocations
+     * @return array{id: string, name: string, reference: ?string}
+     */
     private function resolveCustomer(
         string $organizationId,
         string $customerId,
-        bool $settlingExistingInvoice,
-    ): CustomerSummary {
-        try {
-            if ($settlingExistingInvoice) {
-                $customer = $this->customers->findById($organizationId, $customerId);
-                if ($customer === null) {
-                    throw BillingException::invalid('Client introuvable dans cette organisation.');
-                }
-
-                return $customer;
+        int $amount,
+        array $requestedAllocations,
+    ): array {
+        $walkInInvoice = BillingInvoice::query()->where('organization_id', $organizationId)
+            ->where('id', $customerId)->where('customer_id', $customerId)->first();
+        if ($walkInInvoice?->isWalkIn()) {
+            if (count($requestedAllocations) !== 1 || ($requestedAllocations[$customerId] ?? null) !== $amount) {
+                throw BillingException::invalid('Un règlement de passage doit être imputé en totalité à sa facture.');
             }
 
-            return $this->customers->requireActive($organizationId, $customerId);
+            return ['id' => $customerId, 'name' => WalkInCustomer::NAME, 'reference' => null];
+        }
+
+        try {
+            $customer = $requestedAllocations !== []
+                ? $this->customers->findById($organizationId, $customerId)
+                : $this->customers->requireActive($organizationId, $customerId);
+            if ($customer === null) {
+                throw BillingException::invalid('Client introuvable dans cette organisation.');
+            }
+
+            return ['id' => $customer->id, 'name' => $customer->name, 'reference' => $customer->reference];
         } catch (PartnerNotFound) {
             throw BillingException::invalid('Client introuvable dans cette organisation.');
         } catch (PartnerArchived) {

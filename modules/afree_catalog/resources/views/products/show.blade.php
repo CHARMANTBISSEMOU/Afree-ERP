@@ -6,6 +6,7 @@
 <p><strong>{{ $product->sku }}</strong> · {{ $types[$product->type] }} · {{ $product->archived_at ? 'Archivé' : 'Actif' }}</p>
 </div>
 <div class="buttons">
+@if($stockUrl)<a class="btn secondary" href="{{ $stockUrl }}">Voir les stocks de cet article</a>@endif
 @if(!$product->archived_at && $can('product.update'))
 <a class="btn" href="{{ route('catalog.products.edit', $product->id) }}">Modifier</a>
 @endif
@@ -17,6 +18,19 @@
 @endif
 </div>
 </div>
+@if($justCreated)
+<section class="paper" aria-labelledby="catalog-next-step">
+<h2 id="catalog-next-step">{{ $product->type === 'service' ? 'Service enregistré' : 'Produit enregistré' }}</h2>
+@if($initialStockUrl)
+<p>Vous en avez déjà en rayon ou en réserve ? Saisissez la quantité réellement présente. Aucun stock n’a encore été ajouté par ce formulaire.</p>
+<a class="btn" href="{{ $initialStockUrl }}">Enregistrer le stock initial</a>
+@elseif($product->type === 'service')
+<p>Un service n’a pas de stock à renseigner.</p>
+@else
+<p>La fiche est prête. L’enregistrement du produit n’ajoute aucune quantité au stock.</p>
+@endif
+</section>
+@endif
 @if($product->archived_at)
 <p class="catalog-notice">Cette fiche reste consultable dans l’historique.</p>
 @endif

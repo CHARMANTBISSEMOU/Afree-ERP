@@ -77,6 +77,7 @@ return [
         'customer_section' => 'Linked customer',
         'converted_on' => 'Lead converted on :date.',
         'open_customer' => 'Open customer record',
+        'customer_not_accessible' => 'The customer record is not available from this account. If you need to view it, ask your administrator to check your Partners permissions.',
         'converted' => 'Lead converted to customer.',
         'already_converted' => 'This lead is already converted: the existing customer is kept.',
         'archived' => 'The matching customer record is archived. Reactivate it in the Partners module, then convert again.',

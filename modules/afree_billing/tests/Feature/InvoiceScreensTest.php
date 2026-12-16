@@ -57,6 +57,23 @@ final class InvoiceScreensTest extends TestCase
         $this->get('/espace/afree_billing/factures')->assertNotFound();
     }
 
+    public function test_cancelled_invoice_explains_that_no_payment_can_be_recorded(): void
+    {
+        $org = $this->organization();
+        $invoice = $this->invoice($org, 'Client Test');
+        $user = $this->memberWith($org, 'billing_cancel_operator', [
+            'billing.invoice.read', 'billing.invoice.cancel',
+            'afree.modules.afree_billing.read', 'billing.payment.read', 'billing.payment.create',
+        ]);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+
+        $this->followingRedirects()->post(route('billing.invoices.cancel', $invoice), ['reason' => 'Doublon'])
+            ->assertOk()
+            ->assertSeeText('Cette facture est annulée. Aucun paiement ne peut être enregistré.')
+            ->assertDontSee(route('billing.payments.create', ['invoice_id' => $invoice]))
+            ->assertDontSee(route('billing.invoices.issue', $invoice));
+    }
+
     private function organization(bool $active = true): string
     {
         $id = (string) Str::uuid();

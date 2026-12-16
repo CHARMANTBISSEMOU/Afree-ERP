@@ -26,6 +26,7 @@
     "sales.settings.update"
   ],
   "services": [
+    "Afree\\Sales\\Contracts\\Services\\CustomerOrderHistory",
     "Afree\\Sales\\Contracts\\Services\\StockBridge"
   ],
   "ui_extensions": [

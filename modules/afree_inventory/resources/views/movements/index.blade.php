@@ -10,6 +10,9 @@
 <a class="btn" href="{{ route('inventory.movements.transfer.create') }}">Nouveau transfert</a>
 @endif
 </div>
+@if (!empty($filters['movement_id']))
+<div class="paper" role="status">Affichage d’un mouvement précis. Effacez les filtres pour retrouver tout l’historique.</div>
+@endif
 <form class="paper" method="get" action="{{ route('inventory.movements.index') }}" role="search" aria-label="Filtrer les mouvements">
 <div class="inventory-grid">
 <label>Article

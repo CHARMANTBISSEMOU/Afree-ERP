@@ -3,7 +3,7 @@
 @section('content')
 <div class="login-composition">
   <div class="login-art-panel">
-    <div class="login-wordmark"><span aria-hidden="true">A</span> Afree-ERP</div>
+    <div class="login-wordmark">@include('afree::layouts.brand-mark') Afree-ERP</div>
     <div class="login-art-copy"><p>Votre entreprise,<br>au même endroit.</p><small>Ventes, stocks et suivi de votre activité.</small></div>
     @include('afree::layouts.erp-art')
   </div>

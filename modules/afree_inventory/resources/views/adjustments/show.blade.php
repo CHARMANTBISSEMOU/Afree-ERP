@@ -7,6 +7,12 @@
 <p>{{ $warehouseName }} · @include('inventory::adjustments.status', ['status' => $adjustment->status])</p>
 </div>
 <div class="buttons">
+@if($isDraft && $adjustment->lines->isNotEmpty() && $can('inventory.adjustment.validate'))
+<form class="inventory-inline-form" method="post" action="{{ route('inventory.adjustments.validate', $adjustment->id) }}">
+@csrf
+<button type="submit" class="btn">Valider et ajuster le stock</button>
+</form>
+@endif
 @if($isDraft && ($can('inventory.adjustment.create') || $can('inventory.adjustment.validate')))
 <form class="inventory-inline-form" method="post" action="{{ route('inventory.adjustments.cancel', $adjustment->id) }}">
 @csrf
@@ -30,6 +36,16 @@
 </div>
 
 @if($isDraft && $can('inventory.adjustment.create'))
+<form class="paper" method="post" action="{{ route('inventory.adjustments.csv.import', $adjustment->id) }}" enctype="multipart/form-data">
+@csrf
+<h2>Importer des comptages</h2>
+<p>Utilisez une ligne par référence interne et sélectionnez le fichier CSV UTF-8 (500 lignes maximum). Les références déjà comptées dans ce brouillon sont mises à jour. Vérifiez les écarts avant de valider l’inventaire.</p>
+<label>Fichier de comptage CSV <input type="file" name="csv" accept=".csv,text/csv" required></label>
+<div class="inventory-actions">
+<a class="btn secondary" href="{{ route('inventory.adjustments.csv.template') }}">Télécharger le modèle CSV</a>
+<button type="submit" class="btn">Importer les comptages CSV</button>
+</div>
+</form>
 <form class="paper" method="post" action="{{ route('inventory.adjustments.lines.store', $adjustment->id) }}">
 @csrf
 <h2>Saisir un comptage</h2>
@@ -45,13 +61,13 @@
 <label>Quantité comptée
 <input type="text" name="counted_qty" inputmode="decimal" maxlength="20" required value="{{ old('counted_qty') }}" placeholder="Ex. 8">
 </label>
-<label>Motif de l'écart (facultatif)
+<label>Motif de l’écart (obligatoire s’il manque des articles)
 <input type="text" name="reason" maxlength="255" value="{{ old('reason') }}" placeholder="Ex. casse, perte, erreur de saisie">
 </label>
 </div>
 <div class="inventory-actions">
 <button type="submit" class="btn">Enregistrer le comptage</button>
-<span class="muted">Recompter un article corrige sa ligne.</span>
+<span class="muted">Recompter un article corrige sa ligne. Le stock ne change qu’après validation.</span>
 </div>
 </form>
 @endif
@@ -65,7 +81,7 @@
 <table>
 <thead>
 <tr>
-<th>SKU</th>
+<th>Référence interne</th>
 <th>Article</th>
 <th>Théorique</th>
 <th>Compté</th>

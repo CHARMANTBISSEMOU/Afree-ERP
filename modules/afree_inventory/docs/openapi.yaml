@@ -484,6 +484,24 @@ paths:
           description: |
             Quantité invalide (`inventory.invalid_quantity`), SKU inconnu (`inventory.product_not_found`),
             article archivé ou non stockable, ou inventaire déjà validé/annulé (`inventory.adjustment_not_editable`).
+  /adjustments/{adjustment}/validate:
+    post:
+      summary: Valider le comptage et ajuster le stock physique
+      description: >
+        Requiert `inventory.adjustment.validate`. Génère des mouvements d'ajustement
+        liés à la référence de l'inventaire. Une validation répétée ne recrée pas les
+        mouvements. Un comptage périmé, un manque sans motif ou un stock compté
+        inférieur au stock réservé annule toute la validation.
+      parameters:
+        - in: path
+          name: adjustment
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Inventaire validé }
+        '403': { description: Autorisation insuffisante }
+        '404': { description: Inventaire introuvable dans l’entreprise active }
+        '422': { description: Inventaire non validable }
   /adjustments/{adjustment}/cancel:
     post:
       operationId: cancelAdjustment

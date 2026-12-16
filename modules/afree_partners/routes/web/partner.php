@@ -23,6 +23,8 @@ Route::middleware([
     Route::get('fournisseurs', PartnerDirectoryController::class)->defaults('role', 'supplier')->name('suppliers.index');
     Route::get('clients/importer', [PartnerImportController::class, 'page'])->name('customers.import');
     Route::get('clients/importer/modele', [PartnerImportController::class, 'template'])->name('customers.import.template');
+    Route::get('fournisseurs/importer', [PartnerImportController::class, 'page'])->defaults('role', 'supplier')->name('suppliers.import');
+    Route::get('fournisseurs/importer/modele', [PartnerImportController::class, 'template'])->defaults('role', 'supplier')->name('suppliers.import.template');
 
     Route::get('nouveau-client', [PartnerController::class, 'create'])->defaults('role', 'customer')->name('customers.create');
     Route::get('nouveau-fournisseur', [PartnerController::class, 'create'])->defaults('role', 'supplier')->name('suppliers.create');

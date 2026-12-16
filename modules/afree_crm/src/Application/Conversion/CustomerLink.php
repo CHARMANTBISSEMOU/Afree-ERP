@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Crm\Application\Conversion;
 
+use Afree\Partners\Contracts\Services\CustomerRecordAccess;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -13,6 +14,15 @@ use Illuminate\Support\Facades\Route;
 final class CustomerLink
 {
     public const ROUTE = 'partners.show';
+
+    public static function forViewer(int $userId, string $organizationId, string $customerId): ?string
+    {
+        return Route::has(self::ROUTE)
+            && app()->bound(CustomerRecordAccess::class)
+            && app(CustomerRecordAccess::class)->canOpen($userId, $organizationId, $customerId)
+                ? route(self::ROUTE, $customerId)
+                : null;
+    }
 
     public static function to(string $customerId): string
     {

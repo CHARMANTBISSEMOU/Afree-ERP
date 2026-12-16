@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace Afree\Reporting\Http\Controllers;
 
 use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
+use Afree\Reporting\Application\Dashboard\DashboardActions;
+use Afree\Reporting\Application\Report\DashboardSeries;
 use Afree\Reporting\Application\Report\ReportDataSource;
 use Afree\Reporting\Domain\Alert\LowStockRule;
 use Afree\Reporting\Domain\Report\ReportCode;
 use Afree\Reporting\Domain\Report\ReportFilter;
+use Afree\Reporting\Domain\Report\ReportResult;
 use Afree\Reporting\Domain\Report\ReportRuleViolation;
 use Afree\Reporting\Security\ReportingGate;
 use Illuminate\Http\JsonResponse;
@@ -23,22 +27,36 @@ final class DashboardController
         private readonly ReportingGate $gate,
         private readonly ReportDataSource $source,
         private readonly ModuleLifecycle $modules,
+        private readonly DashboardSeries $series,
+        private readonly DashboardActions $actions,
     ) {}
 
     public function index(Request $request): Response
     {
         $org = $this->authorizedOrg($request, 'reporting.dashboard.read');
         try {
-            $filter = ReportFilter::fromArray($request->query());
+            $query = $request->query();
+            if (! array_key_exists('currency', $query) && app()->bound(OrganizationProfileQuery::class)) {
+                $configured = app(OrganizationProfileQuery::class)->currencyFor($org, (string) config('reporting.default_currency', 'XAF'));
+                if (in_array($configured, ['XAF', 'XOF', 'EUR', 'USD'], true)) {
+                    $query['currency'] = $configured;
+                }
+            }
+            $filter = ReportFilter::fromArray($query);
+
+            $invoices = $this->source->build(ReportCode::InvoicesPayments, $org, $filter, realOnly: true);
+            $sales = $this->source->build(ReportCode::Sales, $org, $filter, realOnly: true);
 
             return response()->view('reporting::dashboards.index', [
-                'filter' => $filter, 'data' => $this->data($org, $filter), 'problem' => null,
+                'filter' => $filter, 'data' => $this->data($org, $filter, $invoices, $sales), 'problem' => null,
+                'series' => $this->series->build($org, $filter, $invoices, $sales),
+                'actions' => $this->actions->build($org, (int) $request->user()->id, $filter->timezone),
                 'canReadReports' => $this->gate->allows((int) $request->user()->id, $org, ReportingGate::PERMISSION_REPORT_RUN),
             ]);
         } catch (ReportRuleViolation $exception) {
             return response()->view('reporting::dashboards.index', [
                 'filter' => ReportFilter::fromArray([]), 'data' => null,
-                'problem' => $this->problem($exception), 'canReadReports' => false,
+                'problem' => $this->problem($exception), 'canReadReports' => false, 'series' => [], 'actions' => null,
             ], $exception->status);
         }
     }
@@ -76,10 +94,10 @@ final class DashboardController
         return __('reporting::reporting.errors.'.str_replace('reporting.', '', $exception->errorCode));
     }
 
-    private function data(string $org, ReportFilter $filter): array
+    private function data(string $org, ReportFilter $filter, ?ReportResult $invoices = null, ?ReportResult $sales = null): array
     {
-        $invoices = $this->source->build(ReportCode::InvoicesPayments, $org, $filter);
-        $sales = $this->source->build(ReportCode::Sales, $org, $filter);
+        $invoices ??= $this->source->build(ReportCode::InvoicesPayments, $org, $filter);
+        $sales ??= $this->source->build(ReportCode::Sales, $org, $filter);
         $stockAvailable = in_array('afree_inventory', $this->modules->activeModuleIds($org), true)
             && Schema::hasTable('reporting_alerts');
         $count = null;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Afree\Inventory\Application;
 
 use Afree\Inventory\Contracts\Events\StockLevelLow;
+use Afree\Inventory\Contracts\Events\StockMovementRecorded;
 use Afree\Inventory\Domain\InventoryDomainException;
 use Afree\Inventory\Domain\Quantity;
 use Afree\Inventory\Domain\InventoryException;
@@ -91,6 +92,41 @@ final class MovementService
             ->where('transfer_group_id', $out->transfer_group_id)
             ->orderByDesc('type') // transfer_out puis transfer_in
             ->get();
+    }
+
+    /** Reconciles one already-counted item inside the locked inventory validation transaction. */
+    public function reconcilePhysical(
+        string $org, string $productId, string $warehouseId, Quantity $expected, Quantity $counted,
+        ?string $reason, string $reference, ?int $userId,
+    ): ?StockMovement {
+        $level = $this->lockLevel($org, $productId, $warehouseId);
+        $live = Quantity::fromDatabase($level->physical_qty);
+        if ($live->milliUnits !== $expected->milliUnits) {
+            throw new InventoryDomainException('inventory.count_stale', 'Le stock physique de cet article a changé depuis le comptage. Recomptez l’article avant de valider.');
+        }
+        if ($counted->isLessThan(Quantity::fromDatabase($level->reserved_qty))) {
+            throw new InventoryDomainException('inventory.count_below_reserved', 'Le comptage est inférieur à la quantité déjà réservée. Traitez d’abord les réservations concernées.');
+        }
+
+        $delta = $counted->milliUnits - $live->milliUnits;
+        if ($delta === 0) {
+            return null;
+        }
+        if ($delta < 0 && $reason === null) {
+            throw new InventoryDomainException('inventory.loss_reason_required', 'Précisez le motif du manque sur chaque ligne concernée (perte, casse, vol ou autre).');
+        }
+
+        $quantity = Quantity::fromMilliUnits(abs($delta))->toDatabase();
+        $this->changePhysical($level->id, $delta < 0 ? '-'.$quantity : $quantity);
+        if ($delta < 0) {
+            $this->signalLowStockCrossing($level);
+        }
+
+        return $this->record(
+            $org, $productId, $warehouseId, $delta < 0 ? 'adjustment_out' : 'adjustment_in',
+            $quantity, $reason ?? 'Écart positif de comptage', $reference, null,
+            hash('sha256', $reference.':'.$productId), null, $userId,
+        );
     }
 
     // ---------- Idempotence ----------
@@ -226,7 +262,7 @@ final class MovementService
 
     private function record(string $org, string $productId, string $warehouseId, string $type, string $quantity, string $reason, ?string $sourceRef, ?string $key, string $hash, ?string $group, ?int $userId): StockMovement
     {
-        return StockMovement::create([
+        $movement = StockMovement::create([
             'organization_id' => $org,
             'product_id' => $productId,
             'warehouse_id' => $warehouseId,
@@ -240,5 +276,18 @@ final class MovementService
             'status' => 'validated',
             'created_by' => $userId,
         ]);
+
+        // Only newly persisted movements publish, and the event waits for the outer commit.
+        event(new StockMovementRecorded(
+            organizationId: $org,
+            movementId: $movement->id,
+            productId: $productId,
+            warehouseId: $warehouseId,
+            type: $type,
+            quantity: Quantity::fromDatabase($quantity)->toDatabase(),
+            sourceReference: $sourceRef,
+        ));
+
+        return $movement;
     }
 }

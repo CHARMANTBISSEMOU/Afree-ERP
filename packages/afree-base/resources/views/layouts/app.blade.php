@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>@yield('page_title','Afree-ERP')</title>
+<link rel="icon" href="{{ asset('favicon.ico') }}" sizes="16x16 32x32 64x64">
 <style>
 :root{color-scheme:light;--ink:#142739;--muted:#55677b;--accent:#174c78;--line:#d8e3ee;--paper:#fff;--bg:#f3f6fa;--nav:#142b41}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}a{color:#174c78}h1{font-size:clamp(1.65rem,4vw,2.55rem);letter-spacing:-.035em}h1,h2{line-height:1.18;margin:0 0 .6rem}h2{font-size:1.18rem}p{margin:.4rem 0 1rem;color:var(--muted)}:focus-visible{outline:3px solid #4d9de3;outline-offset:3px}
-.shell{display:grid;grid-template-columns:16.4rem minmax(0,1fr);min-height:100vh}.rail{background:var(--nav);color:#fff;padding:1.25rem 1rem;min-width:0}.brand{display:flex;gap:.65rem;align-items:center;font-weight:800;color:#fff;text-decoration:none;font-size:1.18rem}.brand-cube{display:grid;place-items:center;background:#2b587a;border-radius:.55rem;width:2rem;height:2rem;font-size:.8rem}.nav-label{font-size:.77rem;color:#b9c9d9;letter-spacing:.09em;text-transform:uppercase;margin:1.5rem .45rem .45rem;font-weight:700}
+.shell{display:grid;grid-template-columns:16.4rem minmax(0,1fr);min-height:100vh}.rail{background:var(--nav);color:#fff;padding:1.25rem 1rem;min-width:0}.brand{display:flex;gap:.65rem;align-items:center;font-weight:800;color:#fff;text-decoration:none;font-size:1.18rem}.brand-cube{display:grid;place-items:center;flex:none;background:#142b41;border:1px solid #537384;border-radius:.55rem;width:2.125rem;height:2.125rem}.afree-brand-mark img{display:block;width:1.75rem;height:1.75rem;object-fit:contain}.nav-label{font-size:.77rem;color:#b9c9d9;letter-spacing:.09em;text-transform:uppercase;margin:1.5rem .45rem .45rem;font-weight:700}
 .rail a:not(.brand),.rail summary{color:#edf4fb;text-decoration:none;padding:.43rem .55rem;border-radius:.4rem;display:block;overflow-wrap:anywhere}.rail a[aria-current],.rail a:hover,.rail summary:hover,.rail summary:focus-visible{background:#2c4b66}.nav-unit{position:relative}.rail .nav-unit>a{padding-right:2.35rem}.nav-unit summary{cursor:pointer;list-style:none;position:absolute;right:0;top:0}.nav-unit summary::-webkit-details-marker{display:none}.nav-unit details[open] summary .chev{display:inline-block;transform:rotate(180deg)}.nav-unit .subnav{padding:0 .3rem .45rem .8rem;border-left:1px solid #55718b;margin-left:.55rem;font-size:.9rem}.rail .subnav a:last-child.remove-nav{color:#ffc7c1}.nav-unit details:not([open]) .subnav{display:none}
 .workspace{min-width:0}.top{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.72rem clamp(.9rem,4vw,2.4rem);border-bottom:1px solid var(--line);background:white}.top p{margin:0;color:var(--ink);font-weight:650}.main{max-width:74rem;margin:0 auto;padding:clamp(1.05rem,4vw,2.65rem)}.login-wrap{margin:clamp(1.6rem,8vw,5rem) auto;max-width:31rem;padding:0 1rem}.public-head{background:var(--nav);padding:1rem 1.5rem}.paper,.tile,.alert{background:var(--paper);padding:clamp(1rem,3vw,1.65rem);border-radius:.9rem;border:1px solid var(--line)}.hero{margin-bottom:1.25rem}.eyebrow{color:#496782;letter-spacing:.09em;text-transform:uppercase;font-size:.75rem;font-weight:800;margin-bottom:.65rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:1rem}.tile{color:inherit;text-decoration:none;display:block}.tile:hover{border-color:#49789e;background:#f8fbff}.icon{display:grid;place-items:center;background:#e9f1f9;color:#174c78;border-radius:.7rem;width:3rem;height:3rem;margin-bottom:.9rem}.icon svg{width:1.55rem;height:1.55rem}.tile .more{font-weight:700;color:var(--accent)}.alert{margin:.9rem 0;background:#fffbef;border-color:#e1c47d}.alert p{color:#583f14}.alert.danger,.error{color:#8e2820;background:#fff5f3;border-color:#dfaaa5;padding:.8rem;border-radius:.5rem}.notice{padding:.7rem 1rem;border-left:4px solid #3e7a63;background:#edf8f2;color:#224c3d}.tools,.buttons{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}.tools{border-bottom:1px solid var(--line);margin:1rem 0;padding-bottom:.8rem}.tools a,.pill{padding:.45rem .68rem;background:#edf3f9;border-radius:.42rem;text-decoration:none}.tools a[aria-current]{background:#174c78;color:white}.pill{font-size:.86rem;font-weight:700;display:inline-block}.muted{color:var(--muted)}.breadcrumb{font-size:.9rem;margin-bottom:.9rem}
 label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:inherit;border-radius:.42rem}input:not([type=checkbox]),select{width:100%;padding:.61rem .7rem;border:1px solid #90a4b9}button,.btn{display:inline-block;cursor:pointer;border:none;text-decoration:none;background:var(--accent);color:white;padding:.55rem .8rem;font-weight:700;border-radius:.45rem}button.secondary,.btn.secondary{background:#eef3f7;color:#183954}button.danger{background:#962b23}.login-wrap button{margin-top:.9rem}.panel{padding-top:1rem}.sample{margin:.7rem 0;background:#f7f9fc;border:1px solid var(--line);border-radius:.5rem;padding:.65rem .9rem}.sample p:last-child{margin-bottom:0}.checkline{margin:.7rem 0;font-weight:500}.checkline input{margin-right:.35rem}
@@ -20,7 +21,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @media(max-width:600px){.top-actions{width:100%;justify-content:space-between}.top-shortcuts{justify-content:flex-start;flex:1}.top-shortcuts a{font-size:.8rem}.account-panel{right:0}}
 /* Le socle possède cette identité visuelle. Les pages des extensions héritent des mêmes repères. */
 .rail{background:linear-gradient(165deg,#172f46,#0e2234 62%,#122d3c)}
-.brand-cube{background:linear-gradient(145deg,#23567a,#1b705f);color:#fff;box-shadow:0 3px 12px #040f2236}
+.brand-cube{box-shadow:0 3px 9px #040f2230}
 .top{box-shadow:0 1px 14px #182f4710}
 .dash-hero{position:relative;isolation:isolate;overflow:hidden;min-height:10.5rem;align-items:center;padding:clamp(1.1rem,4vw,2.3rem);border-radius:1.15rem;background:radial-gradient(ellipse at 95% 15%,#226c65 0%,transparent 49%),linear-gradient(130deg,#142d48,#184360);color:#fff;box-shadow:0 12px 28px #17314a25}
 .dash-hero::after{content:"";pointer-events:none;position:absolute;z-index:-1;right:-2rem;bottom:-6rem;width:21rem;height:21rem;border-radius:50%;border:1px solid #ffffff50;box-shadow:0 0 0 2rem #f2fffc10,0 0 0 4rem #f2fffc0b}
@@ -30,7 +31,6 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .dash-card{box-shadow:0 4px 12px #162f480b}.login-wrap>.paper{box-shadow:0 16px 50px #182f4821}
 .login-intro{margin:-.25rem -.25rem 1.25rem;padding:1.3rem;border-radius:.8rem;color:#fff;background:radial-gradient(circle at 100% 0%,#246c61,transparent 61%),#173551}
 .login-intro h1{margin:.1rem 0 .6rem}.login-intro p,.login-intro .eyebrow{color:#d6efed;margin:0}.login-intro .eyebrow{margin-bottom:.5rem}
-.rail .brand-cube svg{display:block}
 .paper select{width:100%;max-width:100%;border:1px solid var(--line);border-radius:.5rem;padding:.6rem;background:var(--paper);color:var(--ink);font:inherit}
 @media(prefers-reduced-motion:reduce){.dash-card,.quick-link,.tile,.account-trigger{transition:none}.quick-link:hover,.tile:hover{transform:none}}
 .login-wrap:has(.login-composition){max-width:68rem;margin:clamp(1rem,6vh,4.5rem) auto}
@@ -38,7 +38,6 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .login-composition{display:grid;grid-template-columns:1.12fr 1fr;min-height:32rem}
 .login-art-panel{display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 88% 80%,#276a63 0,transparent 52%),linear-gradient(155deg,#10283f 5%,#194560);padding:clamp(1.35rem,4vw,2.5rem);color:#fff}
 .login-wordmark{display:flex;gap:.65rem;align-items:center;color:#fff;font-weight:850;letter-spacing:-.015em;font-size:1.15rem}
-.login-wordmark span{display:grid;place-items:center;background:#a9e9d9;color:#183f50;border-radius:.62rem;width:2.05rem;height:2.05rem}
 .login-art-copy{margin-top:1.6rem;position:relative;z-index:1}
 .login-art-copy p{color:#fff;font-size:clamp(1.75rem,4vw,2.75rem);font-weight:770;line-height:1.08;letter-spacing:-.04em;margin:0 0 .6rem}
 .login-art-copy small{font-size:.98rem;color:#d2ebec}
@@ -79,12 +78,30 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .afree-back-link{display:inline-flex;align-items:center;gap:.4rem;min-height:2.55rem;padding:.32rem .72rem;background:#fff;border:1px solid #bccedb;border-radius:.55rem;box-shadow:0 2px 8px #17365022;color:#183954;font-weight:700;text-decoration:none}
 .afree-back-link:hover{background:#eaf3f9}.afree-back-link:focus-visible{outline:2px solid #176c63;outline-offset:2px}
 @media print{.afree-back-bar{display:none}}
+/* The sidebar keeps actions inside their business area rather than opening every link at once. */
+.rail .business-nav { display:block!important }
+.rail .nav-disclosure { margin-top:.45rem }
+.rail .nav-disclosure>summary {
+    display:flex;align-items:center;gap:.55rem;min-height:2.75rem;cursor:pointer;list-style:none;
+    color:#edf4fb;border:1px solid #6b8aaa5c;font-weight:700;font-size:.89rem
+}
+.rail .nav-disclosure>summary::-webkit-details-marker { display:none }
+.rail .nav-disclosure>summary .afree-photo-icon { margin:0 }
+.rail .nav-disclosure>summary .disclosure-chevron { margin-inline-start:auto;flex:none }
+.rail .nav-disclosure[open]>summary .disclosure-chevron { transform:rotate(180deg) }
+.rail .nav-disclosure.is-current>summary { background:#223d55 }
+.rail .nav-disclosure-links { margin:.22rem 0 .3rem .48rem;padding-left:.45rem;border-left:1px solid #55718b }
+.rail .nav-subgroup>.nav-disclosure-links { margin-inline-start:.35rem;padding-inline-start:.22rem }
+.rail .nav-subgroup>summary { border-color:transparent;min-height:2.45rem;font-weight:650 }
+@media(max-width:760px) {
+    .rail .nav-disclosure>summary,.rail .nav-link { min-height:2.75rem }
+}
 /* afree-independent-rail */
 @media (min-width:761px){
     .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
 }
 @media print{.shell>.rail{position:static;height:auto;overflow:visible}}
-</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=9"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=9">@stack('afree_head')</head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -96,45 +113,19 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @php($allowed = $lifecycle->visible($uid,$org))
 @php($nav = app(\Afree\Base\Modules\WorkspaceNavigation::class))
 <div class="shell">
-<aside class="rail">
-<a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
-<nav aria-label="Navigation principale" class="business-nav">
+<aside class="rail{{ isset($actions) ? ' erp-home-rail' : '' }}">
+<a class="brand" href="{{ route('afree.home') }}">@include('afree::layouts.brand-mark')Afree-ERP</a>
+@if(isset($actions))
+<button type="button" class="secondary erp-home-nav-toggle" data-home-nav-toggle aria-controls="afree-primary-navigation" aria-expanded="false" hidden>Ouvrir le menu</button>
+@endif
+<nav aria-label="Navigation principale" id="afree-primary-navigation" class="business-nav">
 <div class="nav-group">
 @php($canSeeReportingDashboard = isset($allowed['afree_reports']) && \Illuminate\Support\Facades\Route::has('reporting.dashboard') && $lifecycle->permitted($uid, $org, 'reporting.dashboard.read'))
-<a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs('afree.home', 'reporting.dashboard') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
-@include('afree::modules.photo-icon',['name' => $canSeeReportingDashboard ? 'tableau-de-bord' : 'accueil'])
+<a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home'))aria-current="page"@endif>
+@include('afree::modules.photo-icon',['name' => $canSeeReportingDashboard ? 'tableau-de-bord' : 'accueil', 'size' => 29])
 {{ $canSeeReportingDashboard ? 'Tableau de bord' : 'Accueil' }}</a>
 </div>
-@php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
-@php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
-@php($workspaceGroups = $nav->visibleGroups($allowed, $canUseWorkspaceTab))
-@php($uiMenuGroups = collect($uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))->groupBy(fn ($menu) => $menu->section ?? '')->map(fn ($menus) => $menus->all())->all())
-@php($sidebarSections = \Afree\Base\Modules\WorkspaceNavigation::SECTIONS)
-@foreach($sidebarSections as $section => $group)
-@php($links = $workspaceGroups[$group] ?? [])
-@php($sectionMenus = $uiMenuGroups[$section] ?? [])
-@if($links !== [] || $sectionMenus !== [])
-<div class="nav-group" data-nav-section="{{ $section }}"><div class="nav-label">{{ $group }}</div>
-@foreach($links as $link)
-<a class="nav-link" href="{{ route('afree.module.page',[$link['module'],$link['tab']]) }}"
-@if(request()->route('module')===$link['module'] && request()->route('tab')===$link['tab'])aria-current="page"@endif>
-@include('afree::modules.photo-icon',['name' => $link['tab']])
-{{ $link['label'] }}</a>
-@endforeach
-@foreach($sectionMenus as $menu)
-@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
-@endforeach
-</div>
-@endif
-@endforeach
-@php($uiMenus = collect(array_diff_key($uiMenuGroups, $sidebarSections))->flatten(1)->all())
-@if($uiMenus !== [])
-<div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
-@foreach($uiMenus as $menu)
-@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
-@endforeach
-</div>
-@endif
+@include('afree::layouts.sidebar-sections')
 </nav>
 </aside>
 <div class="workspace">
@@ -183,11 +174,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 </main>
 </div></div>
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">@include('afree::layouts.brand-mark')Afree-ERP</a></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endif
 @else
-<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">Afree-ERP</a></header>
+<header class="public-head afree-public-decor"><a class="brand" href="{{ route('afree.index') }}">@include('afree::layouts.brand-mark')Afree-ERP</a></header>
 <main class="login-wrap"><div class="paper">@yield('content')</div></main>
 @endauth
 </body></html>

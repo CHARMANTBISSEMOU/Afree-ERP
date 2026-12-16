@@ -6,6 +6,7 @@ namespace Afree\Inventory\Http\Controllers;
 
 use Afree\Catalog\Contracts\Services\ProductQuery;
 use Afree\Inventory\Application\AdjustmentService;
+use Afree\Inventory\Application\InventoryCsv;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
 use Afree\Inventory\Domain\AdjustmentStatus;
@@ -17,6 +18,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class AdjustmentController
 {
@@ -140,6 +143,7 @@ final class AdjustmentController
                     'expected_qty' => $l->expected_qty,
                     'counted_qty' => $l->counted_qty,
                     'difference_qty' => $l->difference_qty,
+                    'movement_id' => $l->movement_id,
                     'reason' => $l->reason,
                 ])->all(),
             ]);
@@ -219,6 +223,54 @@ final class AdjustmentController
         return redirect()
             ->route('inventory.adjustments.show', $adjustment)
             ->with('inventory_notice', __('inventory::inventory.adjustments.line_saved'));
+    }
+
+    public function countTemplate(Request $request): StreamedResponse
+    {
+        $this->requireAny($request, 'inventory.adjustment.create');
+
+        return InventoryCsv::download('modele-comptages.csv', InventoryCsv::HEADERS, []);
+    }
+
+    public function importCounts(Request $request, string $adjustment, InventoryCsv $csv): RedirectResponse
+    {
+        $this->requireAny($request, 'inventory.adjustment.create');
+        $org = $this->org($request);
+        $record = StockAdjustment::query()->where('organization_id', $org)->findOrFail($adjustment);
+        abort_unless($record->status === AdjustmentStatus::Draft, 409, 'Seul un brouillon peut être modifié.');
+
+        $data = $request->validate(['csv' => ['required', 'file', 'extensions:csv', 'max:1024']]);
+        $destination = redirect()->route('inventory.adjustments.show', $adjustment);
+        try {
+            $count = $csv->importCounts($data['csv']->getPathname(), $org, $adjustment, (int) $request->user()->id);
+        } catch (InvalidArgumentException $e) {
+            return $destination->withErrors(['csv' => $e->getMessage()]);
+        }
+
+        return $destination->with('inventory_notice', "{$count} comptage(s) importé(s). Le stock ne change qu’après validation.");
+    }
+
+    public function validateAdjustment(Request $request, string $adjustment): JsonResponse|RedirectResponse
+    {
+        $this->requireAny($request, 'inventory.adjustment.validate');
+
+        try {
+            $record = $this->adjustments->validate($this->org($request), $adjustment, (int) $request->user()->id);
+        } catch (InventoryDomainException $e) {
+            if (!$this->isApi($request) && $e->errorCode === 'inventory.adjustment_not_found') {
+                abort(404);
+            }
+
+            return $this->domainError($request, $e);
+        }
+
+        if ($this->isApi($request)) {
+            return response()->json($this->toArray($record));
+        }
+
+        return redirect()
+            ->route('inventory.adjustments.show', $record->id)
+            ->with('inventory_notice', 'Inventaire validé. Les écarts ont été enregistrés dans les mouvements de stock.');
     }
 
     public function cancel(Request $request, string $adjustment): JsonResponse|RedirectResponse

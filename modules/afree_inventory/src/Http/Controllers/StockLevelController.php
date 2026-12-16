@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Inventory\Application\CatalogLinks;
+use Afree\Inventory\Application\InventoryCsv;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
 use Afree\Inventory\Contracts\Services\StockQuery;
@@ -17,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class StockLevelController
 {
@@ -34,15 +38,7 @@ final class StockLevelController
         $userId = (int) $request->user()->id;
         abort_unless($this->gate->allows($userId, $org, 'inventory.stock.read'), 403);
 
-        $validated = $request->validate([
-            'q' => ['nullable', 'string', 'max:160'],
-            'product' => ['nullable', 'uuid'],
-            'warehouse_id' => ['nullable', 'uuid'],
-            'low_stock' => ['nullable', 'boolean'],
-            'state' => ['nullable', 'in:active,archived,all'],
-            'sort' => ['nullable', 'in:product,warehouse,available_asc,available_desc,physical_desc'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
+        $validated = $this->filters($request);
 
         $perPage = (int) ($validated['per_page'] ?? config('inventory.per_page', 25));
         $result = $this->stockLevels->listLevels($org, $validated, $perPage);
@@ -75,6 +71,9 @@ final class StockLevelController
 
         $canManageWarehouses = $this->gate->allows($userId, $org, 'inventory.warehouse.manage');
 
+        $permissions = app(OrganizationContext::class)->permissionSet($userId, $org);
+        $canReadCatalogue = isset($permissions[ModuleLifecycle::permission('afree_catalog')], $permissions['catalog.product.read']);
+
         return view('inventory::stock.index', [
             'levels' => $paginator,
             'warehouses' => $this->warehouses->list($org, activeOnly: false),
@@ -84,6 +83,35 @@ final class StockLevelController
             'expectedAvailable' => $result['expectedAvailable'],
             'can' => fn (string $permission): bool => $this->gate->allows($userId, $org, $permission),
             'catalog' => $this->catalog,
+            'canReadCatalogue' => $canReadCatalogue,
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $org = $this->org($request);
+        abort_unless($this->gate->allows((int) $request->user()->id, $org, 'inventory.stock.read'), 403);
+
+        $filters = $this->filters($request) + ['page' => 1];
+        $levels = $this->stockLevels->listLevels($org, $filters, PHP_INT_MAX)['paginator'];
+
+        return InventoryCsv::download('stocks.csv', [
+            'sku', 'product_name', 'unit_code', 'warehouse_code', 'warehouse_name',
+            'physical_quantity', 'reserved_quantity', 'available_quantity', 'expected_quantity', 'archived',
+        ], InventoryCsv::stockRows($levels));
+    }
+
+    /** @return array<string, mixed> */
+    private function filters(Request $request): array
+    {
+        return $request->validate([
+            'q' => ['nullable', 'string', 'max:160'],
+            'product' => ['nullable', 'uuid'],
+            'warehouse_id' => ['nullable', 'uuid'],
+            'low_stock' => ['nullable', 'boolean'],
+            'state' => ['nullable', 'in:active,archived,all'],
+            'sort' => ['nullable', 'in:product,warehouse,available_asc,available_desc,physical_desc'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
     }
 

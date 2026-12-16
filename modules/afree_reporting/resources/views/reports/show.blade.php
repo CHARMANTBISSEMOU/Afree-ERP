@@ -111,10 +111,17 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($result->rows as $row)
+                        @forelse($result->rows as $index => $row)
                             <tr>
-                                @foreach($row as $cell)
-                                    <td>{{ is_int($cell) ? $result->formatAmount($cell) : (string) ($cell ?? __($r.'common.not_provided')) }}</td>
+                                @foreach($row as $column => $cell)
+                                    @php($display = is_int($cell) ? $result->formatAmount($cell) : (string) ($cell ?? __($r.'common.not_provided')))
+                                    <td>
+                                        @if($column === 1 && isset($sourceLinks[$index]))
+                                            <a data-source-document href="{{ $sourceLinks[$index] }}">{{ $display }}</a>
+                                        @else
+                                            {{ $display }}
+                                        @endif
+                                    </td>
                                 @endforeach
                             </tr>
                         @empty

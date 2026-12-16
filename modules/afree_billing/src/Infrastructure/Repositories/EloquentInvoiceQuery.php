@@ -20,6 +20,16 @@ final class EloquentInvoiceQuery implements InvoiceQuery
         return $invoice === null ? null : $this->toSummary($invoice);
     }
 
+    public function findByDelivery(string $organizationId, string $deliveryId): ?InvoiceSummary
+    {
+        $invoice = BillingInvoice::query()
+            ->where('organization_id', $organizationId)
+            ->where('delivery_note_id', $deliveryId)
+            ->first();
+
+        return $invoice === null ? null : $this->toSummary($invoice);
+    }
+
     /** @return list<InvoiceSummary> */
     public function listForCustomer(string $organizationId, string $customerId, int $limit = 100): array
     {
@@ -51,5 +61,13 @@ final class EloquentInvoiceQuery implements InvoiceQuery
             issueDate: $invoice->issue_date?->toDateString(),
             dueDate: $invoice->due_date?->toDateString(),
         );
+    }
+
+    public function countForCustomer(string $organizationId, string $customerId): int
+    {
+        return BillingInvoice::query()
+            ->where('organization_id', $organizationId)
+            ->where('customer_id', $customerId)
+            ->count();
     }
 }

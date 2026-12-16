@@ -30,3 +30,11 @@ Pour une facture émise avant l’ajout de l’instantané, le PDF indique que l
 ## Vérifications
 
 Les tests de fonctionnalités, de contrats et d’intégration couvrent les factures, paiements, avoirs et soldes. Exécuter la suite dans l’environnement Laravel du dépôt avec `php artisan test` après installation des dépendances.
+
+L'export PDF utilise le logo actuellement enregistré dans la fiche Organisation,
+en niveaux de gris. Ce logo est un élément de présentation et ne remplace
+aucune des données légales et financières figées au moment de l'émission.
+
+### Facture manuelle pour un client de passage
+
+Dans **Nouvelle facture**, le choix **Client de passage** permet de facturer sans créer de fiche Partenaires. La facture émise est due le jour même et reprend cette désignation dans son PDF sans adresse ni identifiant fiscal du client. **Enregistrer un paiement** ouvre le règlement de cette facture : on peut payer tout ou partie, mais chaque paiement doit être intégralement imputé à cette seule facture. Un avoir reste possible après émission selon les droits habituels. Les clients nommés, réservations, livraisons et mouvements de stock ne sont pas modifiés par ce parcours.

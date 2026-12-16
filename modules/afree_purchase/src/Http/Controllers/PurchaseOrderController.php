@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Purchase\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Purchase\Application\PurchaseOrderService;
 use Afree\Purchase\Domain\MoneyCalculator;
 use Afree\Purchase\Domain\PurchaseDomainException;
@@ -20,6 +21,8 @@ use Afree\Inventory\Contracts\Services\StockQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\View\View;
 
@@ -29,6 +32,13 @@ use Illuminate\View\View;
 final class PurchaseOrderController
 {
     use InteractsWithPurchaseRequests;
+
+    public const FILTERS = [
+        'status' => ['nullable', 'in:all,draft,submitted,pending_approval,open,partially_received,received,cancelled'],
+        'supplier_id' => ['nullable', 'uuid'],
+        'from' => ['nullable', 'date_format:Y-m-d'],
+        'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+    ];
 
     public function __construct(
         private readonly PurchaseOrderService $orders,
@@ -43,12 +53,7 @@ final class PurchaseOrderController
     public function index(Request $request, PartnerSearch $partners): View|JsonResponse
     {
         $this->requirePermission($request, 'purchase.order.read');
-        $request->validate([
-            'status' => ['nullable', 'in:all,draft,submitted,pending_approval,open,partially_received,received,cancelled'],
-            'supplier_id' => ['nullable', 'uuid'],
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-        ]);
+        $request->validate(self::FILTERS);
 
         $status = $request->query('status');
         $page = $this->orders->list(
@@ -77,9 +82,52 @@ final class PurchaseOrderController
     {
         $this->requirePermission($request, 'purchase.order.create');
         $org = $this->org($request);
+        $productsById = [];
+        foreach ($products->searchActive($org, '', 100) as $product) {
+            if ($product->isStockable()) {
+                $productsById[$product->id] = $product;
+            }
+        }
+        // Keep a selection even when the newly created article sorts outside the first 100.
+        foreach (array_slice((array) $request->old('lines', []), 0, 50) as $line) {
+            $id = is_array($line) ? ($line['product_id'] ?? null) : null;
+            if (is_string($id) && Str::isUuid($id) && !isset($productsById[$id])) {
+                $product = $products->findActive($org, $id);
+                if ($product?->isStockable()) {
+                    $productsById[$id] = $product;
+                }
+            }
+        }
+
+        $actor = (int) $request->user()->id;
+        $active = app(ModuleLifecycle::class)->activeModuleIds($org);
+        $canCreateProduct = Route::has(['catalog.api.products.store', 'catalog.api.resources.index'])
+            && in_array('afree_catalog', $active, true)
+            && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_catalog'))
+            && $this->gate->allows($actor, $org, 'catalog.product.read')
+            && $this->gate->allows($actor, $org, 'catalog.product.create');
+
+        $canCreateSupplier = Route::has(['partners.suppliers.create', 'partners.suppliers.store'])
+            && in_array('afree_partners', $active, true)
+            && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_partners'))
+            && $this->gate->allows($actor, $org, 'partners.supplier.create');
+        $supplierChoices = collect($partners->search($org, '', 'supplier', 100))->keyBy('id');
+        $previousSupplier = $request->old('supplier_id');
+        if (is_string($previousSupplier) && Str::isUuid($previousSupplier) && ! $supplierChoices->has($previousSupplier)) {
+            $supplier = app(\Afree\Partners\Contracts\Services\SupplierQuery::class)->findById($org, $previousSupplier);
+            if ($supplier?->status === \Afree\Partners\Contracts\Dto\PartnerStatus::Active) {
+                $supplierChoices->put($previousSupplier, $supplier);
+            }
+        }
+
         return view('purchase::orders.create', [
-            'suppliers' => $partners->search($org, '', 'supplier', 100),
-            'products' => array_values(array_filter($products->searchActive($org, '', 100), static fn ($product): bool => $product->isStockable())),
+            'suppliers' => $supplierChoices->values()->all(),
+            'products' => array_values($productsById),
+            'canCreateProduct' => $canCreateProduct,
+            'canCreateSupplier' => $canCreateSupplier,
+            'catalogUnitSettings' => $canCreateProduct && Route::has('catalog.settings.index')
+                && $this->gate->allows($actor, $org, 'catalog.unit.manage')
+                ? route('catalog.settings.index', ['resource' => 'units']) : null,
         ]);
     }
 
@@ -141,16 +189,35 @@ final class PurchaseOrderController
         if ($this->isApi($request)) {
             return response()->json(['data' => $this->serializeOrder($record, includeRelations: true)]);
         }
-        $warehouses = $container->bound(StockQuery::class)
-            ? $container->make(StockQuery::class)->listWarehouses($this->org($request))
+        $org = $this->org($request);
+        $actor = (int) $request->user()->id;
+        $activeModules = $container->make(ModuleLifecycle::class)->activeModuleIds($org);
+        $stockAvailable = in_array('afree_inventory', $activeModules, true)
+            && in_array('afree_catalog', $activeModules, true)
+            && $container->bound(StockQuery::class);
+        $canReceive = $this->gate->allows($actor, $org, 'purchase.receipt.create');
+        $warehouses = $canReceive && $record->status->isReceivable() && $stockAvailable
+            ? $container->make(StockQuery::class)->listWarehouses($org)
             : [];
+        $canViewStockMovements = $stockAvailable
+            && Route::has('inventory.movements.index')
+            && $this->gate->allowsAny($actor, $org, ModuleLifecycle::permission('afree_inventory'), ModuleLifecycle::permission('afree_stock'))
+            && $this->gate->allows($actor, $org, 'inventory.stock.read');
+        $isAuthor = $record->created_by !== null && (int) $record->created_by === $actor;
+        $alreadyApproved = $record->approvals->contains(static fn (PurchaseOrderApproval $approval): bool => (int) $approval->approver_id === $actor);
+
         return view('purchase::orders.show', [
             'order' => $record,
+            'canViewStockMovements' => $canViewStockMovements,
+            'stockAvailable' => $stockAvailable,
             'warehouses' => $warehouses,
-            'canSubmit' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.submit'),
-            'canApprove' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.approve'),
-            'canCancel' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.cancel'),
-            'canReceive' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.receipt.create'),
+            'canSubmit' => $this->gate->allows($actor, $org, 'purchase.order.submit'),
+            'canApprove' => !$isAuthor && !$alreadyApproved && $this->gate->allows($actor, $org, 'purchase.order.approve'),
+            'canCancel' => $this->gate->allows($actor, $org, 'purchase.order.cancel'),
+            'canReceive' => $canReceive,
+            'isAuthor' => $isAuthor,
+            'alreadyApproved' => $alreadyApproved,
+            'remainingApprovals' => max(0, (int) $record->required_approvals - $record->approvals->count()),
         ]);
     }
 
@@ -212,6 +279,10 @@ final class PurchaseOrderController
     {
         if ($this->isApi($request)) {
             return response()->json(['data' => $this->serializeOrder($order, includeRelations: true)]);
+        }
+
+        if ($this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.read')) {
+            return redirect()->route('purchase.orders.show', $order->id);
         }
 
         return redirect()->route('purchase.orders.index');

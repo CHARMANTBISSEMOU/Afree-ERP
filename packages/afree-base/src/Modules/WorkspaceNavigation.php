@@ -11,16 +11,36 @@ final class WorkspaceNavigation
         'equipe' => 'Équipe',
     ];
 
+    public const SECTION_PHOTOS = [
+        'relation-client' => 'clients',
+        'ventes-finances' => 'factures',
+        'achats-stocks' => 'disponibilites',
+        'equipe' => 'personnel',
+    ];
+
+    /** Menu sections for the first-party modules whose manifests predate sidebar sections. */
+    public const MODULE_SECTIONS = [
+        'afree_billing' => 'ventes-finances',
+        'afree_inventory' => 'achats-stocks',
+        'afree_purchase' => 'achats-stocks',
+    ];
+
+    public const MENU_SUBGROUPS = [
+        'afree_billing' => ['Facturation', 'factures'],
+        'afree_inventory' => ['Stocks', 'disponibilites'],
+        'afree_purchase' => ['Achats', 'commandes-fournisseurs'],
+    ];
+
     private const GROUPS = [
         'Relation client'=>[
             ['afree_partners','clients','Clients','PA'],['afree_crm','prospects','Prospects','CR'],
         ],
         'Ventes et finances'=>[
-            ['afree_billing','factures','Factures','FA'],['afree_sales','devis','Devis','VE'],['afree_billing','paiements','Paiements',''],
+            ['afree_billing','factures','Factures','FA'],['afree_sales','devis','Devis','VE'],['afree_billing','paiements','Paiements','FA'],
         ],
         'Achats et stocks'=>[
             ['afree_purchases','commandes-fournisseurs','Commandes fournisseurs','AC'],['afree_stock','disponibilites','Stock disponible','ST'],
-            ['afree_catalog','produits','Produits et services','CA'],['afree_partners','fournisseurs','Fournisseurs',''],
+            ['afree_catalog','produits','Produits et services','CA'],['afree_partners','fournisseurs','Fournisseurs','PA'],
         ],
         'Équipe'=>[['afree_hr','personnel','Employés','RH']],
     ];
@@ -33,18 +53,6 @@ final class WorkspaceNavigation
                     $result[$group][]=compact('module','tab','label','icon');
                 }
             }
-        }
-        return $result;
-    }
-    public function shortcuts(array $allowed): array
-    {
-        $result=[];
-        foreach ([
-            ['afree_billing','creer-facture','Créer une facture','Préparer une nouvelle facture.','FA'],
-            ['afree_partners','nouveau-client','Ajouter un client','Ouvrir une nouvelle fiche client.','PA'],
-            ['afree_sales','nouveau-devis','Créer un devis','Préparer une proposition commerciale.','VE'],
-        ] as [$module,$tab,$label,$hint,$icon]) {
-            if (isset($allowed[$module])) { $result[]=compact('module','tab','label','hint','icon'); }
         }
         return $result;
     }

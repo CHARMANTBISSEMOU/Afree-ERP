@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Purchase\Infrastructure\Models;
 
 use Afree\Purchase\Domain\PurchaseOrderStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +20,7 @@ final class PurchaseOrder extends Model
     protected $fillable = [
         'organization_id',
         'reference',
+        'csv_import_key',
         'supplier_id',
         'supplier_name_snapshot',
         'status',
@@ -53,6 +55,16 @@ final class PurchaseOrder extends Model
             'approved_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @param Builder<self> $query
+     * @return Builder<self>
+     */
+    public function scopeReceivableFor(Builder $query, string $organizationId): Builder
+    {
+        return $query->where('organization_id', $organizationId)
+            ->whereIn('status', [PurchaseOrderStatus::Open->value, PurchaseOrderStatus::PartiallyReceived->value]);
     }
 
     public function lines(): HasMany

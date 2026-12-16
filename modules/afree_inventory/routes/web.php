@@ -21,6 +21,7 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
 
         Route::get('tableau-de-bord', [DashboardController::class, 'index'])->name('dashboard');
         Route::get('niveaux', [StockLevelController::class, 'index'])->name('stock.index');
+        Route::get('niveaux/exporter', [StockLevelController::class, 'export'])->middleware('throttle:30,1')->name('stock.export');
         Route::post('niveaux/seuil', [StockLevelController::class, 'updateThreshold'])
             ->middleware('throttle:30,1')
             ->name('stock.threshold');
@@ -83,7 +84,10 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsureInventoryActi
         Route::get('inventaires', [AdjustmentController::class, 'index'])->name('adjustments.index');
         Route::get('inventaires/nouveau', [AdjustmentController::class, 'create'])->name('adjustments.create');
         Route::post('inventaires', [AdjustmentController::class, 'store'])->middleware('throttle:30,1')->name('adjustments.store');
+        Route::get('inventaires/modele-csv', [AdjustmentController::class, 'countTemplate'])->name('adjustments.csv.template');
+        Route::post('inventaires/{adjustment}/importer', [AdjustmentController::class, 'importCounts'])->whereUuid('adjustment')->middleware('throttle:10,1')->name('adjustments.csv.import');
         Route::get('inventaires/{adjustment}', [AdjustmentController::class, 'show'])->whereUuid('adjustment')->name('adjustments.show');
         Route::post('inventaires/{adjustment}/lignes', [AdjustmentController::class, 'storeLine'])->whereUuid('adjustment')->middleware('throttle:60,1')->name('adjustments.lines.store');
+        Route::post('inventaires/{adjustment}/valider', [AdjustmentController::class, 'validateAdjustment'])->whereUuid('adjustment')->middleware('throttle:30,1')->name('adjustments.validate');
         Route::post('inventaires/{adjustment}/annuler', [AdjustmentController::class, 'cancel'])->whereUuid('adjustment')->middleware('throttle:30,1')->name('adjustments.cancel');
     });

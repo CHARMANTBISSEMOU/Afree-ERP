@@ -275,9 +275,9 @@ final class ModuleLifecycleTest extends TestCase
             $this->get($personnel)->assertForbidden();
             $this->grantToAdmin('hr.employee.read');
         }
-        $this->get('/accueil')->assertOk()->assertSee('<h1>Tableau de bord</h1>',false)
-            ->assertSee('30 000 FCFA')->assertSee('/espace/afree_billing/creer-facture',false)
-            ->assertSee('/espace/afree_partners/clients',false)->assertSee($personnel,false);
+        $this->get('/accueil')->assertOk()->assertSee('<h1>Accueil</h1>', false)
+            ->assertDontSee('30 000 FCFA')->assertDontSee('Facture exemple EX-001')
+            ->assertSee($personnel, false);
         if (\Illuminate\Support\Facades\Route::has('billing.invoices.index')) {
             $this->grantToAdmin('billing.invoice.read');
             $this->get('/espace/afree_billing/factures')->assertOk()->assertSee('<h1>Factures</h1>', false);
@@ -290,6 +290,93 @@ final class ModuleLifecycleTest extends TestCase
         $this->actingAs($this->member($org))->withSession(['organization_id'=>$org]);
         $this->get('/accueil')->assertOk()->assertDontSee('30 000 FCFA');
         $this->get('/espace/afree_billing/factures/exemple-pdf')->assertForbidden();
+    }
+
+    public function test_workflows_open_native_screens_in_business_order_only_for_active_org_and_role(): void
+    {
+        $org = $this->org();
+        $other = $this->org();
+        $admin = $this->member($org, true);
+        $member = $this->member($org);
+        $this->actingAs($admin)->withSession(['organization_id' => $org]);
+        app(ModuleLifecycle::class)->enablePreviews($org);
+        $this->grantToAdmin(
+            'org.profil.lire', 'partners.supplier.read', 'catalog.product.read', 'purchase.order.read',
+            'purchase.receipt.create', 'inventory.stock.read', 'partners.customer.read',
+            'sales.quote.read', 'sales.order.read', 'billing.invoice.read', 'billing.payment.read',
+            'hr.employee.read', 'hr.leave.read', 'reporting.dashboard.read', 'reporting.report.run', 'reporting.alert.read'
+        );
+
+        $response = $this->get('/accueil')->assertOk();
+        $html = $response->getContent();
+        preg_match('/<section[^>]+data-workflow="approvisionnement".*?<\/section>/s', $html, $matches);
+        $this->assertNotEmpty($matches);
+        $offset = -1;
+        foreach (['partners.suppliers.index', 'catalog.products.index', 'purchase.orders.index', 'purchase.receipts.index', 'inventory.stock.index', 'inventory.adjustments.index'] as $route) {
+            $url = route($route);
+            $found = strpos($matches[0], $url);
+            $this->assertIsInt($found);
+            $this->assertGreaterThan($offset, $found);
+            $offset = $found;
+            $this->get($url)->assertOk();
+        }
+        $response->assertSee('data-workflow="vente"', false)
+            ->assertSee('data-workflow="encaissement"', false)
+            ->assertSee('data-workflow="equipe"', false)
+            ->assertSee('data-workflow="pilotage"', false);
+
+        $this->actingAs($member)->withSession(['organization_id' => $org]);
+        $this->get('/accueil')->assertOk()->assertDontSee('data-workflow="approvisionnement"', false);
+        $this->get(route('inventory.stock.index'))->assertForbidden();
+
+        $this->actingAs($this->member($other, true))->withSession(['organization_id' => $other]);
+        $this->get('/accueil')->assertOk()->assertDontSee('data-workflow="vente"', false);
+        $this->get(route('sales.quotes.index'))->assertNotFound();
+    }
+
+    public function test_home_action_guide_uses_real_forms_and_respects_permissions_and_organization(): void
+    {
+        $org = $this->org();
+        $other = $this->org();
+        $this->actingAs($this->member($org, true))->withSession(['organization_id' => $org]);
+
+        $markers = [
+            'data-home-action="product"',
+            'data-home-action="stock"',
+            'data-home-action="quote"',
+        ];
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
+        app(ModuleLifecycle::class)->enablePreviews($org);
+        // A user who can open these extensions cannot assume creation permissions.
+        $this->grantToAdmin('catalog.product.read', 'inventory.stock.read', 'sales.quote.read');
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
+
+        $this->grantToAdmin('catalog.product.create', 'inventory.movement.create', 'sales.quote.create');
+        $this->get('/accueil')->assertOk()
+            ->assertSee('Que voulez-vous faire ?')
+            ->assertSeeInOrder($markers, false)
+            ->assertSee('Pour démarrer votre stock');
+        foreach (['catalog.products.create', 'inventory.movements.receipt.create', 'sales.quotes.create'] as $route) {
+            $this->get(route($route))->assertOk();
+        }
+
+        $this->actingAs($this->member($org))->withSession(['organization_id' => $org]);
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
+
+        $this->actingAs($this->member($other, true))->withSession(['organization_id' => $other]);
+        $this->get('/accueil')->assertOk()
+            ->assertDontSee($markers[0], false)
+            ->assertDontSee($markers[1], false)
+            ->assertDontSee($markers[2], false);
     }
 
     public function test_stream_reports_real_installation_steps_and_does_not_report_false_success(): void

@@ -5,9 +5,15 @@
 <h1>{{ $section === 'services' ? 'Services' : 'Produits' }}</h1>
 <p>{{ $section === 'services' ? 'Retrouvez les prestations que vous proposez.' : 'Retrouvez vos articles par nom, référence interne ou code-barres.' }}</p>
 </div>
+<div class="catalog-actions">
+<a class="btn secondary" href="{{ route('catalog.'.$section.'.csv.export') }}">Exporter CSV</a>
+@if($can('product.create') && $can('price.update'))
+<a class="btn secondary" href="{{ route('catalog.'.$section.'.csv.index') }}">Importer CSV</a>
+@endif
 @if($can('product.create'))
 <a class="btn" href="{{ route('catalog.'.$section.'.create') }}">{{ $section === 'services' ? 'Nouveau service' : 'Nouveau produit' }}</a>
 @endif
+</div>
 </div>
 <style>
 .catalog-search-main {

@@ -5,9 +5,13 @@
 <h1>{{ __('inventory::inventory.stock.title') }}</h1>
 <p>{{ __('inventory::inventory.stock.subtitle') }}</p>
 </div>
+<div class="inventory-actions">
+<a class="btn secondary" href="{{ route('inventory.stock.export', $filters) }}">Exporter les stocks CSV</a>
+<a class="btn secondary" href="{{ route('inventory.adjustments.index') }}">Inventaires et écarts</a>
 @if($can('inventory.warehouse.manage'))
 <a class="btn secondary" href="{{ route('inventory.warehouses.index') }}">Gérer les entrepôts</a>
 @endif
+</div>
 </div>
 
 <form class="paper" method="get" action="{{ route('inventory.stock.index') }}" role="search" aria-label="Filtrer les niveaux de stock">
@@ -120,7 +124,8 @@
 <td>@include('inventory::partials.product-image', ['url' => $catalog->imageUrl($level['product_id']), 'name' => $level['product_name']])</td>
 <td>{{ $level['sku'] }}</td>
 <td>
-{{ $level['product_name'] }}
+@php($catalogueUrl = $canReadCatalogue ? $catalog->productUrl($level['product_id']) : null)
+@if($catalogueUrl)<a href="{{ $catalogueUrl }}">{{ $level['product_name'] }}</a>@else{{ $level['product_name'] }}@endif
 @if($level['archived'])
 <span class="inventory-badge muted">Archivé</span>
 @endif

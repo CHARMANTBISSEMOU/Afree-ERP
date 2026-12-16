@@ -137,29 +137,36 @@ final class CsvReaderTest extends TestCase
         }
     }
 
-    public function test_more_than_1000_rows_is_refused(): void
+    public function test_more_than_1000_rows_are_read_without_truncation(): void
     {
-        $content = "name;is_customer;is_supplier\n".str_repeat("A;oui;non\n", 1001);
+        $content = "name;is_customer;is_supplier\n".str_repeat("A;oui;non\n", 1000)."Dernière ligne;non;oui\n";
 
+        $doc = (new CsvReader)->readString($content);
+
+        $this->assertSame(1001, $doc->count());
+        $this->assertSame('Dernière ligne', $doc->rows[1000]->get('name'));
+        $this->assertNull($doc->rows[1000]->problem);
+    }
+
+    public function test_a_csv_file_over_two_mebibytes_is_read_without_truncation(): void
+    {
+        $row = str_repeat('A', 8192).";oui;non\n";
+        $rowCount = intdiv(2 * 1024 * 1024, strlen($row)) + 1;
+        $content = "name;is_customer;is_supplier\n".str_repeat($row, $rowCount)."Dernière ligne;non;oui\n";
+        $this->assertGreaterThan(2 * 1024 * 1024, strlen($content));
+
+        $path = tempnam(sys_get_temp_dir(), 'partners-csv');
+        $this->assertNotFalse($path);
         try {
-            (new CsvReader)->readString($content);
-            $this->fail('Une exception était attendue.');
-        } catch (CsvReadException $e) {
-            $this->assertSame('partners.import.too_many_rows', $e->errorCode);
+            $this->assertSame(strlen($content), file_put_contents($path, $content));
+            $doc = (new CsvReader)->readFile($path, 'clients.csv');
+
+            $this->assertSame($rowCount + 1, $doc->count());
+            $this->assertSame('Dernière ligne', $doc->rows[$rowCount]->get('name'));
+            $this->assertNull($doc->rows[$rowCount]->problem);
+        } finally {
+            unlink($path);
         }
-    }
-
-    public function test_exactly_1000_rows_is_accepted(): void
-    {
-        $doc = (new CsvReader)->readString("name;is_customer;is_supplier\n".str_repeat("A;oui;non\n", 1000));
-
-        $this->assertSame(1000, $doc->count());
-    }
-
-    public function test_file_over_2_mb_is_refused(): void
-    {
-        $this->expectException(CsvReadException::class);
-        (new CsvReader)->readString(str_repeat('x', CsvReader::MAX_BYTES + 1));
     }
 
     public function test_non_utf8_content_is_refused(): void

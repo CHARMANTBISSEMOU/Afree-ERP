@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Afree\Reporting\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Reporting\Application\Report\ExportReport;
 use Afree\Reporting\Application\Report\ReportDataSource;
 use Afree\Reporting\Application\Report\RunReport;
 use Afree\Reporting\Domain\Report\ReportCode;
 use Afree\Reporting\Domain\Report\ReportFilter;
+use Afree\Reporting\Domain\Report\ReportResult;
 use Afree\Reporting\Domain\Report\ReportRuleViolation;
 use Afree\Reporting\Domain\Report\ReportRun;
 use Afree\Reporting\Http\Requests\RunReportRequest;
@@ -17,6 +20,8 @@ use Afree\Reporting\Security\ReportingGate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -24,7 +29,10 @@ use Illuminate\View\View;
  */
 final class ReportController
 {
-    public function __construct(private readonly ReportingGate $gate) {}
+    public function __construct(
+        private readonly ReportingGate $gate,
+        private readonly OrganizationContext $context,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -73,10 +81,42 @@ final class ReportController
         return view('reporting::reports.show', [
             'reportCode' => $reportCode,
             'result' => $result,
+            'sourceLinks' => $this->sourceLinks($result, $userId),
             'filter' => $filter,
             'canExport' => $this->gate->allows($userId, $orgId, ReportingGate::PERMISSION_EXPORT_RUN),
             'errorMessage' => null,
         ]);
+    }
+
+    /** @return array<int, string> */
+    private function sourceLinks(ReportResult $result, int $userId): array
+    {
+        if ($result->sourceDocumentIds === []) {
+            return [];
+        }
+
+        [$route, $parameter, $permissions] = match ($result->code) {
+            ReportCode::Sales => ['sales.orders.show', 'orderId', [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']],
+            ReportCode::InvoicesPayments => ['billing.invoices.show', 'invoice', ['billing.invoice.read']],
+        };
+
+        if (! Route::has($route)) {
+            return [];
+        }
+        foreach ($permissions as $permission) {
+            if (! $this->context->permits($userId, $result->organizationId, $permission)) {
+                return [];
+            }
+        }
+
+        $links = [];
+        foreach ($result->sourceDocumentIds as $position => $documentId) {
+            if (Str::isUuid($documentId)) {
+                $links[$position] = route($route, [$parameter => $documentId]);
+            }
+        }
+
+        return $links;
     }
 
     public function run(RunReportRequest $request, RunReport $runner, string $code): JsonResponse

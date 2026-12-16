@@ -3,7 +3,9 @@
 <div class="pagehead">
 <div>
 <h1>{{ $product ? 'Modifier '.$product->name : ($defaultType === 'service' ? 'Nouveau service' : 'Nouveau produit') }}</h1>
-<p>Renseignez les champs obligatoires pour ajouter cette fiche. Un astérisque signale un champ à remplir.</p>
+<p>{{ !$product && $defaultType === 'stockable'
+    ? 'Commencez par le nom et l’unité du produit. Vous pourrez renseigner la quantité en stock après avoir enregistré la fiche.'
+    : 'Renseignez les champs obligatoires de cette fiche. Un astérisque signale un champ à remplir.' }}</p>
 </div>
 </div>
 
@@ -51,7 +53,7 @@
 </div>
 <div class="catalog-field-row">
 @include('catalog::select', ['label'=>'Unité (obligatoire)','field'=>'unit_id','options'=>$units,'current'=>$product->unit_id ?? null,'optional'=>false])
-@if($can('unit.manage'))<button class="secondary" type="button" data-add-reference="units" aria-label="Ajouter une unité">Ajouter</button>@endif
+@if($can('unit.manage'))<button class="secondary" type="button" data-add-reference="units">Ajouter une unité</button>@endif
 </div>
 </div>
 @if($units->isEmpty())

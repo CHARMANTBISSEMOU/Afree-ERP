@@ -18,10 +18,12 @@ final class ModuleController
         $org=$this->org($r);
         $user=$this->user($r);
         $visible=$this->modules->visible($user,$org);
-        $nav=app(WorkspaceNavigation::class);
+        $guide = app(WorkflowNavigation::class)->forWorkspace(
+            $user, $org, $visible, $this->modules->activeModuleIds($org),
+        );
         $showExtensionWelcome=$this->modules->permitted($user,$org,'afree.modules.manage')
             && !$this->modules->hasDownloadedExtensions($org);
-        return view('afree::home',['hasDashboard'=>isset($visible['afree_reports']),'visible'=>$visible,'shortcuts'=>$nav->shortcuts($visible),'showExtensionWelcome'=>$showExtensionWelcome]);
+        return view('afree::home', $guide + compact('showExtensionWelcome'));
     }
     public function invoicePdf(Request $r): Response
     {
@@ -29,7 +31,9 @@ final class ModuleController
         $entry=$this->modules->entries($this->org($r))[$module]??abort(404);
         abort_unless($entry['state']==='active',404);
         abort_unless($this->modules->permitted($this->user($r),$this->org($r),ModuleLifecycle::permission($module)),403);
-        return response(PreviewInvoice::pdf(),200,[
+        $profileQuery = 'Afree\\Organisation\\Contracts\\Services\\OrganizationProfileQuery';
+        $logo = app()->bound($profileQuery) ? app($profileQuery)->logoFor($this->org($r)) : null;
+        return response(PreviewInvoice::pdf($logo?->bytes, $logo?->mimeType),200,[
             'Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="facture-exemple-EX-001.pdf"',
             'Cache-Control'=>'no-store','X-Content-Type-Options'=>'nosniff',
         ]);

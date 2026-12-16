@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace Afree\Catalog\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Catalog\{CatalogAccess, CatalogHttp, CatalogQueries};
 
 use Afree\Catalog\Contracts\Events\{ProductArchived, ProductCreated, ProductPriceChanged, ProductUpdated};
@@ -12,6 +14,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -128,9 +131,25 @@ final class CatalogController extends CatalogHttp
         if ($this->api($request)) {
             return response()->json($product);
         }
+        $organization = (string) $request->attributes->get('organization_id');
+        $permissions = app(OrganizationContext::class)->permissionSet((int) $request->user()->id, $organization);
+        $stockActive = in_array('afree_inventory', app(ModuleLifecycle::class)->activeModuleIds($organization), true)
+            && (isset($permissions[ModuleLifecycle::permission('afree_stock')]) || isset($permissions[ModuleLifecycle::permission('afree_inventory')]));
+        $justCreated = $request->session()->get('catalog_created_product') === $product->id;
+        $stockUrl = $product->type !== 'service'
+            && Route::has('inventory.stock.index')
+            && $stockActive
+            && isset($permissions['inventory.stock.read'])
+            ? route('inventory.stock.index', ['product' => $product->id]) : null;
+        $initialStockUrl = $justCreated && ! $product->archived_at
+            && in_array($product->type, ['stockable', 'consumable'], true)
+            && $stockActive && isset($permissions['inventory.movement.create'])
+            && Route::has('inventory.movements.receipt.create')
+            ? route('inventory.movements.receipt.create', ['initial_product' => $product->id]) : null;
         return $this->page($request, 'products.show', $this->references($request) + [
             'product'=>$product, 'price'=>$product->archived_at ? null : $this->resolve($request, $id),
-            'hasImage'=>$this->images($request, $id)->exists(),
+            'hasImage'=>$this->images($request, $id)->exists(), 'stockUrl'=>$stockUrl,
+            'justCreated'=>$justCreated, 'initialStockUrl'=>$initialStockUrl,
         ]);
     }
 
@@ -175,28 +194,7 @@ final class CatalogController extends CatalogHttp
         if ($request->exists('purchase_cost')) {
             $this->require($request, 'cost.read');
         }
-        if (is_string($request->input('sku'))) {
-            $request->merge(['sku'=>CatalogQueries::sku($request->input('sku'))]);
-        }
-        $required = $id ? ['sometimes','required'] : ['required'];
-        $automaticReference = !$id && !$this->api($request);
-        $skuPresence = $automaticReference ? ['nullable'] : $required;
-        $fields = $request->validate([
-            'organization_id'=>['prohibited'], 'id'=>['prohibited'], 'archived_at'=>['prohibited'],
-            'sku'=>[...$skuPresence,'string','max:80',$this->unique($request,'products','sku',$id)],
-            'name'=>[...$required,'string','max:160'],
-            'type'=>[...$required,Rule::in(array_keys(self::TYPES))],
-            'description'=>['nullable','string','max:10000'],
-            'category_id'=>['nullable','uuid',$this->exists($request,'categories')],
-            'unit_id'=>[...$required,'uuid',$this->exists($request,'units')],
-            'barcode'=>['nullable','string','max:80',$this->unique($request,'products','barcode',$id)],
-            'tax_rate_id'=>['nullable','uuid',$this->exists($request,'tax_rates')],
-            'standard_price'=>['sometimes','required','string',self::MONEY],
-            'purchase_cost'=>['nullable','string',self::MONEY],
-            'currency'=>['sometimes','required','regex:/^[A-Z]{3}$/D'],
-            'article_image'=>['nullable','file','image','mimetypes:image/jpeg,image/png,image/webp','max:1024','dimensions:max_width=3000,max_height=3000','prohibits:remove_image'],
-            'remove_image'=>['sometimes','boolean'],
-        ]);
+        $fields = $this->productFields($request, $id, !$id && !$this->api($request));
         $file = $request->file('article_image');
         $image = null;
         if ($file) {
@@ -215,7 +213,7 @@ final class CatalogController extends CatalogHttp
             DB::transaction(function () use ($request, $id, $fields, $org, $key, $image, $removeImage): void {
                 if (!$id) {
                     $fields['sku'] ??= $this->nextReference($request, $fields['category_id'] ?? null);
-                    $this->insert($request, 'products', $key, $fields + ['standard_price'=>'0.00', 'currency'=>'XAF']);
+                    $this->insertProduct($request, $key, $fields);
                     if ($image !== null) {
                         $this->table($request, 'product_images')->insert($image + ['organization_id'=>$org,'product_id'=>$key]);
                     }
@@ -252,8 +250,11 @@ final class CatalogController extends CatalogHttp
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['sku'=>'La référence ou le code-barres est déjà utilisé dans cette entreprise.']);
         }
-        return $this->api($request) ? response()->json($this->find($request, $key), $id ? 200 : 201)
-            : redirect()->route('catalog.products.show', $key);
+        if ($this->api($request)) {
+            return response()->json($this->find($request, $key), $id ? 200 : 201);
+        }
+        $response = redirect()->route('catalog.products.show', $key);
+        return $id ? $response : $response->with('catalog_created_product', $key);
     }
 
     private function nextReference(Request $request, ?string $categoryId): string

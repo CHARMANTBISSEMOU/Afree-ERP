@@ -36,6 +36,7 @@ return [
     'role' => ['customer' => 'Customer', 'supplier' => 'Supplier'],
     'not_provided' => 'Not provided',
     'show' => [
+        'start_quote' => 'Create a quote',
         'eyebrow' => 'Partner record',
         'identity' => 'Identity',
         'contact' => 'Contact details',

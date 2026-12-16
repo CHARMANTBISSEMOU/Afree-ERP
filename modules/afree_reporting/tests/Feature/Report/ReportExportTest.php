@@ -91,6 +91,39 @@ final class ReportExportTest extends ReportingTestCase
         Event::assertDispatched(ReportGenerated::class, 3);
     }
 
+    public function test_pdf_uses_only_the_active_organizations_logo(): void
+    {
+        $foreign = $this->organization();
+        $png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8Dwn4HhPwMADvoC/uLqlUwAAAAASUVORK5CYII=';
+        foreach ([[$this->org, 'Dorf Super'], [$foreign, 'Entreprise étrangère']] as [$org, $name]) {
+            DB::table('org_profils')->insert([
+                'id' => (string) Str::uuid(),
+                'organization_id' => $org,
+                'raison_sociale' => $name,
+                'fichier_logo_id' => (string) Str::uuid(),
+                'logo_mime' => 'image/png',
+                'logo_encode' => $png,
+                'cree_le' => now(),
+                'modifie_le' => now(),
+            ]);
+        }
+
+        $user = $this->memberWith($this->org, [ReportingGate::PERMISSION_REPORT_RUN, ReportingGate::PERMISSION_EXPORT_RUN]);
+        $url = '/api/v1/reporting/reports/sales/export?format=pdf&date_from=2026-12-01&date_to=2026-12-10&timezone=Africa/Douala';
+        $pdf = $this->actAs($user, $this->org)->get($url)->assertOk()->getContent();
+        $this->assertStringContainsString('/Subtype /Image', $pdf);
+        $this->assertStringContainsString('Dorf Super', $pdf);
+
+        DB::table('org_profils')->where('organization_id', $this->org)->update([
+            'fichier_logo_id' => null,
+            'logo_mime' => null,
+            'logo_encode' => null,
+        ]);
+
+        $pdfWithoutLogo = $this->get($url)->assertOk()->getContent();
+        $this->assertStringNotContainsString('/Subtype /Image', $pdfWithoutLogo);
+    }
+
     public function test_export_requires_export_permission_and_blocks_cross_organization_run_id(): void
     {
         $readOnlyUser = $this->memberWith($this->org, [ReportingGate::PERMISSION_REPORT_RUN]);

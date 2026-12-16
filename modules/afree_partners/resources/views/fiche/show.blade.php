@@ -17,6 +17,7 @@
 <p>@foreach($partner->roles() as $r)<span class="pill" data-role="{{ $r }}">{{ __($p.'role.'.$r) }}</span> @endforeach
 <span class="pill" data-status="{{ $partner->status->value }}">{{ __($p.'status.'.$partner->status->value) }}</span></p></div>
 <div class="buttons">
+@if($canStartQuote)<a class="btn btn-primary" href="{{ route('sales.quotes.create', ['customer_id' => $partner->id]) }}">{{ __($p.'show.start_quote') }}</a>@endif
 @if($canUpdate)<a class="btn" href="{{ route('partners.edit', $partner->id) }}">{{ __($p.'show.edit') }}</a>@endif
 @if($canArchive)
 @if($partner->isArchived())
@@ -32,6 +33,7 @@
 <nav class="tools afree-photo-shortcuts" aria-label="{{ __($p.'show.eyebrow') }}">
 <a href="#resume" aria-current="page">@includeIf('afree::modules.photo-icon',['name' => 'resume', 'size' => 24])<span>{{ __($p.'tabs.summary') }}</span></a>
 <a href="#contacts">@includeIf('afree::modules.photo-icon',['name' => 'contacts', 'size' => 24])<span>{{ __($p.'tabs.contacts') }}</span></a>
+@if($history !== [])<a href="#historique"><span>{{ __('partners::history.title') }}</span></a>@endif
 <a href="#adresses">@includeIf('afree::modules.photo-icon',['name' => 'adresses', 'size' => 24])<span>{{ __($p.'tabs.addresses') }}</span></a>
 </nav>
 <div class="paper" id="resume">
@@ -67,4 +69,7 @@
 @if(view()->exists('partners::fiche.tabs.addresses'))@include('partners::fiche.tabs.addresses', ['partner' => $partner])@else<p class="muted">{{ __($p.'tabs.coming_soon') }}</p>@endif
 </section>
 </div>
+@if($history !== [])
+    @include('partners::fiche.history', ['history' => $history])
+@endif
 @endsection
