@@ -1,8 +1,8 @@
 @extends('afree::layouts.app')
 @section('page_title','Accueil | Afree-ERP')
 @push('afree_head')
-<link rel="stylesheet" href="{{ asset('css/afree-home-guide.css') }}">
-<script src="{{ asset('js/afree-home-guide.js') }}" defer></script>
+<link rel="stylesheet" href="{{ asset('css/afree-home-guide.css') }}?v=2">
+<script src="{{ asset('js/afree-home-guide.js') }}?v=2" defer></script>
 @endpush
 @section('content')
 <div class="pagehead dash-hero erp-home-hero">
@@ -61,7 +61,6 @@
         </div>
         @if(count($workflows) > 1)
         <div class="erp-home-carousel-controls" data-carousel-controls hidden>
-            <button type="button" class="secondary" data-carousel-pause aria-controls="home-workflow-panels">Mettre le défilement en pause</button>
             <button type="button" class="secondary" data-carousel-all aria-controls="home-workflow-panels">Tous les parcours</button>
         </div>
         @endif
@@ -77,8 +76,22 @@
     <div id="home-workflow-panels" class="erp-home-panels" data-carousel-panels>
     @foreach($workflows as $id => $workflow)
         <section class="dash-card erp-home-panel" data-workflow="{{ $id }}" aria-labelledby="workflow-{{ $id }}">
-            <div class="erp-home-panel-image">
-                @include('afree::modules.photo-icon', ['name' => $workflow['image'], 'size' => 224])
+            @php
+                $illustration = match ($id) {
+                    'approvisionnement' => 'afree_purchases',
+                    'vente' => 'afree_sales',
+                    'encaissement' => 'afree_billing',
+                    'equipe' => 'afree_hr',
+                    'pilotage' => 'afree_reports',
+                    default => null,
+                };
+            @endphp
+            <div class="erp-home-panel-image{{ $illustration ? '' : ' erp-home-panel-symbol' }}">
+                @if($illustration)
+                    <img src="{{ asset('images/afree/extensions/'.$illustration.'.webp') }}" width="544" height="306" alt="">
+                @else
+                    @include('afree::modules.photo-icon', ['name' => $workflow['image'], 'size' => 48])
+                @endif
             </div>
             <div class="erp-home-panel-content">
                 <h3 id="workflow-{{ $id }}">{{ $workflow['title'] }}</h3>

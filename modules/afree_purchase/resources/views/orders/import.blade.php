@@ -1,4 +1,7 @@
-<main class="container py-4">
+@extends('afree::layouts.app')
+@section('page_title', 'Importer des commandes · Afree-ERP')
+@section('content')
+<section class="container py-4">
     <a href="{{ route('purchase.orders.index') }}">← Commandes fournisseurs</a>
     <header class="my-4">
         <h1>Importer des commandes CSV</h1>
@@ -39,4 +42,5 @@
             @endif
         </section>
     @endif
-</main>
+</section>
+@endsection

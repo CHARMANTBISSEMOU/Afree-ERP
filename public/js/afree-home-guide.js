@@ -68,7 +68,6 @@
 
     const controls = carousel.querySelector('[data-carousel-controls]');
     const navigation = carousel.querySelector('[data-carousel-navigation]');
-    const pause = carousel.querySelector('[data-carousel-pause]');
     const all = carousel.querySelector('[data-carousel-all]');
     const previous = carousel.querySelector('[data-carousel-prev]');
     const next = carousel.querySelector('[data-carousel-next]');
@@ -77,15 +76,16 @@
 
     let index = 0;
     let allVisible = false;
-    let explicitlyPaused = false;
     let hoverPaused = false;
-    let focusPaused = false;
+    let input = 'keyboard';
     let inView = !('IntersectionObserver' in window);
     let timer;
 
     const scheduleRotation = () => {
         clearTimeout(timer);
-        if (allVisible || reducedMotion.matches || explicitlyPaused || hoverPaused || focusPaused || !inView || document.hidden) return;
+        const keyboardFocus = input === 'keyboard' && carousel.contains(document.activeElement);
+        const touchHelp = input === 'touch' && !!slides[index].querySelector('[data-workflow-help][aria-expanded="true"]');
+        if (allVisible || reducedMotion.matches || hoverPaused || keyboardFocus || touchHelp || !inView || document.hidden) return;
         timer = setTimeout(() => {
             index = (index + 1) % slides.length;
             render();
@@ -111,8 +111,6 @@
             }
         });
         navigation.hidden = allVisible;
-        pause.hidden = allVisible || reducedMotion.matches;
-        pause.textContent = explicitlyPaused ? 'Relancer le défilement' : 'Mettre le défilement en pause';
         all.textContent = allVisible ? 'Revenir au défilement' : 'Tous les parcours';
         position.textContent = `${index + 1} / ${slides.length}`;
         if (announce && !allVisible) {
@@ -121,17 +119,11 @@
     };
 
     const move = (step) => {
-        explicitlyPaused = true;
         index = (index + step + slides.length) % slides.length;
         render(true);
         scheduleRotation();
     };
 
-    pause.addEventListener('click', () => {
-        explicitlyPaused = !explicitlyPaused;
-        render();
-        scheduleRotation();
-    });
     all.addEventListener('click', () => {
         allVisible = !allVisible;
         render(true);
@@ -148,13 +140,20 @@
         hoverPaused = false;
         scheduleRotation();
     });
-    carousel.addEventListener('focusin', () => {
-        focusPaused = true;
+    document.addEventListener('pointerdown', (event) => {
+        input = event.pointerType === 'touch' ? 'touch' : 'pointer';
         scheduleRotation();
     });
-    carousel.addEventListener('focusout', (event) => {
-        focusPaused = carousel.contains(event.relatedTarget);
-        scheduleRotation();
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab' || carousel.contains(event.target)) {
+            input = 'keyboard';
+            scheduleRotation();
+        }
+    });
+    carousel.addEventListener('focusin', scheduleRotation);
+    carousel.addEventListener('focusout', () => queueMicrotask(scheduleRotation));
+    carousel.addEventListener('click', (event) => {
+        if (event.target.closest('[data-workflow-help]')) scheduleRotation();
     });
     reducedMotion.addEventListener('change', () => {
         render();

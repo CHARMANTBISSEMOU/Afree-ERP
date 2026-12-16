@@ -1,0 +1,83 @@
+.purchase-orders-page {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+.purchase-orders-header,
+.purchase-orders-card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .8rem 1.25rem;
+}
+.purchase-orders-header h1 { margin: 0 0 .3rem; }
+.purchase-orders-header p,
+.purchase-orders-card p { margin: 0; }
+.purchase-orders-nav,
+.purchase-orders-csv,
+.purchase-orders-filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .55rem;
+}
+.purchase-orders-nav a {
+    padding: .52rem .8rem;
+    border: 1px solid var(--line);
+    border-radius: .55rem;
+    background: #f6f9fb;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 650;
+}
+.purchase-orders-nav a:hover { background: #eaf3f9; }
+.purchase-orders-card {
+    min-width: 0;
+    padding: clamp(.9rem, 2vw, 1.35rem);
+    border: 1px solid var(--line);
+    border-radius: .85rem;
+    background: #fff;
+}
+.purchase-orders-card h2 { margin: 0; font-size: 1.16rem; }
+.purchase-orders-card h3 { margin: .8rem 0 .25rem; font-size: 1rem; }
+.purchase-orders-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    align-items: end;
+    gap: .8rem;
+    margin: 1rem 0 0;
+}
+.purchase-orders-filters label { min-width: 0; margin: 0; }
+.purchase-orders-filters :is(select, input) {
+    box-sizing: border-box;
+    width: 100%;
+    margin: .32rem 0 0;
+}
+.purchase-orders-filter-actions { grid-column: 1 / -1; }
+.purchase-orders-table {
+    max-width: 100%;
+    overflow-x: auto;
+    margin-top: .75rem;
+}
+.purchase-orders-table table { width: 100%; border-collapse: collapse; text-align: start; }
+.purchase-orders-table :is(td, th) { border-bottom: 1px solid var(--line); padding: .7rem; text-align: start; }
+.purchase-orders-table thead { background: #f2f6f9; }
+.purchase-orders-amount { white-space: nowrap; }
+.purchase-orders-page :is(a, button, select, input, [tabindex]):focus-visible {
+    outline: 2px solid #176c63;
+    outline-offset: 2px;
+}
+@media (max-width: 520px) {
+    .purchase-orders-header .purchase-orders-create { width: 100%; justify-content: center; }
+    .purchase-orders-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .purchase-orders-filters label:nth-child(-n+2) { grid-column: 1 / -1; }
+}
+
+.purchase-orders-page :is(.btn, button) {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+    line-height: 1.3;
+}

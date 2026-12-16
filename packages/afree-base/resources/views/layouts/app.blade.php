@@ -79,6 +79,23 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .afree-back-link{display:inline-flex;align-items:center;gap:.4rem;min-height:2.55rem;padding:.32rem .72rem;background:#fff;border:1px solid #bccedb;border-radius:.55rem;box-shadow:0 2px 8px #17365022;color:#183954;font-weight:700;text-decoration:none}
 .afree-back-link:hover{background:#eaf3f9}.afree-back-link:focus-visible{outline:2px solid #176c63;outline-offset:2px}
 @media print{.afree-back-bar{display:none}}
+/* The sidebar keeps actions inside their business area rather than opening every link at once. */
+.rail .business-nav { display:block!important }
+.rail .nav-disclosure { margin-top:.45rem }
+.rail .nav-disclosure>summary {
+    display:flex;align-items:center;gap:.55rem;min-height:2.75rem;cursor:pointer;list-style:none;
+    color:#edf4fb;border:1px solid #6b8aaa5c;font-weight:700;font-size:.89rem
+}
+.rail .nav-disclosure>summary::-webkit-details-marker { display:none }
+.rail .nav-disclosure>summary .afree-photo-icon { margin:0 }
+.rail .nav-disclosure>summary .disclosure-chevron { margin-inline-start:auto;flex:none }
+.rail .nav-disclosure[open]>summary .disclosure-chevron { transform:rotate(180deg) }
+.rail .nav-disclosure.is-current>summary { background:#223d55 }
+.rail .nav-disclosure-links { margin:.22rem 0 .3rem .48rem;padding-left:.45rem;border-left:1px solid #55718b }
+.rail .nav-subgroup>summary { border-color:transparent;min-height:2.45rem;font-weight:650 }
+@media(max-width:760px) {
+    .rail .nav-disclosure>summary,.rail .nav-link { min-height:2.75rem }
+}
 /* afree-independent-rail */
 @media (min-width:761px){
     .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
@@ -104,40 +121,11 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 <nav aria-label="Navigation principale" id="afree-primary-navigation" class="business-nav">
 <div class="nav-group">
 @php($canSeeReportingDashboard = isset($allowed['afree_reports']) && \Illuminate\Support\Facades\Route::has('reporting.dashboard') && $lifecycle->permitted($uid, $org, 'reporting.dashboard.read'))
-<a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs('afree.home', 'reporting.dashboard') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
-@include('afree::modules.photo-icon',['name' => $canSeeReportingDashboard ? 'tableau-de-bord' : 'accueil'])
+<a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home'))aria-current="page"@endif>
+@include('afree::modules.photo-icon',['name' => $canSeeReportingDashboard ? 'tableau-de-bord' : 'accueil', 'size' => 29])
 {{ $canSeeReportingDashboard ? 'Tableau de bord' : 'Accueil' }}</a>
 </div>
-@php($uiRegistry = app(\Afree\Base\Ui\UiExtensionRegistry::class))
-@php($canUseWorkspaceTab = fn ($module, $tab) => ! $uiRegistry->hasDeclaredMenus($module) && ($module !== 'afree_catalog' || !\Illuminate\Support\Facades\Route::has('catalog.products.index') || $lifecycle->permitted($uid, $org, 'catalog.product.read')))
-@php($workspaceGroups = $nav->visibleGroups($allowed, $canUseWorkspaceTab))
-@php($uiMenuGroups = collect($uiRegistry->menusFor($uid, $org, $lifecycle->activeModuleIds($org)))->groupBy(fn ($menu) => $menu->section ?? '')->map(fn ($menus) => $menus->all())->all())
-@php($sidebarSections = \Afree\Base\Modules\WorkspaceNavigation::SECTIONS)
-@foreach($sidebarSections as $section => $group)
-@php($links = $workspaceGroups[$group] ?? [])
-@php($sectionMenus = $uiMenuGroups[$section] ?? [])
-@if($links !== [] || $sectionMenus !== [])
-<div class="nav-group" data-nav-section="{{ $section }}"><div class="nav-label">{{ $group }}</div>
-@foreach($links as $link)
-<a class="nav-link" href="{{ route('afree.module.page',[$link['module'],$link['tab']]) }}"
-@if(request()->route('module')===$link['module'] && request()->route('tab')===$link['tab'])aria-current="page"@endif>
-@include('afree::modules.photo-icon',['name' => $link['tab']])
-{{ $link['label'] }}</a>
-@endforeach
-@foreach($sectionMenus as $menu)
-@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
-@endforeach
-</div>
-@endif
-@endforeach
-@php($uiMenus = collect(array_diff_key($uiMenuGroups, $sidebarSections))->flatten(1)->all())
-@if($uiMenus !== [])
-<div class="nav-group" data-ui-menus><div class="nav-label">Modules actifs</div>
-@foreach($uiMenus as $menu)
-@include('afree::layouts.ui-menu-item', ['item' => $menu, 'depth' => 0])
-@endforeach
-</div>
-@endif
+@include('afree::layouts.sidebar-sections')
 </nav>
 </aside>
 <div class="workspace">

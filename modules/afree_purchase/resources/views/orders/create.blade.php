@@ -1,4 +1,7 @@
-<main class="container py-4">
+@extends('afree::layouts.app')
+@section('page_title', 'Créer une commande · Afree-ERP')
+@section('content')
+<section class="container py-4">
     <nav><a href="{{ route('purchase.orders.index') }}">Commandes fournisseurs</a> / Nouvelle commande</nav>
     <h1 class="my-4">Nouvelle commande fournisseur</h1>
     @if ($errors->any())
@@ -115,4 +118,5 @@
     @if($canCreateProduct || $canCreateSupplier)
         <script defer src="{{ asset('js/purchase-article-inline.js') }}"></script>
     @endif
-</main>
+</section>
+@endsection

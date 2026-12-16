@@ -22,6 +22,25 @@ final readonly class UiMenuItem
         public ?string $icon = null,
     ) {}
 
+    /** True on a listed route, one of its detail pages, or a descendant's route. */
+    public function containsRoute(?string $route): bool
+    {
+        if ($route !== null && $this->route !== null) {
+            $prefix = str_ends_with($this->route, '.index') ? substr($this->route, 0, -5) : null;
+            if ($this->route === $route || ($prefix !== null && str_starts_with($route, $prefix))) {
+                return true;
+            }
+        }
+
+        foreach ($this->children as $child) {
+            if ($child->containsRoute($route)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function url(): ?string
     {
         return $this->route !== null ? route($this->route) : null;
