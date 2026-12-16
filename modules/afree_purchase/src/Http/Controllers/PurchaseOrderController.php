@@ -22,6 +22,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\View\View;
 
@@ -79,9 +80,33 @@ final class PurchaseOrderController
     {
         $this->requirePermission($request, 'purchase.order.create');
         $org = $this->org($request);
+        $productsById = [];
+        foreach ($products->searchActive($org, '', 100) as $product) {
+            if ($product->isStockable()) {
+                $productsById[$product->id] = $product;
+            }
+        }
+        // Keep a selection even when the newly created article sorts outside the first 100.
+        foreach (array_slice((array) $request->old('lines', []), 0, 50) as $line) {
+            $id = is_array($line) ? ($line['product_id'] ?? null) : null;
+            if (is_string($id) && Str::isUuid($id) && !isset($productsById[$id])) {
+                $product = $products->findActive($org, $id);
+                if ($product?->isStockable()) {
+                    $productsById[$id] = $product;
+                }
+            }
+        }
+
+        $actor = (int) $request->user()->id;
+        $canCreateProduct = Route::has(['catalog.api.products.store', 'catalog.api.resources.index'])
+            && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_catalog'))
+            && $this->gate->allows($actor, $org, 'catalog.product.read')
+            && $this->gate->allows($actor, $org, 'catalog.product.create');
+
         return view('purchase::orders.create', [
             'suppliers' => $partners->search($org, '', 'supplier', 100),
-            'products' => array_values(array_filter($products->searchActive($org, '', 100), static fn ($product): bool => $product->isStockable())),
+            'products' => array_values($productsById),
+            'canCreateProduct' => $canCreateProduct,
         ]);
     }
 
