@@ -36,6 +36,16 @@
 </div>
 
 @if($isDraft && $can('inventory.adjustment.create'))
+<form class="paper" method="post" action="{{ route('inventory.adjustments.csv.import', $adjustment->id) }}" enctype="multipart/form-data">
+@csrf
+<h2>Importer des comptages</h2>
+<p>Utilisez une ligne par référence interne et sélectionnez le fichier CSV UTF-8 (500 lignes maximum). Les références déjà comptées dans ce brouillon sont mises à jour. Vérifiez les écarts avant de valider l’inventaire.</p>
+<label>Fichier de comptage CSV <input type="file" name="csv" accept=".csv,text/csv" required></label>
+<div class="inventory-actions">
+<a class="btn secondary" href="{{ route('inventory.adjustments.csv.template') }}">Télécharger le modèle CSV</a>
+<button type="submit" class="btn">Importer les comptages CSV</button>
+</div>
+</form>
 <form class="paper" method="post" action="{{ route('inventory.adjustments.lines.store', $adjustment->id) }}">
 @csrf
 <h2>Saisir un comptage</h2>

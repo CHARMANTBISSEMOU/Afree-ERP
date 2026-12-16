@@ -7,6 +7,7 @@ namespace Afree\Inventory\Tests\Feature;
 use Afree\Inventory\Infrastructure\Models\StockAdjustment;
 use Afree\Inventory\Tests\Support\InventoryTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use LogicException;
 use Tests\TestCase;
 
@@ -238,6 +239,57 @@ final class AdjustmentTest extends TestCase
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $items[0], 'physical_qty' => 10]);
         $this->assertDatabaseHas('inventory_adjustment_lines', ['adjustment_id' => $id, 'product_id' => $items[0], 'movement_id' => null]);
+    }
+
+    public function test_csv_counts_import_into_draft_only_and_export_filtered_stock(): void
+    {
+        [$org, $warehouse, $product, $unit] = $this->prepare();
+        $other = $this->createCatalogProduct($unit, ['sku' => 'CAH-0002', 'name' => '=Test']);
+        $this->receive($warehouse, $product, '10', 'csv-count-initial');
+        $this->receive($warehouse, $other, '5', 'csv-other');
+        $id = $this->postJson(self::API.'adjustments', ['warehouse_id' => $warehouse, 'reason' => 'Comptage CSV'])
+            ->assertCreated()->json('id');
+        $page = self::WEB.'inventaires/'.$id;
+        $this->get($page)->assertOk()->assertSee('Importer les comptages CSV');
+        $template = $this->get(self::WEB.'inventaires/modele-csv')->assertOk()->assertDownload('modele-comptages.csv');
+        $this->assertSame("\xEF\xBB\xBFsku;counted_qty;reason\r\n", $template->streamedContent());
+        $file = "\xEF\xBB\xBFsku;counted_qty;reason\r\nCAH-0001;7;\"Casse; en rayon\"\r\n";
+        for ($i = 0; $i < 2; $i++) {
+            $this->post($page.'/importer', ['csv' => UploadedFile::fake()->createWithContent('stock.csv', $file)])
+                ->assertRedirect($page)->assertSessionHasNoErrors();
+        }
+        $this->get($page)->assertOk()->assertSee('Casse; en rayon');
+        $this->assertDatabaseCount('inventory_adjustment_lines', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 10]);
+        $this->post($page.'/valider')->assertRedirect($page)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 7]);
+        $this->assertDatabaseHas('inventory_movements', ['type' => 'adjustment_out', 'reason' => 'Casse; en rayon']);
+        $this->post($page.'/importer', [])->assertConflict();
+        $this->loginWithPermissions($org, ['inventory.stock.read']);
+        $this->get(self::WEB.'niveaux')->assertOk()->assertSee('Exporter les stocks CSV');
+        $export = $this->get(self::WEB.'niveaux/exporter?q=CAH-0002&page=2')->assertDownload('stocks.csv')->streamedContent();
+        $this->assertStringContainsString("CAH-0002;'=Test;", $export);
+        $this->assertStringNotContainsString('CAH-0001', $export);
+        $this->post($page.'/importer', [])->assertForbidden();
+        $this->get(self::WEB.'inventaires/modele-csv')->assertForbidden();
+        $this->loginWithPermissions($org, ['inventory.adjustment.create']);
+        $this->get(self::WEB.'niveaux/exporter')->assertForbidden();
+    }
+
+    public function test_csv_counts_reject_partial_writes_bad_csv_and_other_organizations(): void
+    {
+        [, $warehouse] = $this->prepare();
+        $id = $this->postJson(self::API.'adjustments', ['warehouse_id' => $warehouse, 'reason' => 'Comptage CSV'])
+            ->assertCreated()->json('id');
+        $page = self::WEB.'inventaires/'.$id;
+        foreach (["CAH-0001;2;test\nINCONNU;1;test", "CAH-0001;2;test\nCAH-0001;3;test", 'CAH-0001;2;"guillemet ouvert', 'CAH-0001;-2;test'] as $data) {
+            $file = UploadedFile::fake()->createWithContent('stock.csv', "sku;counted_qty;reason\n".$data);
+            $this->post($page.'/importer', ['csv' => $file])->assertRedirect($page)->assertSessionHasErrors('csv');
+            $this->assertDatabaseCount('inventory_adjustment_lines', 0);
+        }
+        $this->loginWithPermissions($this->createOrganization(), self::ALL);
+        $this->post($page.'/importer', [])->assertNotFound();
     }
 
     private function receive(string $warehouse, string $product, string $quantity, string $key): void
