@@ -530,4 +530,94 @@ final class CatalogFeatureTest extends TestCase
         $this->get(self::WEB.'produits')->assertOk()->assertSee('Rechercher un produit');
         $this->get(self::WEB.'tarifs-speciaux')->assertOk()->assertSee('Tarifs spéciaux');
     }
+
+    private function csvFile(string $rows): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('catalogue.csv', "\xEF\xBB\xBF".
+            "sku;name;type;unit_code;category;barcode;description;standard_price;currency;tax\r\n".$rows);
+    }
+
+    public function test_catalog_csv_previews_confirms_and_exports_with_formula_protection(): void
+    {
+        $org = $this->organization();
+        $this->login($org);
+        $this->install();
+        $this->create('units', ['name'=>'Sac', 'code'=>'Sac']);
+        $this->create('categories', ['name'=>'Céréales']);
+        $this->create('tax-rates', ['name'=>'TVA 19,25 %', 'rate'=>'19.25']);
+
+        $this->get(self::WEB.'produits')->assertOk()->assertSee('Importer CSV')->assertSee('Exporter CSV');
+        $this->get(self::WEB.'produits/modele-csv')->assertDownload('modele-catalogue-products.csv');
+        Event::fake([ProductCreated::class]);
+        $result = $this->post(self::WEB.'produits/importer-csv', [
+            'csv'=>$this->csvFile("riz-csv;=Formule;stockable;Sac;Céréales;000543;Riz blanc;3500,50;XAF;TVA 19,25 %\r\n"),
+        ])->assertOk()->assertSee('1 fiche(s) prête(s) à importer.');
+        $token = $result->viewData('token');
+        $this->assertDatabaseMissing('catalog_products', ['sku'=>'RIZ-CSV']);
+        Event::assertNotDispatched(ProductCreated::class);
+
+        $this->post(self::WEB.'produits/importer-csv/confirmer', ['preview_token'=>$token])
+            ->assertRedirect(self::WEB.'produits')->assertSessionHas('catalog_notice', '1 fiche(s) importée(s).');
+        $this->assertDatabaseHas('catalog_products', ['organization_id'=>$org,'sku'=>'RIZ-CSV','name'=>'=Formule','barcode'=>'000543']);
+        Event::assertDispatchedTimes(ProductCreated::class, 1);
+        $this->post(self::WEB.'produits/importer-csv/confirmer', ['preview_token'=>$token])->assertConflict();
+
+        $csv = $this->get(self::WEB.'produits/exporter-csv')
+            ->assertOk()->assertDownload('catalogue-products.csv')->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBFsku;name;type;", $csv);
+        $this->assertStringContainsString("RIZ-CSV;'=Formule;stockable;Sac", $csv);
+        $this->assertStringContainsString(';3500.50;XAF;', $csv);
+
+        $this->post(self::WEB.'services/importer-csv', [
+            'csv'=>$this->csvFile("SRV;Livraison;service;Sac;;;;;XAF;\r\n"),
+        ])->assertOk()->assertSee('1 fiche(s) prête(s) à importer.');
+    }
+
+    public function test_catalog_csv_blocks_invalid_duplicate_and_stale_batches(): void
+    {
+        $org = $this->organization();
+        $this->login($org);
+        $this->install();
+        $unit = $this->create('units', ['name'=>'Sac', 'code'=>'SAC']);
+        $this->post(self::WEB.'produits/importer-csv', ['csv'=>$this->csvFile(
+            "RIZ-CSV;Riz;stockable;SAC;;;;3500;XAF;\r\nriz-csv;Autre riz;stockable;SAC;;;;4000;XAF;\r\n".
+            "BLE;Blé;stockable;Inconnue;;;;4000;XAF;\r\n",
+        )])->assertOk()->assertSee('en double dans ce fichier')->assertSee('Code unité introuvable')
+            ->assertDontSee('Confirmer l’import');
+        $this->assertDatabaseCount('catalog_products', 0);
+
+        $token = $this->post(self::WEB.'produits/importer-csv', ['csv'=>$this->csvFile(
+            "RIZ-CSV;Riz;stockable;SAC;;;;3500;XAF;\r\nBLE;Blé;stockable;SAC;;;;4000;XAF;\r\n",
+        )])->assertOk()->assertSee('2 fiche(s) prête(s)')->viewData('token');
+        $this->create('products', $this->item($unit, ['sku'=>'BLE']));
+        $this->from(self::WEB.'produits/importer-csv')->post(self::WEB.'produits/importer-csv/confirmer', ['preview_token'=>$token])
+            ->assertRedirect(self::WEB.'produits/importer-csv')->assertSessionHasErrors('csv');
+        $this->assertDatabaseCount('catalog_products', 1);
+        $this->assertDatabaseMissing('catalog_products', ['sku'=>'RIZ-CSV']);
+    }
+
+    public function test_catalog_csv_enforces_access_and_keeps_other_companies_out_of_exports(): void
+    {
+        $this->login($this->organization());
+        $this->install();
+        $unit = $this->create('units', ['name'=>'Unité privée', 'code'=>'PRIV']);
+        $this->create('products', $this->item($unit, ['sku'=>'PRIV-1']));
+        $org = $this->organization();
+        $this->login($org);
+        $this->install();
+        $this->post(self::WEB.'produits/importer-csv', ['csv'=>$this->csvFile(
+            "RIZ-CSV;Riz;stockable;PRIV;;;;3500;XAF;\r\n",
+        )])->assertOk()->assertSee('Code unité introuvable');
+
+        $this->login($org, false);
+        $this->get(self::WEB.'produits')->assertOk()->assertDontSee('Importer CSV')->assertSee('Exporter CSV');
+        foreach (['importer-csv', 'modele-csv'] as $path) {
+            $this->get(self::WEB.'produits/'.$path)->assertForbidden();
+        }
+        $this->post(self::WEB.'produits/importer-csv', ['csv'=>$this->csvFile('')])->assertForbidden();
+        $this->post(self::WEB.'produits/importer-csv/confirmer', ['preview_token'=>str_repeat('x', 48)])->assertForbidden();
+        $csv = $this->get(self::WEB.'produits/exporter-csv')->assertOk()->streamedContent();
+        $this->assertStringNotContainsString('PRIV-1', $csv);
+        $this->assertStringNotContainsString('purchase_cost', $csv);
+    }
 }

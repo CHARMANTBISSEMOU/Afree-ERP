@@ -186,28 +186,7 @@ final class CatalogController extends CatalogHttp
         if ($request->exists('purchase_cost')) {
             $this->require($request, 'cost.read');
         }
-        if (is_string($request->input('sku'))) {
-            $request->merge(['sku'=>CatalogQueries::sku($request->input('sku'))]);
-        }
-        $required = $id ? ['sometimes','required'] : ['required'];
-        $automaticReference = !$id && !$this->api($request);
-        $skuPresence = $automaticReference ? ['nullable'] : $required;
-        $fields = $request->validate([
-            'organization_id'=>['prohibited'], 'id'=>['prohibited'], 'archived_at'=>['prohibited'],
-            'sku'=>[...$skuPresence,'string','max:80',$this->unique($request,'products','sku',$id)],
-            'name'=>[...$required,'string','max:160'],
-            'type'=>[...$required,Rule::in(array_keys(self::TYPES))],
-            'description'=>['nullable','string','max:10000'],
-            'category_id'=>['nullable','uuid',$this->exists($request,'categories')],
-            'unit_id'=>[...$required,'uuid',$this->exists($request,'units')],
-            'barcode'=>['nullable','string','max:80',$this->unique($request,'products','barcode',$id)],
-            'tax_rate_id'=>['nullable','uuid',$this->exists($request,'tax_rates')],
-            'standard_price'=>['sometimes','required','string',self::MONEY],
-            'purchase_cost'=>['nullable','string',self::MONEY],
-            'currency'=>['sometimes','required','regex:/^[A-Z]{3}$/D'],
-            'article_image'=>['nullable','file','image','mimetypes:image/jpeg,image/png,image/webp','max:1024','dimensions:max_width=3000,max_height=3000','prohibits:remove_image'],
-            'remove_image'=>['sometimes','boolean'],
-        ]);
+        $fields = $this->productFields($request, $id, !$id && !$this->api($request));
         $file = $request->file('article_image');
         $image = null;
         if ($file) {
@@ -226,7 +205,7 @@ final class CatalogController extends CatalogHttp
             DB::transaction(function () use ($request, $id, $fields, $org, $key, $image, $removeImage): void {
                 if (!$id) {
                     $fields['sku'] ??= $this->nextReference($request, $fields['category_id'] ?? null);
-                    $this->insert($request, 'products', $key, $fields + ['standard_price'=>'0.00', 'currency'=>'XAF']);
+                    $this->insertProduct($request, $key, $fields);
                     if ($image !== null) {
                         $this->table($request, 'product_images')->insert($image + ['organization_id'=>$org,'product_id'=>$key]);
                     }

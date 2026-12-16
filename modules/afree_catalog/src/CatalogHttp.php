@@ -43,6 +43,37 @@ abstract class CatalogHttp
         ]);
     }
 
+    /** Product input rules shared by manual creation and the CSV importer. */
+    protected function productFields(Request $request, ?string $id, bool $automaticReference): array
+    {
+        if (is_string($request->input('sku'))) {
+            $request->merge(['sku'=>CatalogQueries::sku($request->input('sku'))]);
+        }
+        $required = $id ? ['sometimes','required'] : ['required'];
+        $skuPresence = $automaticReference ? ['nullable'] : $required;
+        return $request->validate([
+            'organization_id'=>['prohibited'], 'id'=>['prohibited'], 'archived_at'=>['prohibited'],
+            'sku'=>[...$skuPresence,'string','max:80',$this->unique($request,'products','sku',$id)],
+            'name'=>[...$required,'string','max:160'],
+            'type'=>[...$required,Rule::in(array_keys(self::TYPES))],
+            'description'=>['nullable','string','max:10000'],
+            'category_id'=>['nullable','uuid',$this->exists($request,'categories')],
+            'unit_id'=>[...$required,'uuid',$this->exists($request,'units')],
+            'barcode'=>['nullable','string','max:80',$this->unique($request,'products','barcode',$id)],
+            'tax_rate_id'=>['nullable','uuid',$this->exists($request,'tax_rates')],
+            'standard_price'=>['sometimes','required','string',self::MONEY],
+            'purchase_cost'=>['nullable','string',self::MONEY],
+            'currency'=>['sometimes','required','regex:/^[A-Z]{3}$/D'],
+            'article_image'=>['nullable','file','image','mimetypes:image/jpeg,image/png,image/webp','max:1024','dimensions:max_width=3000,max_height=3000','prohibits:remove_image'],
+            'remove_image'=>['sometimes','boolean'],
+        ]);
+    }
+
+    protected function insertProduct(Request $request, string $id, array $fields): void
+    {
+        $this->insert($request, 'products', $id, $fields + ['standard_price'=>'0.00', 'currency'=>'XAF']);
+    }
+
     protected function exists(Request $request, string $table)
     {
         return Rule::exists('catalog_'.$table, 'id')->where('organization_id', $this->org($request));
