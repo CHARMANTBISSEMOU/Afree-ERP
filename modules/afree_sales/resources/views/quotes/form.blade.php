@@ -28,6 +28,19 @@
     </div>
     <h2>{{ __('sales::quotes.lines_title') }}</h2>
     <p>{{ __('sales::quotes.lines_hint') }}</p>
+    @inject('catalogAccess', 'Afree\Base\Tenancy\OrganizationContext')
+    @inject('catalogModules', 'Afree\Base\Modules\ModuleLifecycle')
+    @php
+        $catalogOrg = (string) request()->attributes->get('organization_id');
+        $catalogUser = (int) request()->user()->id;
+    @endphp
+    @if(\Illuminate\Support\Facades\Route::has('catalog.products.create')
+        && ($catalogModules->entries($catalogOrg)['afree_catalog']['state'] ?? null) === 'active'
+        && $catalogAccess->permits($catalogUser, $catalogOrg, \Afree\Base\Modules\ModuleLifecycle::permission('afree_catalog'))
+        && $catalogAccess->permits($catalogUser, $catalogOrg, 'catalog.product.read')
+        && $catalogAccess->permits($catalogUser, $catalogOrg, 'catalog.product.create'))
+        <p><a class="btn secondary" href="{{ route('catalog.products.create') }}" target="_blank" rel="noopener">{{ app()->isLocale('en') ? 'Add an item to the Catalog' : 'Ajouter un article au Catalogue' }}</a></p>
+    @endif
     <div class="sq-table"><table><thead><tr><th>{{ __('sales::quotes.fields.sku') }}</th><th>{{ __('sales::quotes.fields.quantity') }}</th><th>{{ __('sales::quotes.fields.discount') }}</th></tr></thead><tbody id="quote-lines">
     @foreach($rows as $i => $row)<tr>
         <td><input type="search" data-product-search autocomplete="off" placeholder="{{ __('sales::quotes.search.product') }}" maxlength="120"><select name="lines[{{ $i }}][product_id]"><option value="">{{ __('sales::quotes.fields.product_choose') }}</option>@foreach($products as $p)<option value="{{ $p->id }}" @selected(($row['product_id'] ?? '') === $p->id)>{{ $p->sku }} - {{ $p->name }}</option>@endforeach</select>
