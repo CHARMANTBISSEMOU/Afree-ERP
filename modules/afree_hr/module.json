@@ -66,6 +66,14 @@
       "route": "hr.employees.mine",
       "permission": "hr.employee.read_self",
       "order": 10
+    },
+    {
+      "id": "hr-personal-attendance",
+      "target": "account.profile.actions",
+      "label": "Mon pointage",
+      "route": "hr.attendance.mine",
+      "permission": "hr.attendance.read",
+      "order": 20
     }
   ],
   "menus": [
