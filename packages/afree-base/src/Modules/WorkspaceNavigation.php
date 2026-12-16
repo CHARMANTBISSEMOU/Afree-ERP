@@ -36,16 +36,4 @@ final class WorkspaceNavigation
         }
         return $result;
     }
-    public function shortcuts(array $allowed): array
-    {
-        $result=[];
-        foreach ([
-            ['afree_billing','creer-facture','Créer une facture','Préparer une nouvelle facture.','FA'],
-            ['afree_partners','nouveau-client','Ajouter un client','Ouvrir une nouvelle fiche client.','PA'],
-            ['afree_sales','nouveau-devis','Créer un devis','Préparer une proposition commerciale.','VE'],
-        ] as [$module,$tab,$label,$hint,$icon]) {
-            if (isset($allowed[$module])) { $result[]=compact('module','tab','label','hint','icon'); }
-        }
-        return $result;
-    }
 }

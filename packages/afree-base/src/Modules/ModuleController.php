@@ -18,10 +18,10 @@ final class ModuleController
         $org=$this->org($r);
         $user=$this->user($r);
         $visible=$this->modules->visible($user,$org);
-        $nav=app(WorkspaceNavigation::class);
+        $workflows = app(WorkflowNavigation::class)->forWorkspace($user, $org, $visible);
         $showExtensionWelcome=$this->modules->permitted($user,$org,'afree.modules.manage')
             && !$this->modules->hasDownloadedExtensions($org);
-        return view('afree::home',['hasDashboard'=>isset($visible['afree_reports']),'visible'=>$visible,'shortcuts'=>$nav->shortcuts($visible),'showExtensionWelcome'=>$showExtensionWelcome]);
+        return view('afree::home', compact('workflows', 'showExtensionWelcome'));
     }
     public function invoicePdf(Request $r): Response
     {
