@@ -30,6 +30,13 @@ final class DeliveryStockFlowTest extends TestCase
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage',
             'sales.order.read', 'sales.delivery.create', 'sales.order.cancel',
         ]);
+        DB::table('org_profils')->insert([
+            'id' => (string) Str::uuid(), 'organization_id' => $org, 'raison_sociale' => 'Dorf Super',
+            'adresse' => 'Rue de la Recette', 'devise' => 'XAF',
+            'fichier_logo_id' => (string) Str::uuid(), 'logo_mime' => 'image/png',
+            'logo_encode' => 'iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAIAAAD3UuoiAAAAIUlEQVR4nGP8//8/AyHAyEhQCQMTYSXEgVGDRg0angYBAGdhAxdjc+YrAAAAAElFTkSuQmCC',
+            'cree_le' => now(), 'modifie_le' => now(),
+        ]);
         $product = $this->createCatalogProduct($this->createCatalogUnit());
         $warehouse = $this->postJson('/api/v1/inventory/warehouses', [
             'code' => 'VENTES', 'name' => 'Entrepôt Ventes', 'is_default' => true,
@@ -127,11 +134,37 @@ final class DeliveryStockFlowTest extends TestCase
             'order_id' => $order, 'delivery_note_id' => $events[1]->deliveryNoteId,
             'total_amount' => 10000, 'status' => 'draft',
         ]);
+        $firstPdf = route('sales.deliveries.pdf', $events[0]->deliveryNoteId);
+        $this->get(route('sales.deliveries.show', $events[0]->deliveryNoteId))->assertOk()->assertSee($firstPdf);
+        foreach ([20, 10] as $i => $qty) {
+            $id = $events[$i]->deliveryNoteId;
+            $number = DB::table('sales_delivery_notes')->where('id', $id)->value('delivery_number');
+            $content = $this->get(route('sales.deliveries.pdf', $id))->assertOk()
+                ->assertHeader('Content-Type', 'application/pdf')
+                ->assertHeader('Content-Disposition', 'attachment; filename="'.$number.'.pdf"')->getContent();
+            $this->assertStringStartsWith('%PDF-', $content);
+            foreach (['Dorf Super', 'Papeterie recette', 'CMD-030', 'Cahiers', 'Signature du client', '/DeviceGray', '('.$qty.') Tj'] as $text) {
+                $this->assertStringContainsString($text, $content);
+            }
+            $this->assertStringNotContainsString('('.(30 - $qty).') Tj', $content);
+            $this->assertStringNotContainsString('(30) Tj', $content);
+            $this->assertStringNotContainsString('FCFA', $content);
+        }
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('billing_invoices', 2);
+
         event(new OrderDelivered($org, 'rejeu-facturation', $order, $customer,
             $events[0]->deliveryNoteId, false, 'XAF', $events[0]->lines));
         $this->assertDatabaseCount('billing_invoices', 2);
         $this->post($cancelUrl)->assertSessionHasErrors('commande');
         $this->assertDatabaseHas('sales_orders', ['id' => $order, 'status' => 'delivered']);
+
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales')]);
+        $this->get($firstPdf)->assertForbidden();
+        $otherOrg = $this->createOrganization();
+        $this->setModuleState($otherOrg, 'afree_sales', 'active');
+        $this->loginWithPermissions($otherOrg, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']);
+        $this->get($firstPdf)->assertNotFound();
     }
 
     public static function partialDeliveryActions(): array
