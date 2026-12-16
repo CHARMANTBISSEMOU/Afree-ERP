@@ -10,10 +10,12 @@ use Afree\Sales\Contracts\Dto\OrderData;
 use Afree\Sales\Contracts\Dto\OrderStatus;
 use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Contracts\Services\OrderQuery;
+use Afree\Sales\Contracts\Services\CustomerOrderHistory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
-final class DatabaseOrderQuery implements OrderQuery
+final class DatabaseOrderQuery implements OrderQuery, CustomerOrderHistory
 {
     public function find(string $organizationId, string $id): OrderData
     {
@@ -44,5 +46,26 @@ final class DatabaseOrderQuery implements OrderQuery
             (string) $order->total, $lines,
             $rows->mapWithKeys(static fn ($row): array => [$row->id => (string) $row->delivered_quantity])->all(),
         );
+    }
+
+    public function listForCustomer(string $organizationId, string $customerId, int $limit = 10): ?array
+    {
+        if (! Schema::hasTable('sales_orders')) {
+            return null;
+        }
+
+        return DB::table('sales_orders')
+            ->where('organization_id', $organizationId)
+            ->where('customer_id', $customerId)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(max(1, min($limit, 50)))
+            ->get(['id', 'number', 'status', 'created_at', 'total', 'currency'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'reference' => (string) $row->number,
+                'status' => (string) $row->status,
+                'date' => $row->created_at === null ? null : substr((string) $row->created_at, 0, 10),
+                'total' => (string) $row->total,
+                'currency' => (string) $row->currency,
+            ])->all();
     }
 }

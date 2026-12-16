@@ -7,14 +7,18 @@ namespace Afree\Purchase\Application;
 use Afree\Purchase\Contracts\Dto\PurchaseOrderLineSummary;
 use Afree\Purchase\Contracts\Dto\PurchaseOrderSummary;
 use Afree\Purchase\Contracts\Services\PurchaseOrderQuery;
+use Afree\Purchase\Contracts\Services\SupplierOrderHistory;
 use Afree\Purchase\Domain\MoneyCalculator;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrder;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderLine;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
 /**
  * Implémentation Eloquent du contrat public de consultation des commandes fournisseurs.
  */
-final class EloquentPurchaseOrderQuery implements PurchaseOrderQuery
+final class EloquentPurchaseOrderQuery implements PurchaseOrderQuery, SupplierOrderHistory
 {
     public function findById(string $organizationId, string $orderId): ?PurchaseOrderSummary
     {
@@ -58,5 +62,26 @@ final class EloquentPurchaseOrderQuery implements PurchaseOrderQuery
                 lineTotalInclTax: MoneyCalculator::format((string) $l->line_total_incl_tax, 2),
             ))->all(),
         );
+    }
+
+    public function listForSupplier(string $organizationId, string $supplierId, int $limit = 10): ?array
+    {
+        if (! Schema::hasTable('purchase_orders')) {
+            return null;
+        }
+
+        return DB::table('purchase_orders')
+            ->where('organization_id', $organizationId)
+            ->where('supplier_id', $supplierId)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(max(1, min($limit, 50)))
+            ->get(['id', 'reference', 'status', 'created_at', 'total_incl_tax', 'currency'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'reference' => (string) $row->reference,
+                'status' => (string) $row->status,
+                'date' => $row->created_at === null ? null : substr((string) $row->created_at, 0, 10),
+                'total' => (string) $row->total_incl_tax,
+                'currency' => (string) $row->currency,
+            ])->all();
     }
 }

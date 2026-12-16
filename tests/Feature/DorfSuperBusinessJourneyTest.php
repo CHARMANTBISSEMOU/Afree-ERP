@@ -134,6 +134,19 @@ final class DorfSuperBusinessJourneyTest extends TestCase
             $this->assertSame($amount === 20000 ? 30000 : 0, $firstInvoice->fresh()->computedBalanceAmount());
         }
         $this->assertDatabaseCount('billing_payments', 2);
+        $orderUrl = route('sales.orders.show', $order->id);
+        $invoiceUrl = route('billing.invoices.show', $firstInvoice->id);
+        $supplierOrderUrl = route('purchase.orders.show', $purchase->json('data.id'));
+        $clientCard = $this->get(route('partners.show', $customer))->assertOk();
+        $clientCard->assertSee('Historique commercial')->assertSee('Commandes de ce client')
+            ->assertSee('Factures de ce client')->assertSee($orderUrl, false)->assertSee($invoiceUrl, false)
+            ->assertSee($firstInvoice->fresh()->number)->assertDontSee($supplierOrderUrl, false);
+        $this->get(route('partners.show', $supplier))->assertOk()
+            ->assertSee('Commandes à ce fournisseur')->assertSee($supplierOrderUrl, false)
+            ->assertDontSee($orderUrl, false)->assertDontSee($invoiceUrl, false);
+        foreach ([$orderUrl, $invoiceUrl, $supplierOrderUrl] as $detail) {
+            $this->get($detail)->assertOk();
+        }
         $kpiUrl = '/api/v1/reporting/kpis?'.http_build_query([
             'date_from' => now()->subDay()->toDateString(), 'date_to' => now()->addDay()->toDateString(),
             'timezone' => 'Africa/Douala',

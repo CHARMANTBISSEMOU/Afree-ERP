@@ -31,6 +31,7 @@ final class PurchaseServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/purchase.php', 'purchase');
 
         $this->app->bind(PurchaseOrderQuery::class, EloquentPurchaseOrderQuery::class);
+        $this->app->bind(\Afree\Purchase\Contracts\Services\SupplierOrderHistory::class, EloquentPurchaseOrderQuery::class);
         $this->app->bind(PurchaseOrderStatusUpdater::class, EloquentPurchaseOrderStatusUpdater::class);
         $this->app->bind(StockReceiver::class, static fn ($app): StockReceiver => $app->bound(StockReceiptCommand::class)
             ? $app->make(InventoryStockReceiver::class)

@@ -8,6 +8,7 @@ use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Partners\Application\Partner\Actor;
 use Afree\Partners\Application\Partner\ArchivePartner;
 use Afree\Partners\Application\Partner\CreatePartner;
+use Afree\Partners\Application\Partner\PartnerHistory;
 use Afree\Partners\Application\Partner\ReactivatePartner;
 use Afree\Partners\Application\Partner\UpdatePartner;
 use Afree\Partners\Application\Referential\UserDirectoryGateway;
@@ -71,7 +72,7 @@ final class PartnerController
             ->with('module_status', __('partners::partners.flash.created', ['reference' => $partner->reference]));
     }
 
-    public function show(Request $request, string $partner, ModuleLifecycle $modules): View|JsonResponse
+    public function show(Request $request, string $partner, ModuleLifecycle $modules, PartnerHistory $history): View|JsonResponse
     {
         $org = $this->org($request);
         $model = $this->reconcileSalesRep($this->find($request, $partner), $org);
@@ -84,6 +85,7 @@ final class PartnerController
         $showSalesRep = $directory->isAvailable($org);
 
         $canReadCustomer = $model->is_customer && $this->can($request, 'read', ['customer']);
+        $canReadSupplier = $model->is_supplier && $this->can($request, 'read', ['supplier']);
         $userId = $this->userId($request);
         $canStartQuote = $canReadCustomer
             && ! $model->isArchived()
@@ -96,7 +98,8 @@ final class PartnerController
             'partner' => $model,
             'canReadCustomer' => $canReadCustomer,
             'canStartQuote' => $canStartQuote,
-            'canReadSupplier' => $model->is_supplier && $this->can($request, 'read', ['supplier']),
+            'canReadSupplier' => $canReadSupplier,
+            'history' => $history->forRecord($userId, $org, $model->id, $canReadCustomer, $canReadSupplier),
             'canUpdate' => ! $model->isArchived() && $this->can($request, 'update', $model->roles()),
             'canArchive' => $this->can($request, 'archive', $model->roles()),
             'showSalesRep' => $showSalesRep,

@@ -187,3 +187,12 @@ vendor/bin/pint --test modules/afree_partners
 - L’import CSV n’est pas implémenté dans ce module malgré le code de permission présent dans le manifeste.
 - `PaymentTermQuery` a son contrat et un faux en mémoire, en attente du branchement Eloquent sur `partners_payment_terms` (B4).
 - La checklist d’intégration `docs/integration-m2-c.md` contient encore des cases ouvertes, notamment pour l’API, la navigation et la recette sur les deux bases.
+
+### Historique commercial
+
+La fiche indique les dix dernières commandes client et factures côté client, et les
+dix dernières commandes d’achat côté fournisseur, avec un lien vers chaque document.
+Le registre ne lit aucune table métier des autres modules : les historiques viennent
+des contrats publics de Ventes, Achats et Facturation. La lecture exige l’accès au
+module source et à l’opération concernée dans l’organisation active. Une source
+inaccessible est distinguée d’une liste autorisée mais vide.
