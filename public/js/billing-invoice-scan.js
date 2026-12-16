@@ -89,9 +89,8 @@
                 exact.value = code;
                 exact.disabled = false;
             }
-            session.fieldLocked = true;
-            return exact ? 'Code détecté : ' + codeLabel(code) + '. Fermez la caméra, puis cliquez sur Rechercher.'
-                : 'Code-barres renseigné. Code lu : ' + codeLabel(code) + '. Fermez la caméra, puis enregistrez la fiche.';
+            return exact ? 'Code détecté : ' + codeLabel(code) + '. Cliquez sur Rechercher.'
+                : 'Code-barres renseigné. Code lu : ' + codeLabel(code) + '. Vous pouvez enregistrer la fiche.';
         }
         const url = new URL(scan.dataset.lookup, location.href);
         if (url.origin !== location.origin) throw new Error('Adresse du Catalogue invalide.');
@@ -126,7 +125,7 @@
             detail: product, cancelable: true,
         }));
         if (!used) throw new Error('Le panier n’a pas accepté cet article. Vérifiez les quantités et la limite de lignes.');
-        return product.name + ' ajouté à la facture. Code lu : ' + codeLabel(code) + '. Présentez l’article suivant.';
+        return product.name + ' ajouté à la facture. Code lu : ' + codeLabel(code) + '.';
     };
 
     const showResult = (session, state, message) => {
@@ -135,7 +134,7 @@
         feedback(state, message);
     };
     const readCode = async (session, code) => {
-        if (active !== session || session.resolving || session.fieldLocked || document.hidden) return;
+        if (active !== session || session.resolving || document.hidden) return;
         const now = Date.now();
         for (const [value, seen] of session.recent) {
             if (now - seen > 1250) session.recent.delete(value);
@@ -152,7 +151,10 @@
         feedback('found', 'Code détecté : ' + codeLabel(code) + (target ? '.' : '. Recherche de l’article…'));
         try {
             const message = await findAndAdd(session, code);
-            if (message) showResult(session, 'found', message);
+            if (message && active === session) {
+                finish(session, message);
+                if (target && !document.hidden) target.focus({ preventScroll: true });
+            }
         } catch (error) {
             showResult(session, 'miss', error.message);
         } finally {
@@ -161,7 +163,7 @@
                 session.recent.set(code, Date.now());
                 trigger.disabled = false;
                 if (session.disconnected) return;
-                trigger.textContent = session.fieldLocked ? 'Scanner un autre code' : 'Scanner maintenant';
+                trigger.textContent = 'Scanner maintenant';
                 queueFrame(session);
             }
         }
@@ -197,11 +199,11 @@
     };
     const queueFrame = (session, delay = 105) => {
         clearTimeout(session.frame);
-        if (active !== session || document.hidden || session.fieldLocked || !session.startedAt) return;
+        if (active !== session || document.hidden || !session.startedAt) return;
         session.frame = setTimeout(() => scanFrame(session), delay);
     };
     const scanFrame = session => {
-        if (active !== session || document.hidden || session.fieldLocked) return;
+        if (active !== session || document.hidden) return;
         if (!session.resolving && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0
             && video.currentTime !== session.lastFrameTime) {
             session.lastFrameTime = video.currentTime;
@@ -242,11 +244,6 @@
         if (!session.startedAt) {
             if (session.disconnected) void openCamera();
             return;
-        }
-        if (session.fieldLocked) {
-            session.fieldLocked = false;
-            session.recent.clear();
-            trigger.textContent = 'Scanner maintenant';
         }
         session.manualUntil = Date.now() + 2100;
         trigger.disabled = true;
