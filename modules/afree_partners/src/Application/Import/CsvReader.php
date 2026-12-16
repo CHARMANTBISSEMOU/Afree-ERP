@@ -16,6 +16,10 @@ namespace Afree\Partners\Application\Import;
  */
 final class CsvReader
 {
+    public const MAX_BYTES = 2 * 1024 * 1024;
+
+    public const MAX_ROWS = 1000;
+
     /** @var list<string> */
     public const REQUIRED_COLUMNS = ['name', 'is_customer', 'is_supplier'];
 
@@ -27,6 +31,13 @@ final class CsvReader
     {
         if ($originalName !== null && strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) !== 'csv') {
             throw CsvReadException::notCsv();
+        }
+        $size = @filesize($path);
+        if ($size === false) {
+            throw CsvReadException::unreadable();
+        }
+        if ($size > self::MAX_BYTES) {
+            throw CsvReadException::tooLarge(self::MAX_BYTES);
         }
         $stream = @fopen($path, 'rb');
         if ($stream === false) {
@@ -43,6 +54,9 @@ final class CsvReader
     /** Lit un texte CSV déjà en mémoire (tests, aperçu). */
     public function readString(string $content): CsvDocument
     {
+        if (strlen($content) > self::MAX_BYTES) {
+            throw CsvReadException::tooLarge(self::MAX_BYTES);
+        }
         $stream = fopen('php://temp', 'r+b');
         fwrite($stream, $content);
         rewind($stream);
@@ -80,6 +94,9 @@ final class CsvReader
             }
             if ($record === [null]) {
                 continue;
+            }
+            if (count($rows) >= self::MAX_ROWS) {
+                throw CsvReadException::tooManyRows(self::MAX_ROWS);
             }
             $rows[] = $this->buildRow($recordLine, $headers, $record);
         }
