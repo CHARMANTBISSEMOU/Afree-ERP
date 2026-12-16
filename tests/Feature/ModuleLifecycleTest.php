@@ -206,6 +206,13 @@ final class ModuleLifecycleTest extends TestCase
             'afree_stock/disponibilites' => ['inventory.stock.index', 'inventory.stock.read'],
             'afree_purchases/commandes-fournisseurs' => ['purchase.orders.index', 'purchase.order.read'],
         ];
+        $hrPages = [
+            'personnel' => ['hr.employees.index', ''],
+            'equipes' => ['hr.admin.index', '#structure'],
+            'conges' => ['hr.leaves.index', ''],
+            'nouveau-conge' => ['hr.leaves.index', ''],
+            'presences' => ['hr.admin.index', '#attendance'],
+        ];
         foreach ($entries as $key => $module) {
             $this->assertSame('active', $module['state']);
             foreach (array_keys($module['preview']['tabs']) as $slug) {
@@ -214,8 +221,9 @@ final class ModuleLifecycleTest extends TestCase
                 if ($tab === 'afree_org/apercu-du-profil') {
                     $response->assertRedirectToRoute('organisation.profil.voir');
                     $this->get(route('organisation.profil.voir'))->assertOk();
-                } elseif ($tab === 'afree_hr/nouveau-conge' && \Illuminate\Support\Facades\Route::has('hr.leaves.index')) {
-                    $response->assertRedirectToRoute('hr.leaves.index');
+                } elseif ($key === 'afree_hr' && isset($hrPages[$slug]) && \Illuminate\Support\Facades\Route::has($hrPages[$slug][0])) {
+                    [$route, $fragment] = $hrPages[$slug];
+                    $response->assertRedirect(route($route).$fragment);
                 } elseif (isset($businessTabs[$tab]) && \Illuminate\Support\Facades\Route::has($businessTabs[$tab][0])) {
                     [$route, $permission] = $businessTabs[$tab];
                     $response->assertRedirectToRoute($route);
