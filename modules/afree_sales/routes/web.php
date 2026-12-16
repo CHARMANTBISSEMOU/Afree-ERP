@@ -21,6 +21,24 @@ Route::post('quotes/{quoteId}/send', [QuoteScreenController::class, 'send'])->wh
 Route::post('quotes/{quoteId}/accept', [QuoteScreenController::class, 'accept'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.accept')->name('quotes.accept');
 Route::post('quotes/{quoteId}/reject', [QuoteScreenController::class, 'reject'])->whereUuid('quoteId')->middleware(RequireActiveOrganization::class.':sales.quote.reject')->name('quotes.reject');
 
+// Compatibilité avec les liens et formulaires publiés avant le passage à /quotes.
+Route::prefix('devis')->middleware(RequireActiveOrganization::class.':sales.quote.read')->group(function (): void {
+    $controller = QuoteScreenController::class;
+    $guard = RequireActiveOrganization::class;
+
+    Route::get('/', [$controller, 'index']);
+    Route::get('nouveau', [$controller, 'create'])->middleware($guard.':sales.quote.create');
+    Route::get('articles', [$controller, 'searchProducts']);
+    Route::post('/', [$controller, 'store'])->middleware($guard.':sales.quote.create');
+    Route::get('{quoteId}', [$controller, 'show'])->whereUuid('quoteId');
+    Route::get('{quoteId}/modifier', [$controller, 'edit'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update');
+    Route::patch('{quoteId}', [$controller, 'update'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update');
+    foreach (['send' => 'envoyer', 'accept' => 'accepter', 'reject' => 'refuser'] as $action => $path) {
+        Route::post('{quoteId}/'.$path, [$controller, $action])
+            ->whereUuid('quoteId')->middleware($guard.':sales.quote.'.$action);
+    }
+});
+
 // === fin Membre 1 ===
 
 // === Membre 2 : commandes ===
