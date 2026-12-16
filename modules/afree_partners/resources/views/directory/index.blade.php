@@ -17,7 +17,7 @@
             <h1>{{ $title }}</h1>
             <p>{{ $supplier ? 'Retrouvez les entreprises et personnes auprès desquelles vous achetez.' : 'Retrouvez les entreprises et personnes à qui vous vendez.' }}</p></div>
         @if($permissions[$role]['create'])<div class="pt-actions">
-            @if(!$supplier && $permissions['import'])<a class="btn secondary" href="{{ route('partners.customers.import') }}">Importer des clients CSV</a>@endif
+            @if($permissions['import'])<a class="btn secondary" href="{{ route($route.'import') }}">{{ $supplier ? 'Importer des fournisseurs CSV' : 'Importer des clients CSV' }}</a>@endif
             <a class="btn pt-primary" data-afree-action href="{{ route($route.'create') }}"><span aria-hidden="true">＋</span> Ajouter un {{ $singular }}</a>
         </div>@endif
     </header>

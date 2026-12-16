@@ -1,13 +1,17 @@
 @extends('afree::layouts.app')
-@section('page_title', 'Importer des clients | Afree-ERP')
+@php
+    $label = $supplier ? 'Fournisseurs' : 'Clients';
+    $title = $supplier ? 'Importer des fournisseurs' : 'Importer des clients';
+@endphp
+@section('page_title', $title.' | Afree-ERP')
 @section('content')
 @include('partners::directory.styles')
 <div class="pt-workspace">
-    <div class="breadcrumb"><a href="{{ route('afree.home') }}">Accueil</a> / <a href="{{ route('partners.customers.index') }}">Clients</a> / Import CSV</div>
+    <div class="breadcrumb"><a href="{{ route('afree.home') }}">Accueil</a> / <a href="{{ $listUrl }}">{{ $label }}</a> / Import CSV</div>
     <header class="pt-hero">
-        <div><span class="pt-kicker">Relations clients</span><h1>Importer des clients</h1>
+        <div><span class="pt-kicker">{{ $supplier ? 'Achats et approvisionnement' : 'Relations clients' }}</span><h1>{{ $title }}</h1>
             <p>Chargez un fichier CSV pour créer plusieurs fiches dans l’entreprise actuellement sélectionnée.</p></div>
-        <a class="btn secondary" href="{{ route('partners.customers.index') }}">Retour à la liste</a>
+        <a class="btn secondary" href="{{ $listUrl }}">Retour à la liste</a>
     </header>
     <section class="pt-panel pt-stack" aria-labelledby="import-title">
         <div><h2 id="import-title">Fichier CSV</h2>
@@ -17,7 +21,7 @@
             @csrf
             <div class="pt-field"><label for="partner-import-file">Fichier à importer</label>
                 <input id="partner-import-file" name="file" type="file" accept=".csv,text/csv" required aria-describedby="partner-import-help">
-                <small id="partner-import-help">Colonnes requises : name, is_customer et is_supplier. Pour importer des clients, indiquez oui/1/vrai dans is_customer et non/0/faux dans is_supplier.</small>
+                <small id="partner-import-help">Colonnes requises : name, is_customer et is_supplier. {{ $supplier ? 'Pour les fournisseurs, indiquez 0 dans is_customer et 1 dans is_supplier.' : 'Pour les clients, indiquez 1 dans is_customer et 0 dans is_supplier.' }}</small>
             </div>
             <label><input type="checkbox" name="allow_possible_duplicates" value="1"> Autoriser les doublons possibles signalés dans l’aperçu</label>
             <div class="pt-actions" style="justify-content:flex-start">
@@ -31,7 +35,7 @@
             <p id="partner-import-summary"></p>
             <p id="partner-import-errors"></p>
             <div class="pt-table"><table><caption class="pt-sr">Résultat de chaque ligne du CSV</caption>
-                <thead><tr><th scope="col">Ligne</th><th scope="col">Client</th><th scope="col">Résultat</th><th scope="col">Détails</th></tr></thead>
+                <thead><tr><th scope="col">Ligne</th><th scope="col">{{ $supplier ? 'Fournisseur' : 'Client' }}</th><th scope="col">Résultat</th><th scope="col">Détails</th></tr></thead>
                 <tbody id="partner-import-rows"></tbody>
             </table></div>
         </div>
@@ -129,7 +133,7 @@
             const url = form.dataset.confirmUrl.replace('__IMPORT_ID__', encodeURIComponent(importId));
             const data = await request(url, {method: 'POST', headers: {'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value, 'Accept': 'application/json'}, body: payload});
             render(data);
-            say('Import terminé. Les fiches clients valides ont été créées dans cette entreprise.');
+            say('Import terminé. Les fiches valides ont été créées dans cette entreprise.');
         } catch (error) {
             say(error.message, true);
         } finally {
