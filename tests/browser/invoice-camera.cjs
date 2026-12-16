@@ -8,7 +8,7 @@ const url = new URL(process.env.ERP_URL);
 assert.equal(url.hostname, '127.0.0.1');
 assert.equal(process.env.ERP_DISPOSABLE_DB, '1');
 
-const barcode = '4006381333931';
+const barcode = process.env.ERP_EXPECTED_EAN ?? '4006381333931';
 const newBarcode = '4006381333948';
 const qr = 'https://catalogue.example.invalid/DORF-RIZ';
 const base = { executablePath: process.env.ERP_CHROMIUM || undefined };
@@ -31,7 +31,8 @@ function eanPattern(value = barcode) {
   const l = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
   const g = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
   const r = l.map(bits => bits.replace(/./g, b => b === '0' ? '1' : '0'));
-  const left = [...value.slice(1, 7)].map((n, i) => ('LGLLGG'[i] === 'L' ? l : g)[Number(n)]).join('');
+  const parity = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'][Number(value[0])];
+  const left = [...value.slice(1, 7)].map((n, i) => (parity[i] === 'L' ? l : g)[Number(n)]).join('');
   return '101' + left + '01010' + [...value.slice(7)].map(n => r[Number(n)]).join('') + '101';
 }
 
@@ -93,6 +94,7 @@ function eanPattern(value = barcode) {
       ['QR', y4m(directory, 'qr', (x,y) => qrPixels[y*width+x] === 1), 'Riz QR', qr],
       ['CATALOGUE', y4m(directory, 'nouveau-produit', (x,y) => y >= 55 && y < 105 && newPattern[Math.floor((x - 126) / 4)] === '1', 18), null, newBarcode],
       ['RECHERCHE', path.join(directory, 'ean.y4m'), null, barcode],
+      ...(process.env.ERP_CAMERA_TEST_LABEL ? [['ETIQUETTE-REELLE', process.env.ERP_CAMERA_TEST_LABEL, null, null]] : []),
       ['FERMER', y4m(directory, 'blank', () => false), null, null],
       ['MANUEL-VIDE', path.join(directory, 'blank.y4m'), null, null],
       ['EXPIRER', path.join(directory, 'blank.y4m'), null, null],
@@ -136,6 +138,12 @@ function eanPattern(value = barcode) {
         const scanner = page.locator(tracked);
         const start = scanner.getByRole('button', { name: 'Scanner avec la caméra' });
         await start.waitFor();
+        if (type === 'CATALOGUE') {
+          const field = await page.locator('#catalog-create-barcode').boundingBox();
+          const button = await start.boundingBox();
+          assert(field.width >= 120, 'le champ reste large');
+          assert(button.y >= field.y + field.height + 6, 'le bouton est sous le champ');
+        }
         assert.equal(await scanner.locator('input').count(), 0);
         assert.equal(await page.evaluate(() => window.cameraTest.calls), 0);
         await start.click();
@@ -185,7 +193,7 @@ function eanPattern(value = barcode) {
           if (type === 'FERMER') {
             await page.keyboard.press('Escape');
             await scanner.locator('[data-invoice-scan-status]').getByText('Caméra fermée.').waitFor();
-          } else if (type === 'MANUEL-VIDE') {
+          } else if (type === 'MANUEL-VIDE' || type === 'ETIQUETTE-REELLE') {
             const manual = scanner.getByRole('button', { name: 'Scanner maintenant' });
             const guide = scanner.locator('.invoice-scan-guide');
             assert((await guide.boundingBox()).width > 100);

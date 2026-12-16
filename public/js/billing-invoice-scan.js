@@ -194,7 +194,7 @@
         if (session.manualUntil && now >= session.manualUntil) {
             session.manualUntil = 0;
             trigger.disabled = false;
-            feedback('miss', 'Aucun code lu. Rapprochez l’étiquette, gardez ses bords visibles et évitez les reflets, puis réessayez.');
+            feedback('miss', 'Aucun code lu. Centrez toutes les barres et leurs marges. Si le produit est courbe ou brillant, tournez-le légèrement pour éliminer le reflet, puis réessayez.');
         } else if (!session.manualUntil && !session.autoHint && now - session.startedAt > 3000) {
             session.autoHint = true;
             feedback('seeking', 'Aucun code détecté pour l’instant. Si l’image est nette, cliquez sur Scanner maintenant.');
