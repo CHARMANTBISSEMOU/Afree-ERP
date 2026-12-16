@@ -27,3 +27,5 @@ Le test `tests/Feature/DorfSuperBusinessJourneyTest.php` part d'une installation
 | RH (scénario séparé) | Dossier créé et lié à un membre de l'organisation par API ; le membre retrouve son dossier, ses congés et son pointage personnel. L'arrivée et le départ passent par les opérations existantes. Les accès hors organisation et en lecture seule sont vérifiés. |
 
 Les tests ciblés couvrent aussi le stock insuffisant sans réservation partielle, la réception refusée sans mouvement, et l'absence de données dans Pilotage si une source est inactive. La correction de Pilotage s'applique aux nouveaux mouvements ; aucun historique n'est recalculé. La liaison du personnel n'a pas encore de formulaire dans cette version ; l'inventaire physique et le parcours visuel complet dans Edge ne sont pas validés ici. Aucun courriel ou message Telegram réel n'est envoyé.
+
+Activer Facturation avant d'enregistrer la première livraison à facturer : dans cette version, l'activation du module ne recrée pas automatiquement les brouillons des livraisons déjà enregistrées.
