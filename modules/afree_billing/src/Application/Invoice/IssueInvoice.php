@@ -7,6 +7,7 @@ namespace Afree\Billing\Application\Invoice;
 use Afree\Billing\Contracts\Events\InvoiceIssued;
 use Afree\Billing\Contracts\Exceptions\BillingException;
 use Afree\Billing\Domain\Payment\InvoiceStatus;
+use Afree\Billing\Domain\WalkInCustomer;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
 use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Partners\Contracts\Dto\AddressSummary;
@@ -71,16 +72,22 @@ final class IssueInvoice
             $this->assertConsistent($invoice);
 
             // Le document garde les identités du client et de l’émetteur à l’émission.
-            try {
-                $customer = $this->customers->requireActive($organizationId, $invoice->customer_id);
-            } catch (PartnerNotFound|PartnerArchived) {
-                throw BillingException::invalid('Le client de cette facture est introuvable ou archivé.');
+            $walkIn = $invoice->isWalkIn();
+            $customer = null;
+            if (! $walkIn) {
+                try {
+                    $customer = $this->customers->requireActive($organizationId, $invoice->customer_id);
+                } catch (PartnerNotFound|PartnerArchived) {
+                    throw BillingException::invalid('Le client de cette facture est introuvable ou archivé.');
+                }
             }
 
             $issueDate = $invoice->issue_date !== null ? Carbon::parse($invoice->issue_date) : now();
-            $dueDate = $invoice->due_date !== null
-                ? Carbon::parse($invoice->due_date)
-                : $issueDate->copy()->addDays((int) config('billing.default_due_days', 30));
+            $dueDate = $walkIn ? $issueDate->copy() : (
+                $invoice->due_date !== null
+                    ? Carbon::parse($invoice->due_date)
+                    : $issueDate->copy()->addDays((int) config('billing.default_due_days', 30))
+            );
             if ($dueDate->lt($issueDate->copy()->startOfDay())) {
                 throw BillingException::invalid('L’échéance ne peut pas précéder la date de la facture.');
             }
@@ -89,9 +96,9 @@ final class IssueInvoice
             $invoice->forceFill([
                 'number' => $this->numbers->next($organizationId, (int) $issueDate->format('Y')),
                 'status' => InvoiceStatus::Issued->value,
-                'customer_name' => $customer->name,
-                'customer_tax_id' => $customer->taxId,
-                'customer_address' => $this->formatAddress($customer->billingAddress),
+                'customer_name' => $customer?->name ?? WalkInCustomer::NAME,
+                'customer_tax_id' => $customer?->taxId,
+                'customer_address' => $this->formatAddress($customer?->billingAddress),
                 'issuer_snapshot' => $issuer,
                 'issue_date' => $issueDate->toDateString(),
                 'due_date' => $dueDate->toDateString(),
