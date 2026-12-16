@@ -3,6 +3,9 @@
 @section('content')
 <p><a href="{{ route('billing.invoices.index') }}">← Retour aux factures</a></p>
 <h1>Facture {{ $invoice->number ?? 'sans numéro' }}</h1>
+@error('invoice')
+    <p class="alert danger" role="alert">{{ $message }}</p>
+@enderror
 @if(session('billing_draft_saved'))
     <p role="status">Le brouillon a été enregistré.</p>
 @endif
