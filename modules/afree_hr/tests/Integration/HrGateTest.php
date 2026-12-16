@@ -97,7 +97,11 @@ final class HrGateTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        $this->assertSame($manifest['permissions'], HrGate::CODES);
+        $manifestCodes = $manifest['permissions'];
+        $gateCodes = HrGate::CODES;
+        sort($manifestCodes);
+        sort($gateCodes);
+        $this->assertSame($manifestCodes, $gateCodes);
 
         foreach (HrGate::CODES as $code) {
             $this->assertMatchesRegularExpression('/^hr\.[a-z_]+\.[a-z_]+$/', $code);
