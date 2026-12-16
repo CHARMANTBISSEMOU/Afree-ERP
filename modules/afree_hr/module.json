@@ -88,6 +88,7 @@
     },
     {
       "id": "hr-leaves",
+      "icon": "personnel",
       "label": "Congés",
       "route": "hr.leaves.index",
       "section": "equipe",
