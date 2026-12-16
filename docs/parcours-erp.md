@@ -12,3 +12,18 @@ L’accueil relie les écrans de travail existants. Les parcours n’affichent q
 | Pilotage | Ouvrir le tableau de bord et les rapports après ces opérations | Les indicateurs proviennent des modules actifs. Une donnée indisponible n’est pas remplacée par zéro. |
 
 Les tests doivent utiliser une base de recette isolée. Ils n’activent aucune notification réelle.
+
+## Simulation continue : Dorf Super
+
+Le test `tests/Feature/DorfSuperBusinessJourneyTest.php` part d'une installation vide. Il configure l'organisation, installe les extensions et utilise les vrais formulaires ou API. Il n'insère ni partenaires, ni stock, ni ventes fictives directement dans les tables.
+
+| Opération | Résultat observé |
+| --- | --- |
+| Organisation, catalogue et achats | Dorf Super, fournisseur, dépôt et article « Sac de riz 5 kg » sont créés. Les réceptions de 60 puis 40 sacs forment deux entrées, visibles aussi dans Pilotage. Les mêmes réceptions rejouées n'ajoutent rien. |
+| CRM et partenaires | Le prospect « Résidence Les Palmiers » devient un seul client. Sa fiche permet de démarrer un devis avec le client présélectionné. |
+| Ventes et stock | La commande de 15 laisse 100 sacs physiques, 15 réservés et 85 disponibles. Deux livraisons de 10 et 5 laissent successivement 90/5 puis 85/0 (physique/réservé). |
+| Ventes et facturation | Aucune facture au devis ni à la réservation. Chaque bon de livraison crée un seul brouillon, de 50 000 puis 25 000 FCFA, accessible sur le bon si le lecteur a les droits Facturation. Le numéro définitif et le PDF viennent après émission volontaire. |
+| Paiements et avoirs | Deux paiements de 20 000 et 30 000 FCFA soldent la première facture, sans doublon au rejeu. L'avoir de 5 000 réduit la seconde à 20 000 FCFA sans la modifier. Pilotage affiche 75 000 FCFA facturés, 50 000 encaissés et 20 000 restant dus. |
+| RH (scénario séparé) | Dossier créé et lié à un membre de l'organisation par API ; le membre retrouve son dossier, ses congés et son pointage personnel. L'arrivée et le départ passent par les opérations existantes. Les accès hors organisation et en lecture seule sont vérifiés. |
+
+Les tests ciblés couvrent aussi le stock insuffisant sans réservation partielle, la réception refusée sans mouvement, et l'absence de données dans Pilotage si une source est inactive. La correction de Pilotage s'applique aux nouveaux mouvements ; aucun historique n'est recalculé. La liaison du personnel n'a pas encore de formulaire dans cette version ; l'inventaire physique et le parcours visuel complet dans Edge ne sont pas validés ici. Aucun courriel ou message Telegram réel n'est envoyé.
