@@ -1,5 +1,8 @@
 @extends('afree::layouts.app')
 @section('page_title', 'Créer une commande · Afree-ERP')
+@push('afree_head')
+<link rel="stylesheet" href="{{ asset('css/afree-purchase-order-form.css') }}?v=1">
+@endpush
 @section('content')
 <section class="container py-4">
     <nav><a href="{{ route('purchase.orders.index') }}">Commandes fournisseurs</a> / Nouvelle commande</nav>
@@ -25,7 +28,7 @@
         @endif
     </div>
     <p role="status" aria-live="polite" data-purchase-article-notice></p>
-    <form method="post" action="{{ route('purchase.orders.store') }}">@csrf
+    <form method="post" action="{{ route('purchase.orders.store') }}" data-purchase-order-form>@csrf
         <div class="mb-3">
             <label for="supplier_id">Fournisseur</label>
             @if($canCreateSupplier)
@@ -47,34 +50,19 @@
         </div>
         <h2>Lignes</h2>
         <p>Renseignez la quantité, le prix négocié hors taxe et le taux de taxe en pourcentage (ex. 19.25).</p>
-        @for ($i = 0; $i < 5; $i++)
-            <fieldset class="border rounded p-3 mb-3">
-                <legend class="float-none w-auto px-2">Ligne {{ $i + 1 }}{{ $i === 0 ? ' (obligatoire)' : '' }}</legend>
-                <div class="row g-3">
-                    <div class="col-md-5">
-                        <label for="purchase-article-{{ $i }}">Article</label>
-                        <select class="form-select" id="purchase-article-{{ $i }}" data-purchase-article name="lines[{{ $i }}][product_id]" @required($i === 0)>
-                            <option value="">Choisir</option>
-                            @foreach ($products as $product)
-                                <option value="{{ $product->id }}" @selected(old("lines.$i.product_id") === $product->id)>{{ $product->sku }} — {{ $product->name }}</option>
-                            @endforeach
-                        </select>
-                        @if ($canCreateProduct)
-                            <button type="button" class="btn btn-link px-0" data-purchase-create-article="purchase-article-{{ $i }}" aria-haspopup="dialog" hidden>Créer un article</button>
-                        @endif
-                    </div>
-                    <label class="col">Quantité
-                        <input class="form-control" name="lines[{{ $i }}][ordered_qty]" type="number" step="0.001" min="0.001" value="{{ old("lines.$i.ordered_qty") }}" @required($i === 0)>
-                    </label>
-                    <label class="col">Prix négocié
-                        <input class="form-control" name="lines[{{ $i }}][negotiated_unit_price]" type="number" step="0.01" min="0" value="{{ old("lines.$i.negotiated_unit_price") }}" @required($i === 0)>
-                    </label>
-                    <label class="col">Taxe (%)
-                        <input class="form-control" name="lines[{{ $i }}][tax_rate]" type="number" step="0.0001" min="0" value="{{ old("lines.$i.tax_rate", 0) }}">
-                    </label>
-                </div>
-            </fieldset>
-        @endfor
+        @php($oldLines = array_slice(array_values((array) old('lines', [])), 0, 50))
+        <div data-purchase-order-lines>
+            @for ($i = 0; $i < max(1, count($oldLines)); $i++)
+                @include('purchase::orders.line-fields', ['index' => $i, 'line' => is_array($oldLines[$i] ?? null) ? $oldLines[$i] : [], 'first' => $i === 0, 'template' => false])
+            @endfor
+        </div>
+        <template data-purchase-line-template>
+            @include('purchase::orders.line-fields', ['index' => '__row__', 'line' => [], 'first' => false, 'template' => true])
+        </template>
+        <div class="purchase-lines-actions">
+            <button type="button" class="secondary" data-purchase-add-line hidden>Ajouter un autre produit</button>
+            <p role="status" data-purchase-line-status></p>
+        </div>
         <button type="submit" class="btn btn-primary" data-purchase-submit
             data-has-supplier="{{ $suppliers === [] ? 'no' : 'yes' }}" @disabled($suppliers === [] || $products === [])>Enregistrer le brouillon</button>
         <a class="btn btn-link" href="{{ route('purchase.orders.index') }}">Retour</a>
@@ -115,8 +103,9 @@
             </form>
         </dialog>
     @endif
+    <script defer src="{{ asset('js/purchase-order-lines.js') }}?v=1"></script>
     @if($canCreateProduct || $canCreateSupplier)
-        <script defer src="{{ asset('js/purchase-article-inline.js') }}"></script>
+        <script defer src="{{ asset('js/purchase-article-inline.js') }}?v=2"></script>
     @endif
 </section>
 @endsection

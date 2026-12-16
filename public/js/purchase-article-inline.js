@@ -71,15 +71,18 @@
 
     for (const button of document.querySelectorAll('[data-purchase-create-article]')) {
         button.hidden = false;
-        button.addEventListener('click', () => {
-            target = document.getElementById(button.dataset.purchaseCreateArticle);
-            form.reset();
-            submit.disabled = true;
-            showError();
-            dialog.showModal();
-            prepareUnits();
-        });
     }
+    document.querySelector('[data-purchase-order-lines]').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-purchase-create-article]');
+        if (!button) return;
+        target = document.getElementById(button.dataset.purchaseCreateArticle);
+        if (!target) return;
+        form.reset();
+        submit.disabled = true;
+        showError();
+        dialog.showModal();
+        prepareUnits();
+    });
 
     dialog.querySelector('[data-purchase-refresh-units]')?.addEventListener('click', () => {
         if (saving) return;
