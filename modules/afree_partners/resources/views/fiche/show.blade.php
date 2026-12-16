@@ -17,6 +17,7 @@
 <p>@foreach($partner->roles() as $r)<span class="pill" data-role="{{ $r }}">{{ __($p.'role.'.$r) }}</span> @endforeach
 <span class="pill" data-status="{{ $partner->status->value }}">{{ __($p.'status.'.$partner->status->value) }}</span></p></div>
 <div class="buttons">
+@if($canStartQuote)<a class="btn btn-primary" href="{{ route('sales.quotes.create', ['customer_id' => $partner->id]) }}">{{ __($p.'show.start_quote') }}</a>@endif
 @if($canUpdate)<a class="btn" href="{{ route('partners.edit', $partner->id) }}">{{ __($p.'show.edit') }}</a>@endif
 @if($canArchive)
 @if($partner->isArchived())

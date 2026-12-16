@@ -6,6 +6,7 @@ namespace Afree\Sales\Http\Controllers;
 
 use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Partners\Contracts\Dto\PartnerStatus;
 use Afree\Partners\Contracts\Services\CustomerQuery;
 use Afree\Partners\Contracts\Services\PartnerSearch;
 use Afree\Sales\Application\ManageQuotes;
@@ -116,7 +117,16 @@ final readonly class QuoteController
         $termCustomer = $request->string('client')->limit(120)->value();
         $customers = collect($this->partners->search($org, $termCustomer, 'customer', 60))->keyBy('id');
         $products = collect($this->products->searchActive($org, '', 100))->keyBy('id');
-        $selected = old('customer_id', $quote?->customer_id);
+        $prefilledCustomer = null;
+        $requestedCustomer = $request->query('customer_id');
+        if ($quote === null && is_string($requestedCustomer) && Str::isUuid($requestedCustomer)) {
+            $customer = $this->customers->findById($org, $requestedCustomer);
+            if ($customer?->status === PartnerStatus::Active) {
+                $prefilledCustomer = $customer->id;
+                $customers->put($customer->id, $customer);
+            }
+        }
+        $selected = old('customer_id', $quote?->customer_id ?? $prefilledCustomer);
         if (is_string($selected) && Str::isUuid($selected) && ! $customers->has($selected)) {
             $customer = $this->customers->findById($org, $selected);
             if ($customer !== null) {

@@ -36,6 +36,7 @@ return [
     'role' => ['customer' => 'Client', 'supplier' => 'Fournisseur'],
     'not_provided' => 'Non renseigné',
     'show' => [
+        'start_quote' => 'Créer un devis',
         'eyebrow' => 'Fiche partenaire',
         'identity' => 'Identité',
         'contact' => 'Coordonnées',
