@@ -91,7 +91,13 @@ final class HrGateTest extends TestCase
 
     public function test_declared_codes_follow_the_module_resource_action_format(): void
     {
-        $this->assertCount(11, HrGate::CODES);
+        $manifest = json_decode(
+            (string) file_get_contents(dirname(__DIR__, 2).'/module.json'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        $this->assertSame($manifest['permissions'], HrGate::CODES);
 
         foreach (HrGate::CODES as $code) {
             $this->assertMatchesRegularExpression('/^hr\.[a-z_]+\.[a-z_]+$/', $code);

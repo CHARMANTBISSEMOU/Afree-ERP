@@ -214,6 +214,8 @@ final class ModuleLifecycleTest extends TestCase
                 if ($tab === 'afree_org/apercu-du-profil') {
                     $response->assertRedirectToRoute('organisation.profil.voir');
                     $this->get(route('organisation.profil.voir'))->assertOk();
+                } elseif ($tab === 'afree_hr/nouveau-conge' && \Illuminate\Support\Facades\Route::has('hr.leaves.index')) {
+                    $response->assertRedirectToRoute('hr.leaves.index');
                 } elseif (isset($businessTabs[$tab]) && \Illuminate\Support\Facades\Route::has($businessTabs[$tab][0])) {
                     [$route, $permission] = $businessTabs[$tab];
                     $response->assertRedirectToRoute($route);
