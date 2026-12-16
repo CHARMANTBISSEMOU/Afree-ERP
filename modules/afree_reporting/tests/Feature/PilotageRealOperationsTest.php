@@ -31,7 +31,7 @@ final class PilotageRealOperationsTest extends TestCase
         foreach (['afree_partners', 'afree_sales', 'afree_billing', 'afree_reports'] as $module) {
             $this->setModuleState($org, $module, 'active');
         }
-        $this->loginWithPermissions($org, [
+        $permissions = [
             ModuleLifecycle::permission('afree_sales'), 'inventory.warehouse.manage', 'inventory.stock.read', 'inventory.movement.create',
             'sales.quote.read', 'sales.quote.create', 'sales.quote.update', 'sales.quote.send',
             'sales.quote.accept', 'sales.quote.reject', 'sales.order.create', 'sales.order.read',
@@ -39,7 +39,8 @@ final class PilotageRealOperationsTest extends TestCase
             ModuleLifecycle::permission('afree_billing'), 'billing.invoice.issue', 'billing.invoice.read',
             'billing.payment.create', 'billing.payment.read',
             ModuleLifecycle::permission('afree_reports'), 'reporting.report.run', 'reporting.export.run', 'reporting.dashboard.read', 'reporting.kpi.read',
-        ]);
+        ];
+        $this->loginWithPermissions($org, $permissions);
 
         DB::table('org_profils')->insert([
             'id' => (string) Str::uuid(), 'organization_id' => $org, 'raison_sociale' => 'Papeterie Recette',
@@ -157,8 +158,26 @@ final class PilotageRealOperationsTest extends TestCase
         $pdf = $this->get('/api/v1/reporting/reports/invoices_payments/export?'.http_build_query($filter->toArray()+['format' => 'pdf']))
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringContainsString('25000', $pdf->getContent());
-        $this->get('/espace/afree_reports/rapports/invoices_payments?'.http_build_query($filter->toArray()))
-            ->assertOk()->assertSee('25 000');
+        $invoiceReportUrl = route('reporting.reports.show', ['code' => 'invoices_payments'] + $filter->toArray());
+        $salesReportUrl = route('reporting.reports.show', ['code' => 'sales'] + $filter->toArray());
+        $invoiceUrl = route('billing.invoices.show', ['invoice' => $invoice->id]);
+        $orderUrl = route('sales.orders.show', ['orderId' => $order->id]);
+        $invoiceReport = $this->get($invoiceReportUrl)->assertOk()->assertSee('25 000');
+        $invoiceReport->assertSee('href="'.$invoiceUrl.'"', false);
+        $this->get($salesReportUrl)->assertOk()->assertSee('href="'.$orderUrl.'"', false);
+        $this->get($invoiceUrl)->assertOk()->assertSee($number);
+        $this->get($orderUrl)->assertOk()->assertSee($order->number);
+        $this->assertArrayNotHasKey('sourceDocumentIds', $result->toArray());
+
+        $this->loginWithPermissions($org, [
+            ModuleLifecycle::permission('afree_reports'), 'reporting.report.run', 'sales.order.read',
+        ]);
+        $this->get($invoiceReportUrl)->assertOk()->assertSee($number)->assertDontSee('href="'.$invoiceUrl.'"', false);
+        $this->get($salesReportUrl)->assertOk()->assertSee($order->number)->assertDontSee('href="'.$orderUrl.'"', false);
+        $this->get($invoiceUrl)->assertForbidden();
+        $this->get($orderUrl)->assertForbidden();
+
+        $this->loginWithPermissions($org, $permissions);
 
         $this->putJson('/api/v1/inventory/stock/threshold', [
             'product_id' => $product, 'warehouse_id' => $warehouse, 'alert_threshold' => '10',
