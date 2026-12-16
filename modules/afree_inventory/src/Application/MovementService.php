@@ -94,6 +94,41 @@ final class MovementService
             ->get();
     }
 
+    /** Reconciles one already-counted item inside the locked inventory validation transaction. */
+    public function reconcilePhysical(
+        string $org, string $productId, string $warehouseId, Quantity $expected, Quantity $counted,
+        ?string $reason, string $reference, ?int $userId,
+    ): ?StockMovement {
+        $level = $this->lockLevel($org, $productId, $warehouseId);
+        $live = Quantity::fromDatabase($level->physical_qty);
+        if ($live->milliUnits !== $expected->milliUnits) {
+            throw new InventoryDomainException('inventory.count_stale', 'Le stock physique de cet article a changé depuis le comptage. Recomptez l’article avant de valider.');
+        }
+        if ($counted->isLessThan(Quantity::fromDatabase($level->reserved_qty))) {
+            throw new InventoryDomainException('inventory.count_below_reserved', 'Le comptage est inférieur à la quantité déjà réservée. Traitez d’abord les réservations concernées.');
+        }
+
+        $delta = $counted->milliUnits - $live->milliUnits;
+        if ($delta === 0) {
+            return null;
+        }
+        if ($delta < 0 && $reason === null) {
+            throw new InventoryDomainException('inventory.loss_reason_required', 'Précisez le motif du manque sur chaque ligne concernée (perte, casse, vol ou autre).');
+        }
+
+        $quantity = Quantity::fromMilliUnits(abs($delta))->toDatabase();
+        $this->changePhysical($level->id, $delta < 0 ? '-'.$quantity : $quantity);
+        if ($delta < 0) {
+            $this->signalLowStockCrossing($level);
+        }
+
+        return $this->record(
+            $org, $productId, $warehouseId, $delta < 0 ? 'adjustment_out' : 'adjustment_in',
+            $quantity, $reason ?? 'Écart positif de comptage', $reference, null,
+            hash('sha256', $reference.':'.$productId), null, $userId,
+        );
+    }
+
     // ---------- Idempotence ----------
 
     private function idempotent(string $org, string $key, array $payload, Closure $work): StockMovement
