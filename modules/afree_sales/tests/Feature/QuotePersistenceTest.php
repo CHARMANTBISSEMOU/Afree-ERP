@@ -37,6 +37,9 @@ final class QuotePersistenceTest extends TestCase
     use RefreshDatabase;
 
     private const ORG_A = '11111111-1111-4111-8111-111111111111';
+    private const CUST = '33333333-3333-4333-8333-333333333333';
+    private const PROD1 = '44444444-4444-4444-8444-444444444441';
+    private const PROD2 = '44444444-4444-4444-8444-444444444442';
     private const ORG_B = '22222222-2222-4222-8222-222222222222';
 
     private DatabaseQuoteRepository $repo;
@@ -49,12 +52,12 @@ final class QuotePersistenceTest extends TestCase
         $products = new FakeProducts();
         $prices = new FakePrices();
 
-        $customers->add(self::ORG_A, new CustomerSummary('c1', 'CLI-2026-0001', 'Papeterie Moderne', 'M012345678901A', null, null, PartnerStatus::Active, null, 30,
+        $customers->add(self::ORG_A, new CustomerSummary(self::CUST, 'CLI-2026-0001', 'Papeterie Moderne', 'M012345678901A', null, null, PartnerStatus::Active, null, 30,
             new AddressSummary('12 rue de la Paix', null, 'Douala', 'Littoral', null, 'CM')));
-        $products->add(self::ORG_A, new ProductSummary('p1', 'CAH-100', 'Cahier 100 pages', 'stockable', 'u-piece', null, false));
-        $products->add(self::ORG_A, new ProductSummary('p2', 'STY-01', 'Stylo bleu', 'stockable', 'u-piece', null, false));
-        $prices->items[self::ORG_A.'/p1'] = new ApplicablePrice('1500', 'XAF', '19.25', '1788.75', 'base', null);
-        $prices->items[self::ORG_A.'/p2'] = new ApplicablePrice('200', 'XAF', '19.25', '238.50', 'base', null);
+        $products->add(self::ORG_A, new ProductSummary(self::PROD1, 'CAH-100', 'Cahier 100 pages', 'stockable', 'u-piece', null, false));
+        $products->add(self::ORG_A, new ProductSummary(self::PROD2, 'STY-01', 'Stylo bleu', 'stockable', 'u-piece', null, false));
+        $prices->items[self::ORG_A.'/'.self::PROD1] = new ApplicablePrice('1500', 'XAF', '19.25', '1788.75', 'base', null);
+        $prices->items[self::ORG_A.'/'.self::PROD2] = new ApplicablePrice('200', 'XAF', '19.25', '238.50', 'base', null);
 
         $this->repo = new DatabaseQuoteRepository();
         $this->service = new QuoteService(
@@ -73,9 +76,9 @@ final class QuotePersistenceTest extends TestCase
     /** @return string identifiant du devis créé */
     private function createQuote(): string
     {
-        return $this->service->create(self::ORG_A, 'c1', $this->d('2026-12-14'), $this->d('2026-12-31'), [
-            ['product_id' => 'p1', 'quantity' => '5', 'discount_percent' => '10'],
-            ['product_id' => 'p2', 'quantity' => '10'],
+        return $this->service->create(self::ORG_A, self::CUST, $this->d('2026-12-14'), $this->d('2026-12-31'), [
+            ['product_id' => self::PROD1, 'quantity' => '5', 'discount_percent' => '10'],
+            ['product_id' => self::PROD2, 'quantity' => '10'],
         ], 'Livraison sous 48 h')->id;
     }
 
@@ -124,7 +127,7 @@ final class QuotePersistenceTest extends TestCase
     {
         $id = $this->createQuote();
 
-        $this->service->updateDraft(self::ORG_A, $id, $this->d('2026-12-14'), $this->d('2027-01-15'), [['product_id' => 'p2', 'quantity' => '3']]);
+        $this->service->updateDraft(self::ORG_A, $id, $this->d('2026-12-14'), $this->d('2027-01-15'), [['product_id' => self::PROD2, 'quantity' => '3']]);
 
         $q = $this->repo->find(self::ORG_A, $id);
         $this->assertSame(1, count($q->lines()));
@@ -153,7 +156,7 @@ final class QuotePersistenceTest extends TestCase
 
         $this->assertSame('accepted', DB::table('sales_quotes')->value('status'));
         $this->assertNotNull(DB::table('sales_quotes')->value('accepted_at'));
-        Event::assertDispatched(QuoteAccepted::class, fn (QuoteAccepted $e) => $e->quoteId === $id && $e->customerId === 'c1' && $e->organizationId === self::ORG_A && $e->correlationId === 'corr-42');
+        Event::assertDispatched(QuoteAccepted::class, fn (QuoteAccepted $e) => $e->quoteId === $id && $e->customerId === self::CUST && $e->organizationId === self::ORG_A && $e->correlationId === 'corr-42');
         Event::assertDispatchedTimes(QuoteAccepted::class, 1);
     }
 
@@ -178,7 +181,7 @@ final class QuotePersistenceTest extends TestCase
 
         $this->assertSame($id, $data->id);
         $this->assertSame('DEV-2026-0001', $data->number);
-        $this->assertSame('c1', $data->customerId);
+        $this->assertSame(self::CUST, $data->customerId);
         $this->assertSame(PublicStatus::Draft, $data->status);
         $this->assertSame('2026-12-31', $data->validUntil);
         $this->assertSame('XAF', $data->currency);
@@ -209,7 +212,7 @@ final class QuotePersistenceTest extends TestCase
         $this->expectException(QueryException::class);
         DB::table('sales_quote_lines')->insert([
             'id' => (string) Str::uuid7(), 'organization_id' => self::ORG_B, 'quote_id' => $id, 'position' => 9,
-            'product_id' => 'p1', 'sku_snapshot' => 'X', 'label_snapshot' => 'X', 'type_snapshot' => 'stockable', 'unit_snapshot' => 'PCE',
+            'product_id' => self::PROD1, 'sku_snapshot' => 'X', 'label_snapshot' => 'X', 'type_snapshot' => 'stockable', 'unit_snapshot' => 'PCE',
             'unit_price_snapshot' => 1, 'tax_rate_snapshot' => 0, 'quantity' => 1, 'discount_percent' => 0,
             'line_subtotal' => 1, 'line_tax' => 0, 'line_total' => 1, 'created_at' => now(), 'updated_at' => now(),
         ]);
