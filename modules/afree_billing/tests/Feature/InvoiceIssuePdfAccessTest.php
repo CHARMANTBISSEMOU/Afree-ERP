@@ -47,6 +47,28 @@ final class InvoiceIssuePdfAccessTest extends TestCase
         $this->assertNull($row->number);
     }
 
+    public function test_issue_of_an_empty_draft_shows_the_error_without_numbering_the_invoice(): void
+    {
+        $org = $this->organization();
+        $invoice = $this->invoice($org, 'draft');
+        DB::table('billing_invoice_lines')->where('invoice_id', $invoice)->delete();
+        $user = $this->memberWith($org, 'billing_issuer_empty_draft', ['billing.invoice.read', 'billing.invoice.issue']);
+        $this->actingAs($user)->withSession(['organization_id' => $org]);
+
+        $detail = '/espace/afree_billing/factures/'.$invoice;
+        $this->followingRedirects()->post($detail.'/emettre')
+            ->assertOk()
+            ->assertSeeText('Impossible d’émettre une facture sans ligne.');
+
+        $this->assertDatabaseHas('billing_invoices', [
+            'id' => $invoice,
+            'status' => 'draft',
+            'number' => null,
+            'issue_date' => null,
+        ]);
+        $this->assertDatabaseCount('billing_invoice_sequences', 0);
+    }
+
     public function test_pdf_requires_the_read_permission(): void
     {
         $org = $this->organization();
