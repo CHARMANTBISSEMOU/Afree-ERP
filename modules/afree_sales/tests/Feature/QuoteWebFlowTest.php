@@ -94,6 +94,27 @@ final class QuoteWebFlowTest extends TestCase
         $this->assertDatabaseHas('sales_quotes', ['id' => $second->id, 'status' => 'refused']);
     }
 
+    public function test_catalog_shortcut_only_appears_with_product_creation_permission(): void
+    {
+        $org = $this->createOrganization();
+        $this->setModuleState($org, 'afree_sales', 'active');
+        $this->setModuleState($org, 'afree_partners', 'active');
+        $this->setModuleState($org, 'afree_catalog', 'active');
+
+        $sales = [ModuleLifecycle::permission('afree_sales'), 'sales.quote.read', 'sales.quote.create'];
+        $catalog = [ModuleLifecycle::permission('afree_catalog'), 'catalog.product.read', 'catalog.product.create'];
+        $href = route('catalog.products.create');
+
+        $this->loginWithPermissions($org, array_merge($sales, [ModuleLifecycle::permission('afree_catalog'), 'catalog.product.read']), false);
+        $this->get(self::LEGACY.'/nouveau')->assertOk()->assertDontSee($href);
+        $this->get($href)->assertForbidden();
+
+        $this->loginWithPermissions($org, array_merge($sales, $catalog), false);
+        $this->get($href)->assertOk();
+        $this->get(self::LEGACY.'/nouveau')->assertOk()
+            ->assertSee('href="'.$href.'" target="_blank" rel="noopener"', false);
+    }
+
     private function customer(string $org): string
     {
         $id = (string) Str::uuid();
