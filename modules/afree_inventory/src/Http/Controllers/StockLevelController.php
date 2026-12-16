@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Inventory\Application\CatalogLinks;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
@@ -75,6 +77,9 @@ final class StockLevelController
 
         $canManageWarehouses = $this->gate->allows($userId, $org, 'inventory.warehouse.manage');
 
+        $permissions = app(OrganizationContext::class)->permissionSet($userId, $org);
+        $canReadCatalogue = isset($permissions[ModuleLifecycle::permission('afree_catalog')], $permissions['catalog.product.read']);
+
         return view('inventory::stock.index', [
             'levels' => $paginator,
             'warehouses' => $this->warehouses->list($org, activeOnly: false),
@@ -84,6 +89,7 @@ final class StockLevelController
             'expectedAvailable' => $result['expectedAvailable'],
             'can' => fn (string $permission): bool => $this->gate->allows($userId, $org, $permission),
             'catalog' => $this->catalog,
+            'canReadCatalogue' => $canReadCatalogue,
         ]);
     }
 

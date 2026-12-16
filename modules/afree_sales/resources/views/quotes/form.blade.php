@@ -3,12 +3,13 @@
 <div class="container py-4">
     <h1>{{ $quote ? 'Modifier le devis' : 'Nouveau devis' }}</h1>
     <a href="{{ route('sales.quotes.index') }}">Tous les devis</a>
-    <form method="GET" class="border rounded-3 p-3 my-3 bg-light" aria-label="Rechercher un client">
+    <form id="quote-customer-search-form" method="GET" class="border rounded-3 p-3 my-3 bg-light" aria-label="Rechercher un client">
         <label class="form-label" for="quote-client-search">Rechercher un client</label>
         <div class="d-flex flex-wrap gap-2">
             <input id="quote-client-search" name="client" value="{{ $termCustomer }}" class="form-control flex-grow-1" placeholder="Nom ou référence du client">
             <button type="submit" class="btn btn-outline-secondary">Rechercher</button>
         </div>
+        <p id="quote-customer-status" class="form-text mb-0" role="status"></p>
     </form>
     @if($errors->any())
         <ul class="alert alert-danger" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
@@ -16,7 +17,12 @@
     <form method="POST" action="{{ $quote ? route('sales.quotes.update', $quote->id) : route('sales.quotes.store') }}">
         @csrf
         @if($quote) @method('PATCH') @endif
-        <label for="quote-client" class="form-label">Client</label>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <label for="quote-client" class="form-label">Client</label>
+            @if($canCreateCustomer)
+            <a href="{{ route('partners.customers.create') }}" target="_blank" rel="noopener" id="quote-customer-new" class="btn btn-outline-primary btn-sm">Créer un client</a>
+            @endif
+        </div>
         <select required class="form-select" name="customer_id" id="quote-client">
             <option value="">Choisissez un client</option>
             @foreach($customers as $client)
@@ -53,12 +59,114 @@
         <textarea id="quote-notes" name="notes" maxlength="2000" class="form-control">{{ old('notes', $quote?->notes) }}</textarea>
         <button class="btn btn-primary mt-3" type="submit">Enregistrer le brouillon</button>
     </form>
+    @if($canCreateCustomer)
+    <dialog id="quote-customer-dialog" class="border rounded-3 p-4" aria-labelledby="quote-customer-title" style="width:min(95vw,32rem)">
+        <form id="quote-customer-create-form" action="{{ route('partners.customers.store') }}" method="post">
+            @csrf
+            <input type="hidden" name="is_customer" value="1">
+            <h2 id="quote-customer-title" class="h4">Créer un client sans quitter le devis</h2>
+            <p class="form-text">La fiche sera enregistrée dans Partenaires. Votre devis reste en cours de saisie.</p>
+            <label class="form-label" for="quote-new-customer-kind">Type de client</label>
+            <select class="form-select" id="quote-new-customer-kind" name="kind">
+                <option value="company">Entreprise ou organisation</option><option value="individual">Particulier</option>
+            </select>
+            <label class="form-label mt-2" for="quote-new-customer-name">Nom</label>
+            <input class="form-control" id="quote-new-customer-name" name="name" required maxlength="190" autofocus>
+            <label class="form-label mt-2" for="quote-new-customer-tax">Identifiant fiscal (facultatif)</label>
+            <input class="form-control" id="quote-new-customer-tax" name="tax_id" maxlength="50">
+            <p class="mt-2 mb-0 text-danger" id="quote-customer-create-error" role="alert"></p>
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                <button class="btn btn-primary" type="submit">Enregistrer et sélectionner</button>
+                <button class="btn btn-outline-secondary" type="button" data-close-customer>Annuler</button>
+            </div>
+        </form>
+    </dialog>
+    @endif
 </div>
 <script>
 (() => {
     const body = document.getElementById('quote-lines');
     const template = document.getElementById('quote-line-template');
     const add = document.getElementById('quote-add-line');
+    const customerSelect = document.getElementById('quote-client');
+    const customerSearchForm = document.getElementById('quote-customer-search-form');
+    const customerStatus = document.getElementById('quote-customer-status');
+    const customerSearchUrl = @json(route('sales.quotes.customers.search'));
+    let customerSearch;
+    const customerLabel = (item) => `${item.name} (${item.reference})`;
+    customerSearchForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        customerSearch?.abort();
+        const pending = customerSearch = new AbortController();
+        const query = new URLSearchParams({ search: document.getElementById('quote-client-search').value.trim() });
+        customerStatus.textContent = 'Recherche des clients…';
+        try {
+            const response = await fetch(`${customerSearchUrl}?${query}`, {
+                headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: pending.signal,
+            });
+            if (!response.ok) throw new Error();
+            const { data } = await response.json();
+            if (pending.signal.aborted) return;
+            const previous = customerSelect.selectedOptions[0];
+            customerSelect.replaceChildren(new Option('Choisissez un client', ''));
+            if (previous?.value && !data.some((item) => item.id === previous.value)) customerSelect.add(previous);
+            for (const item of data) customerSelect.add(new Option(customerLabel(item), item.id));
+            customerSelect.value = previous?.value ?? '';
+            customerStatus.textContent = data.length ? `${data.length} client(s) trouvé(s).` : 'Aucun client actif ne correspond.';
+        } catch (error) {
+            if (error.name !== 'AbortError') customerStatus.textContent = 'Recherche impossible. Votre devis reste inchangé.';
+        }
+    });
+
+    const dialog = document.getElementById('quote-customer-dialog');
+    if (dialog?.showModal) {
+        const launcher = document.getElementById('quote-customer-new');
+        const form = document.getElementById('quote-customer-create-form');
+        const close = form.querySelector('[data-close-customer]');
+        const save = form.querySelector('button[type="submit"]');
+        const errors = document.getElementById('quote-customer-create-error');
+        launcher.addEventListener('click', (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            errors.textContent = '';
+            dialog.showModal();
+        });
+        close.addEventListener('click', () => dialog.close());
+        dialog.addEventListener('cancel', (event) => { if (save.disabled) event.preventDefault(); });
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (save.disabled) return;
+            save.disabled = close.disabled = true;
+            errors.textContent = '';
+            const formData = new FormData(form);
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { Accept: 'application/json' }, body: formData,
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.data?.id) {
+                    const validation = Object.values(result.errors || {}).flat().join(' ');
+                    throw new Error(validation || (response.status === 403
+                        ? 'Vous n’avez pas le droit de créer un client.'
+                        : 'Création impossible. Les informations de votre devis sont conservées.'));
+                }
+                customerSearch?.abort();
+                const item = result.data;
+                customerSelect.add(new Option(customerLabel(item), item.id, true, true));
+                customerSelect.value = item.id;
+                customerStatus.textContent = 'Client créé et sélectionné dans le devis.';
+                form.reset();
+                dialog.close();
+                customerSelect.focus();
+            } catch (error) {
+                errors.textContent = error.message;
+            } finally {
+                save.disabled = close.disabled = false;
+            }
+        });
+    }
+
     const searchUrl = @json(route('sales.quotes.products.search'));
     const typeLabels = { stockable: 'Produit stockable', consumable: 'Consommable', service: 'Service' };
     let next = body.children.length;

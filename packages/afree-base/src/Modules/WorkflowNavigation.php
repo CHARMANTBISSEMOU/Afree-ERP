@@ -21,6 +21,7 @@ final class WorkflowNavigation
             ['afree_purchases', 'purchase.orders.index', 'Commandes fournisseurs', 'purchase.order.read'],
             ['afree_purchases', 'purchase.receipts.index', 'Réceptions fournisseurs', 'purchase.receipt.create'],
             ['afree_stock', 'inventory.stock.index', 'Stock disponible', 'inventory.stock.read'],
+            ['afree_stock', 'inventory.adjustments.index', 'Inventaires et écarts', ['inventory.stock.read', 'inventory.adjustment.create', 'inventory.adjustment.validate']],
         ]],
         'vente' => ['Du prospect à la livraison', 'devis', [
             ['afree_crm', 'crm.leads.index', 'Prospects', 'afree.modules.afree_crm.read'],
@@ -62,7 +63,7 @@ final class WorkflowNavigation
                 if (! isset($visibleModules[$module]) || ! Route::has($route)) {
                     continue;
                 }
-                if (! isset($permissions[$permission])) {
+                if (! array_intersect_key($permissions, array_fill_keys((array) $permission, true))) {
                     continue;
                 }
                 $links[] = ['label' => $label, 'url' => route($route)];

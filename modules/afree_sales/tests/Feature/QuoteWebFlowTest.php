@@ -73,6 +73,44 @@ final class QuoteWebFlowTest extends TestCase
         $this->assertDatabaseCount('sales_quotes', 1);
     }
 
+    public function test_quick_customer_creation_uses_the_real_partner_route_and_keeps_quote_permissions(): void
+    {
+        $org = $this->createOrganization();
+        $other = $this->createOrganization();
+        foreach ([$org, $other] as $organization) {
+            $this->setModuleState($organization, 'afree_sales', 'active');
+            $this->setModuleState($organization, 'afree_partners', 'active');
+        }
+        $salesAccess = [ModuleLifecycle::permission('afree_sales'), 'sales.quote.read', 'sales.quote.create'];
+        $partnerAccess = [ModuleLifecycle::permission('afree_partners'), 'partners.customer.create'];
+        $this->loginWithPermissions($org, [...$salesAccess, ...$partnerAccess]);
+
+        $newClient = ['name' => 'Résidence du devis', 'kind' => 'company', 'is_customer' => true];
+        $this->get(route('sales.quotes.create'))->assertOk()
+            ->assertSee('Créer un client sans quitter le devis')->assertSee(route('partners.customers.store'));
+        $this->postJson(route('partners.customers.store'), ['kind' => 'company'])->assertUnprocessable();
+        $created = $this->postJson(route('partners.customers.store'), $newClient)->assertCreated()->json('data.id');
+        $searchUrl = route('sales.quotes.customers.search', ['search' => 'Résidence du devis']);
+        $this->getJson($searchUrl)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $created);
+
+        $product = $this->createCatalogProduct($this->createCatalogUnit());
+        $this->post(route('sales.quotes.store'), [
+            'customer_id' => $created,
+            'valid_until' => now()->addDays(10)->toDateString(),
+            'notes' => 'Texte déjà saisi avant création',
+            'lines' => [['product_id' => $product, 'quantity' => '3', 'discount_percent' => '0']],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sales_quotes', ['organization_id' => $org, 'customer_id' => $created, 'notes' => 'Texte déjà saisi avant création', 'total' => 3000]);
+
+        $this->loginWithPermissions($org, $salesAccess);
+        $this->get(route('sales.quotes.create'))->assertOk()->assertDontSee('Créer un client sans quitter le devis');
+        $this->postJson(route('partners.customers.store'), $newClient)->assertForbidden();
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.quote.read']);
+        $this->getJson($searchUrl)->assertForbidden();
+        $this->loginWithPermissions($other, $salesAccess);
+        $this->getJson($searchUrl)->assertOk()->assertJsonCount(0, 'data');
+    }
+
     private function customer(string $org): string
     {
         $id = (string) Str::uuid();

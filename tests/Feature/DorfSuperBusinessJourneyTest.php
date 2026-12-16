@@ -58,6 +58,10 @@ final class DorfSuperBusinessJourneyTest extends TestCase
             $this->assertStock($org, $product, $warehouse, $quantity === 60 ? 60 : 100, 0);
         }
         $this->getJson($purchaseUrl)->assertOk()->assertJsonPath('data.status', 'received');
+        $catalogueUrl = route('catalog.products.show', $product);
+        $stockUrl = route('inventory.stock.index', ['product' => $product]);
+        $this->get($catalogueUrl)->assertOk()->assertSee($stockUrl);
+        $this->get($stockUrl)->assertOk()->assertSee($catalogueUrl)->assertSee(route('inventory.adjustments.index'));
         $this->assertDatabaseCount('inventory_movements', 2);
         $this->assertDatabaseCount('reporting_fact_stock_movements', 2);
         $this->assertDatabaseHas('reporting_fact_stock_movements', [

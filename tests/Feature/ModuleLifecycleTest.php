@@ -312,7 +312,7 @@ final class ModuleLifecycleTest extends TestCase
         preg_match('/<section class="dash-card" data-workflow="approvisionnement".*?<\/section>/s', $html, $matches);
         $this->assertNotEmpty($matches);
         $offset = -1;
-        foreach (['partners.suppliers.index', 'catalog.products.index', 'purchase.orders.index', 'purchase.receipts.index', 'inventory.stock.index'] as $route) {
+        foreach (['partners.suppliers.index', 'catalog.products.index', 'purchase.orders.index', 'purchase.receipts.index', 'inventory.stock.index', 'inventory.adjustments.index'] as $route) {
             $url = route($route);
             $found = strpos($matches[0], $url);
             $this->assertIsInt($found);
