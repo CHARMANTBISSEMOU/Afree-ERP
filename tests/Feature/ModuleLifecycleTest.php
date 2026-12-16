@@ -251,7 +251,7 @@ final class ModuleLifecycleTest extends TestCase
         $this->get('/espace/afree_partners')->assertNotFound();
         $this->get('/espace/afree_billing')->assertNotFound();
         $this->get('/espace/afree_catalog')->assertOk();
-        $this->get('/espace/afree_hr')->assertOk();
+        $this->get('/espace/afree_hr')->assertRedirectToRoute('hr.admin.index');
         $this->followingRedirects()->get('/espace/afree_org')->assertOk()->assertDontSee('/espace/afree_partners/clients',false);
         $this->assertDatabaseHas('base_module_previews',['organization_id'=>$org,'module_id'=>'afree_billing']);
     }
