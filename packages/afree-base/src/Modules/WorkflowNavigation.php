@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Base\Modules;
 
+use Afree\Base\Tenancy\OrganizationContext;
 use Illuminate\Support\Facades\Route;
 
 /** Raccourcis vers les écrans métier réels, dans l’ordre de travail. */
@@ -44,7 +45,7 @@ final class WorkflowNavigation
         ]],
     ];
 
-    public function __construct(private readonly ModuleLifecycle $modules) {}
+    public function __construct(private readonly OrganizationContext $access) {}
 
     /**
      * @param array<string, mixed> $visibleModules
@@ -53,7 +54,7 @@ final class WorkflowNavigation
     public function forWorkspace(int $userId, string $org, array $visibleModules): array
     {
         $workflows = [];
-        $permissionCache = [];
+        $permissions = $this->access->permissionSet($userId, $org);
 
         foreach (self::WORKFLOWS as $id => [$title, $image, $routes]) {
             $links = [];
@@ -61,7 +62,7 @@ final class WorkflowNavigation
                 if (! isset($visibleModules[$module]) || ! Route::has($route)) {
                     continue;
                 }
-                if (! ($permissionCache[$permission] ??= $this->modules->permitted($userId, $org, $permission))) {
+                if (! isset($permissions[$permission])) {
                     continue;
                 }
                 $links[] = ['label' => $label, 'url' => route($route)];
