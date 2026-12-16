@@ -32,6 +32,7 @@ final class PartnerDirectoryController
                 $permissions[$type][$action] = $gate->allows($userId, $organizationId, PartnersGate::code($type, $action));
             }
         }
+        $permissions['import'] = $gate->allows($userId, $organizationId, PartnersGate::code('import', 'run'));
         abort_unless($permissions[$role]['read'], 403);
 
         $filters = $request->filters();

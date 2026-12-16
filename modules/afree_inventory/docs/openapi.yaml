@@ -57,6 +57,33 @@ paths:
         '404': { description: Module inactif }
         '409': { description: Disponible insuffisant ou clé déjà utilisée pour une autre opération }
         '422': { description: Données du mouvement invalides }
+  /dashboard:
+    get:
+      operationId: getStockDashboard
+      summary: Tableau de bord du stock
+      description: |
+        Requiert `inventory.stock.read`. Quantités par type d'article (stockable, consommable)
+        et valeur de chaque entrepôt = quantité physique × prix unitaire HT résolu par le
+        Catalogue (`PriceResolver`). Montants en centimes (`value_cents`) et texte lisible
+        (`value_display`, ex. « 16 000 FCFA »).
+      responses:
+        '200':
+          description: Synthèse du stock
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      currency: { type: string, example: XAF }
+                      totals: { type: object }
+                      by_type: { type: array, items: { type: object } }
+                      by_warehouse: { type: array, items: { type: object } }
+                      top_products: { type: array, items: { type: object } }
+        '403':
+          description: Permission manquante
   /stock:
     get:
       operationId: listStockLevels
@@ -435,7 +462,9 @@ paths:
       summary: Saisir ou corriger le comptage d'un article
       description: |
         Requiert `inventory.adjustment.create`. Inventaire en brouillon uniquement.
-        L'article (par `sku` ou `product_id`) doit être actif et stockable selon `ProductQuery`.
+        L'article est désigné par son `product_id` (recommandé) ou, pour compatibilité, par sa référence `sku`.
+        Les deux mènent à la même ligne : recompter par `sku` ou par `product_id` corrige la ligne existante.
+        Il doit être actif et stockable selon `ProductQuery`.
         L'écart vaut quantité comptée moins stock physique théorique. Recompter un article corrige sa ligne.
       parameters:
         - $ref: '#/components/parameters/AdjustmentId'
@@ -532,6 +561,9 @@ components:
         reserved_quantity: { type: string, example: '4.000' }
         available_quantity: { type: string, example: '6.000' }
         expected_quantity: { type: [string, 'null'] }
+        forecast_quantity: { type: string, example: '6.000', description: Disponible + attendu. }
+        forecast_includes_expected: { type: boolean, description: Faux si aucun module ne fournit les réceptions attendues (prévisionnel = disponible). }
+        coverage_days: { type: [integer, 'null'], description: Jours avant rupture au rythme des sorties des 30 derniers jours ; null sans sortie. }
         alert_threshold: { type: [string, 'null'] }
         low_stock: { type: boolean }
     StockSummary:
@@ -592,10 +624,10 @@ components:
     AdjustmentCountInput:
       type: object
       required: [counted_qty]
-      description: Fournir `sku` ou `product_id`.
+      description: Fournir `product_id` (recommandé) ou `sku` (compatibilité). Si les deux sont fournis, ils doivent désigner le même article.
       properties:
-        sku: { type: string, maxLength: 80, example: CAH-0001 }
         product_id: { type: string, format: uuid }
+        sku: { type: string, maxLength: 80, example: CAH-0001, description: Référence produit, convertie en product_id. }
         counted_qty: { type: string, example: '8', description: Quantité positive ou nulle, 3 décimales au plus selon l'unité. }
         reason: { type: [string, 'null'], maxLength: 255, example: Casse }
     AdjustmentLine:

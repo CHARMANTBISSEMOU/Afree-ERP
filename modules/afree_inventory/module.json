@@ -21,6 +21,14 @@
   "ui_extensions": [
     {
       "target": "sidebar.inventory",
+      "id": "inventory.dashboard",
+      "label": "Tableau de bord",
+      "route": "inventory.dashboard",
+      "permission": "inventory.stock.read",
+      "order": 5
+    },
+    {
+      "target": "sidebar.inventory",
       "id": "inventory.stock",
       "label": "Stock disponible",
       "route": "inventory.stock.index",
@@ -46,6 +54,13 @@
   ],
   "menus": [
     {
+      "id": "inventory.dashboard",
+      "label": "Tableau de bord",
+      "route": "inventory.dashboard",
+      "permission": "inventory.stock.read",
+      "order": 5
+    },
+    {
       "id": "inventory.stock",
       "label": "Stock disponible",
       "route": "inventory.stock.index",
@@ -53,11 +68,39 @@
       "order": 10
     },
     {
+      "id": "inventory.alerts",
+      "label": "Alertes de stock",
+      "route": "inventory.alerts.index",
+      "permission": "inventory.stock.read",
+      "order": 15
+    },
+    {
       "id": "inventory.receipt",
       "label": "Enregistrer une entrée",
       "route": "inventory.movements.receipt.create",
       "permission": "inventory.movement.create",
       "order": 20
+    },
+    {
+      "id": "inventory.issue",
+      "label": "Enregistrer une sortie",
+      "route": "inventory.movements.issue.create",
+      "permission": "inventory.movement.create",
+      "order": 21
+    },
+    {
+      "id": "inventory.transfer",
+      "label": "Transférer entre entrepôts",
+      "route": "inventory.movements.transfer.create",
+      "permission": "inventory.movement.create",
+      "order": 22
+    },
+    {
+      "id": "inventory.movements",
+      "label": "Historique des mouvements",
+      "route": "inventory.movements.index",
+      "permission": "inventory.stock.read",
+      "order": 25
     },
     {
       "id": "inventory.warehouses",

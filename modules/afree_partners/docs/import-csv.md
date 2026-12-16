@@ -1,7 +1,11 @@
 # Import CSV des partenaires — format (tâche D1)
 
-Fichier à téléverser sur `/partenaires/import` ou `POST /api/v1/partners/import`.
-Modèle prêt à remplir : `resources/templates/partners_import_modele.csv`.
+Pour importer des clients depuis l'interface, ouvrez **Clients → Importer des clients CSV**.
+Le parcours affiche un aperçu, puis demande confirmation avant de créer les fiches dans l'organisation active.
+Modèle clients : `resources/templates/partners_customers_import_modele.csv`.
+
+L'API générique reste disponible sur `POST /api/v1/partners/import` ; l'interface clients utilise
+`POST /api/v1/partners/import/clients` et `POST /api/v1/partners/import/clients/{id}/confirm`.
 
 ## Règles du fichier
 
@@ -23,7 +27,7 @@ Modèle prêt à remplir : `resources/templates/partners_import_modele.csv`.
 |---|---|---|
 | `name` | oui | raison sociale ou nom (190 caractères max) |
 | `is_customer` | oui | `oui`/`non`, `1`/`0`, `true`/`false` |
-| `is_supplier` | oui | idem ; au moins un des deux rôles doit être vrai |
+| `is_supplier` | oui | idem ; au moins un des deux rôles doit être vrai ; l'interface d'import clients exige `non` |
 | `kind` | non | `company` (défaut) ou `individual` |
 | `trade_name` | non | nom commercial |
 | `tax_id` | non | identifiant fiscal (normalisé en majuscules) |
