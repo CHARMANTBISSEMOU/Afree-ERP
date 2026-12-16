@@ -33,6 +33,13 @@ final class PurchaseOrderController
 {
     use InteractsWithPurchaseRequests;
 
+    public const FILTERS = [
+        'status' => ['nullable', 'in:all,draft,submitted,pending_approval,open,partially_received,received,cancelled'],
+        'supplier_id' => ['nullable', 'uuid'],
+        'from' => ['nullable', 'date_format:Y-m-d'],
+        'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+    ];
+
     public function __construct(
         private readonly PurchaseOrderService $orders,
         private readonly PurchaseGate $gate,
@@ -46,12 +53,7 @@ final class PurchaseOrderController
     public function index(Request $request, PartnerSearch $partners): View|JsonResponse
     {
         $this->requirePermission($request, 'purchase.order.read');
-        $request->validate([
-            'status' => ['nullable', 'in:all,draft,submitted,pending_approval,open,partially_received,received,cancelled'],
-            'supplier_id' => ['nullable', 'uuid'],
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
-        ]);
+        $request->validate(self::FILTERS);
 
         $status = $request->query('status');
         $page = $this->orders->list(

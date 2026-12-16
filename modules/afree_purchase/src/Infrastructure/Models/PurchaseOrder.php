@@ -19,6 +19,7 @@ final class PurchaseOrder extends Model
     protected $fillable = [
         'organization_id',
         'reference',
+        'csv_import_key',
         'supplier_id',
         'supplier_name_snapshot',
         'status',
