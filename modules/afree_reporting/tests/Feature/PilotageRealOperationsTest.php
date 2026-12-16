@@ -210,7 +210,9 @@ final class PilotageRealOperationsTest extends TestCase
             ->assertJsonPath('data.values.remaining_total', 25000)
             ->assertJsonPath('data.values.orders_count', 1)
             ->assertJsonPath('data.values.stock_low_count', 1);
-        $this->get('/espace/afree_reports/tableau-de-bord?'.$screen)->assertOk()->assertSee('25 000');
+        $this->get('/espace/afree_reports/tableau-de-bord?'.$screen)->assertOk()
+            ->assertViewHas('data', fn (array $data): bool => $data['values']['remaining_total'] === 25000)
+            ->assertSeeText("25\u{202F}000 XAF");
 
         $this->travelTo(now()->addDays(40));
         $events = app(DetectOverdueInvoicesService::class)->handle($org);

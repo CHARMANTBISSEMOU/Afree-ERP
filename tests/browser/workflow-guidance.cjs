@@ -42,6 +42,17 @@ assert.equal(process.env.ERP_DISPOSABLE_DB, '1');
       const installed = await page.request.post('/modules/' + id + '/installer', { form: { _token: await csrf() }, maxRedirects: 0 });
       assert.match(installed.headers().location ?? '', /\/prete$/, id);
     }
+    const dashboard = '/espace/afree_reports/tableau-de-bord';
+    if (process.env.ERP_CHECK_DASHBOARD === '1') {
+      const installed = await page.request.post('/modules/afree_reports/installer', { form: { _token: await csrf() }, maxRedirects: 0 });
+      assert.match(installed.headers().location ?? '', /\/prete$/);
+      const empty = await page.goto(dashboard);
+      assert.equal(empty.status(), 200);
+      await page.getByRole('heading', { name: 'Tableau de bord', exact: true }).waitFor();
+      assert.equal(await page.locator('[data-pilot-bar]').count(), 0);
+      assert.match(await page.locator('[data-pilot-kpi="invoiced_total"]').innerText(), /0\s+(FCFA|XAF)/);
+      await page.getByText('Aucune activité sur cette période').first().waitFor();
+    }
     await json('/api/v1/org/profile', {
       raison_sociale: 'Dorf Super', numero_identification: 'NIU-DORF', adresse: 'Rue de la Recette',
       ville: 'Douala', pays: 'Cameroun', devise: 'XAF',
@@ -159,6 +170,34 @@ assert.equal(process.env.ERP_DISPOSABLE_DB, '1');
     await visible('Aucun paiement supplémentaire n’est attendu');
     assert.equal(await page.getByRole('region', { name: 'État et prochaine étape' })
       .getByRole('link', { name: 'Enregistrer un paiement', exact: true }).count(), 0);
+    if (process.env.ERP_CHECK_DASHBOARD === '1') {
+      const ready = await page.goto(dashboard);
+      assert.equal(ready.status(), 200);
+      const finance = page.locator('[data-pilot-chart="finance"]');
+      assert.equal(await finance.locator('[data-pilot-bar="invoiced"]').count(), 1);
+      assert.equal(await finance.locator('[data-pilot-bar="received"]').count(), 1);
+      assert.equal(await page.locator('[data-pilot-chart="orders"] [data-pilot-bar]').count(), 1);
+      assert.match(await page.locator('[data-pilot-kpi="invoiced_total"]').innerText(), /50\s+000/);
+      assert.match(await page.locator('[data-pilot-kpi="paid_total"]').innerText(), /50\s+000/);
+      assert.match(await page.locator('[data-pilot-kpi="remaining_total"]').innerText(), /0\s+(FCFA|XAF)/);
+      assert.equal(await page.getByRole('meter', { name: 'Part encaissée' }).getAttribute('aria-valuenow'), '100');
+      await finance.locator('summary').click();
+      await finance.getByRole('table').waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      await finance.locator('summary').click();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: '/tmp/afree-pilotage-' + (process.env.ERP_MOBILE === '1' ? '412' : '1280') + '.png', fullPage: true });
+      await link('7 jours').click();
+      await page.waitForURL(/date_from=/);
+      assert.equal(await page.locator('[data-pilot-chart="finance"] [data-pilot-bar]').count(), 2);
+      await page.getByText('Dates, devise et fuseau', {exact:true}).click();
+      await page.getByLabel('Devise', {exact:true}).selectOption('EUR');
+      await button('Appliquer').click();
+      await page.waitForURL(/currency=EUR/);
+      assert.equal(await page.locator('[data-pilot-chart="finance"] [data-pilot-bar]').count(), 0);
+      await page.getByText('Aucune activité sur cette période').first().waitFor();
+      console.log('Pilotage : sources réelles, 50 000 facturés et encaissés, ventilation, filtres et tableaux vérifiés.');
+    }
     assert.deepEqual(errors, []);
     console.log('Navigateur : réceptions 8 + 4, devis → commande → bon → facture → règlements de 20 000 et 30 000 FCFA.');
   } finally {
