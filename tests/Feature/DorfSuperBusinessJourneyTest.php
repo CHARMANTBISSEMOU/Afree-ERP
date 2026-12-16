@@ -172,6 +172,28 @@ final class DorfSuperBusinessJourneyTest extends TestCase
             ->assertJsonPath('data.values.invoiced_total', 75000)
             ->assertJsonPath('data.values.paid_total', 50000)
             ->assertJsonPath('data.values.remaining_total', 20000);
+
+        $count = $this->postJson('/api/v1/inventory/adjustments', [
+            'warehouse_id' => $warehouse, 'reason' => 'Inventaire Dorf Super',
+        ])->assertCreated();
+        $adjustmentId = $count->json('id');
+        $adjustmentUrl = route('inventory.adjustments.show', $adjustmentId);
+        $this->post(route('inventory.adjustments.lines.store', $adjustmentId), [
+            'product_id' => $product, 'counted_qty' => '83', 'reason' => 'Deux sacs endommagés',
+        ])->assertRedirect($adjustmentUrl)->assertSessionHasNoErrors();
+        $this->assertStock($org, $product, $warehouse, 85, 0);
+        foreach ([1, 2] as $attempt) {
+            $this->post(route('inventory.adjustments.validate', $adjustmentId))
+                ->assertRedirect($adjustmentUrl)->assertSessionHasNoErrors();
+        }
+        $this->assertStock($org, $product, $warehouse, 83, 0);
+        $this->assertDatabaseCount('inventory_movements', 5);
+        $this->assertDatabaseCount('reporting_fact_stock_movements', 5);
+        $this->assertDatabaseHas('inventory_movements', [
+            'organization_id' => $org, 'type' => 'adjustment_out',
+            'source_reference' => $count->json('reference'), 'quantity' => 2, 'reason' => 'Deux sacs endommagés',
+        ]);
+
     }
 
     private function assertStock(string $org, string $product, string $warehouse, int $physical, int $reserved): void

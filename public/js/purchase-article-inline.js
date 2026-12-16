@@ -1,14 +1,22 @@
 (() => {
+    const orderSubmit = document.querySelector('[data-purchase-submit]');
+    const noArticles = document.querySelector('[data-purchase-no-articles]');
+    const supplierSelect = document.getElementById('supplier_id');
+    supplierSelect?.addEventListener('workflow:partner-created', () => {
+        orderSubmit.dataset.hasSupplier = 'yes';
+        orderSubmit.disabled = !noArticles.hidden;
+        const message = document.querySelector('[data-purchase-no-supplier]');
+        if (message) message.hidden = true;
+    });
+
     const dialog = document.getElementById('purchase-new-article');
     if (!dialog || typeof dialog.showModal !== 'function') return;
-
     const form = dialog.querySelector('form');
     const unitSelect = form.elements.unit_id;
     const submit = form.querySelector('[type="submit"]');
     const cancel = dialog.querySelector('[data-purchase-cancel-article]');
     const error = dialog.querySelector('[data-purchase-article-error]');
     const unitNotice = dialog.querySelector('[data-purchase-unit-notice]');
-    const orderSubmit = document.querySelector('[data-purchase-submit]');
     const orderNotice = document.querySelector('[data-purchase-article-notice]');
     let target;
     let unitsRequest;
@@ -39,18 +47,22 @@
     }
 
     async function prepareUnits() {
+        const request = unitsRequest ??= fetchUnits();
         try {
-            unitsRequest ??= fetchUnits();
-            const options = await unitsRequest;
+            const options = await request;
+            if (request !== unitsRequest || !dialog.open) return;
+            const selected = unitSelect.value;
             unitSelect.replaceChildren(new Option('Choisir une unité', ''));
-            for (const unit of options) unitSelect.add(new Option(unit.text, unit.id));
+            for (const unit of options) unitSelect.add(new Option(unit.text, unit.id, false, unit.id === selected));
             unitNotice.textContent = options.length === 0
                 ? 'Aucune unité disponible. Ajoutez une unité dans les paramètres du Catalogue, puis rouvrez cette fenêtre.'
                 : '';
             if (!options.length) unitsRequest = null;
             submit.disabled = options.length === 0;
         } catch {
+            if (request !== unitsRequest) return;
             unitsRequest = null;
+            if (!dialog.open) return;
             unitSelect.replaceChildren(new Option('Unités indisponibles', ''));
             unitNotice.textContent = 'Impossible de charger les unités. Fermez puis rouvrez cette fenêtre pour réessayer.';
             submit.disabled = true;
@@ -69,6 +81,11 @@
         });
     }
 
+    dialog.querySelector('[data-purchase-refresh-units]')?.addEventListener('click', () => {
+        if (saving) return;
+        unitsRequest = null;
+        prepareUnits();
+    });
     cancel.addEventListener('click', () => dialog.close());
     dialog.addEventListener('cancel', (event) => {
         if (saving) event.preventDefault();

@@ -98,15 +98,34 @@ final class PurchaseOrderController
         }
 
         $actor = (int) $request->user()->id;
+        $active = app(ModuleLifecycle::class)->activeModuleIds($org);
         $canCreateProduct = Route::has(['catalog.api.products.store', 'catalog.api.resources.index'])
+            && in_array('afree_catalog', $active, true)
             && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_catalog'))
             && $this->gate->allows($actor, $org, 'catalog.product.read')
             && $this->gate->allows($actor, $org, 'catalog.product.create');
 
+        $canCreateSupplier = Route::has(['partners.suppliers.create', 'partners.suppliers.store'])
+            && in_array('afree_partners', $active, true)
+            && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_partners'))
+            && $this->gate->allows($actor, $org, 'partners.supplier.create');
+        $supplierChoices = collect($partners->search($org, '', 'supplier', 100))->keyBy('id');
+        $previousSupplier = $request->old('supplier_id');
+        if (is_string($previousSupplier) && Str::isUuid($previousSupplier) && ! $supplierChoices->has($previousSupplier)) {
+            $supplier = app(\Afree\Partners\Contracts\Services\SupplierQuery::class)->findById($org, $previousSupplier);
+            if ($supplier?->status === \Afree\Partners\Contracts\Dto\PartnerStatus::Active) {
+                $supplierChoices->put($previousSupplier, $supplier);
+            }
+        }
+
         return view('purchase::orders.create', [
-            'suppliers' => $partners->search($org, '', 'supplier', 100),
+            'suppliers' => $supplierChoices->values()->all(),
             'products' => array_values($productsById),
             'canCreateProduct' => $canCreateProduct,
+            'canCreateSupplier' => $canCreateSupplier,
+            'catalogUnitSettings' => $canCreateProduct && Route::has('catalog.settings.index')
+                && $this->gate->allows($actor, $org, 'catalog.unit.manage')
+                ? route('catalog.settings.index', ['resource' => 'units']) : null,
         ]);
     }
 

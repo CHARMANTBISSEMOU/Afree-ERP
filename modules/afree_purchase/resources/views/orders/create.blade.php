@@ -8,11 +8,11 @@
         </div>
     @endif
     @if ($suppliers === [])
-        <div class="alert alert-warning">
+        <div class="alert alert-warning" data-purchase-no-supplier>
             @if ($products === [])
                 Il faut au moins un fournisseur actif et un article actif pour créer une commande.
             @endif
-            Enregistrez le fournisseur dans Partenaires.
+            {{ $canCreateSupplier ? "Créez le fournisseur depuis ce formulaire." : "Demandez à une personne autorisée d’enregistrer le fournisseur dans Partenaires." }}
         </div>
     @endif
     <div class="alert alert-warning" data-purchase-no-articles @if ($products !== []) hidden @endif>
@@ -25,6 +25,10 @@
     <form method="post" action="{{ route('purchase.orders.store') }}">@csrf
         <div class="mb-3">
             <label for="supplier_id">Fournisseur</label>
+            @if($canCreateSupplier)
+                <a id="purchase-new-supplier-link" class="btn btn-outline-primary btn-sm" aria-haspopup="dialog" href="{{ route('partners.suppliers.create') }}" target="_blank" rel="noopener">Créer un fournisseur</a>
+            @endif
+            <p id="purchase-supplier-notice" role="status"></p>
             <select required class="form-select" id="supplier_id" name="supplier_id">
                 <option value="">Choisir</option>
                 @foreach ($suppliers as $supplier)<option value="{{ $supplier->id }}" @selected(old('supplier_id') === $supplier->id)>{{ $supplier->name }}</option>@endforeach
@@ -73,6 +77,14 @@
         <a class="btn btn-link" href="{{ route('purchase.orders.index') }}">Retour</a>
     </form>
 
+    @if($canCreateSupplier)
+        @include('afree::workflows.quick-partner', [
+            'dialogId' => 'purchase-supplier-dialog', 'selectId' => 'supplier_id', 'launcherId' => 'purchase-new-supplier-link',
+            'storeUrl' => route('partners.suppliers.store'), 'roleField' => 'is_supplier',
+            'title' => 'Créer un fournisseur sans quitter l’achat', 'statusId' => 'purchase-supplier-notice',
+            'success' => 'Fournisseur créé et sélectionné dans la commande.',
+        ])
+    @endif
     @if ($canCreateProduct)
         <dialog class="border rounded p-4" id="purchase-new-article" aria-labelledby="purchase-new-article-title"
             data-products-url="{{ route('catalog.api.products.store') }}"
@@ -91,10 +103,16 @@
                     <select class="form-select" name="unit_id" required><option value="">Chargement des unités…</option></select>
                 </label>
                 <p data-purchase-unit-notice role="status"></p>
+                @if($catalogUnitSettings)
+                    <p><a href="{{ $catalogUnitSettings }}" target="_blank" rel="noopener">Gérer les unités du Catalogue</a>
+                        <button type="button" class="btn btn-link" data-purchase-refresh-units>Actualiser les unités</button></p>
+                @endif
                 <button type="submit" class="btn btn-primary" disabled>Créer et sélectionner</button>
                 <button type="button" class="btn btn-link" data-purchase-cancel-article>Annuler</button>
             </form>
         </dialog>
+    @endif
+    @if($canCreateProduct || $canCreateSupplier)
         <script defer src="{{ asset('js/purchase-article-inline.js') }}"></script>
     @endif
 </main>
