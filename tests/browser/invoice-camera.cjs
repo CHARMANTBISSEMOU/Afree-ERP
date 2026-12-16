@@ -9,6 +9,7 @@ assert.equal(url.hostname, '127.0.0.1');
 assert.equal(process.env.ERP_DISPOSABLE_DB, '1');
 
 const barcode = '4006381333931';
+const newBarcode = '4006381333948';
 const qr = 'https://catalogue.example.invalid/DORF-RIZ';
 const base = { executablePath: process.env.ERP_CHROMIUM || undefined };
 const viewport = { width: process.env.ERP_MOBILE === '1' ? 412 : 1280, height: 820 };
@@ -24,12 +25,12 @@ function y4m(directory, type, dark) {
     Buffer.from('FRAME\n'), luminance, chroma]));
   return out;
 }
-function eanPattern() {
+function eanPattern(value = barcode) {
   const l = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
   const g = ['0100111','0110011','0011011','0100001','0011101','0111001','0000101','0010001','0001001','0010111'];
   const r = l.map(bits => bits.replace(/./g, b => b === '0' ? '1' : '0'));
-  const left = [...barcode.slice(1, 7)].map((n, i) => ('LGLLGG'[i] === 'L' ? l : g)[Number(n)]).join('');
-  return '101' + left + '01010' + [...barcode.slice(7)].map(n => r[Number(n)]).join('') + '101';
+  const left = [...value.slice(1, 7)].map((n, i) => ('LGLLGG'[i] === 'L' ? l : g)[Number(n)]).join('');
+  return '101' + left + '01010' + [...value.slice(7)].map(n => r[Number(n)]).join('') + '101';
 }
 
 (async () => {
@@ -82,9 +83,14 @@ function eanPattern() {
     setupBrowser = null;
 
     const pattern = eanPattern();
+    const newPattern = eanPattern(newBarcode);
     const feeds = [
       ['EAN', y4m(directory, 'ean', (x,y) => y >= 150 && y < 330 && pattern[Math.floor((x - 82) / 5)] === '1'), 'Riz EAN', barcode],
+      ['EAN-DECENTRE', y4m(directory, 'ean-decentre', (x,y) => y >= 55 && y < 105 && pattern[Math.floor((x - 126) / 4)] === '1'), 'Riz EAN', barcode],
+      ['EAN-ROTATION', y4m(directory, 'ean-rotation', (x,y) => x >= 245 && x < 395 && pattern[Math.floor((y - 96) / 3)] === '1'), 'Riz EAN', barcode],
       ['QR', y4m(directory, 'qr', (x,y) => qrPixels[y*width+x] === 1), 'Riz QR', qr],
+      ['CATALOGUE', y4m(directory, 'nouveau-produit', (x,y) => y >= 55 && y < 105 && newPattern[Math.floor((x - 126) / 4)] === '1'), null, newBarcode],
+      ['RECHERCHE', path.join(directory, 'ean.y4m'), null, barcode],
       ['FERMER', y4m(directory, 'blank', () => false), null, null],
       ['EXPIRER', path.join(directory, 'blank.y4m'), null, null],
       ['QUITTER', path.join(directory, 'blank.y4m'), null, null],
@@ -121,15 +127,41 @@ function eanPattern() {
         page.on('pageerror', e => errors.push(e.message));
         const requests = [];
         page.on('request', r => { if (r.url().includes('code=') && r.url().includes('creer-facture')) requests.push(r); });
-        await page.goto('/espace/afree_billing/creer-facture');
+        const catalog = type === 'CATALOGUE' || type === 'RECHERCHE';
+        await page.goto(type === 'CATALOGUE' ? '/espace/afree_catalog/nouveau-produit'
+          : (type === 'RECHERCHE' ? '/espace/afree_catalog/produits' : '/espace/afree_billing/creer-facture'));
         const scanner = page.locator(tracked);
         const start = scanner.getByRole('button', { name: 'Scanner avec la caméra' });
         await start.waitFor();
         assert.equal(await scanner.locator('input').count(), 0);
         assert.equal(await page.evaluate(() => window.cameraTest.calls), 0);
         await start.click();
-        if (article) {
-          await scanner.locator('[data-invoice-scan-status]').getByText(article + ' ajouté à la facture.').waitFor();
+        if (type === 'CATALOGUE') {
+          const codeField = page.locator('#catalog-create-barcode');
+          await scanner.locator('[data-invoice-scan-status]').getByText('Code-barres renseigné.', { exact: false }).waitFor();
+          assert.equal(await codeField.inputValue(), newBarcode);
+          assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['ended']);
+          assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), false);
+          await codeField.press('Enter');
+          assert.match(page.url(), /nouveau-produit$/);
+          await page.locator('#catalog-item-form input[name="name"]').fill('Article scanné');
+          await page.locator('#catalog-item-form [name="unit_id"]').selectOption(unit.id);
+          await page.locator('#catalog-item-form').getByRole('button', { name: 'Enregistrer', exact: true }).click();
+          await page.getByRole('heading', { name: 'Article scanné' }).waitFor();
+          assert.equal(await page.getByText(newBarcode, { exact: true }).count(), 1);
+        } else if (type === 'RECHERCHE') {
+          await page.waitForURL(url => url.searchParams.get('barcode') === barcode);
+          assert.equal(await page.getByText('Riz EAN', { exact: true }).count(), 1);
+          assert.equal(await page.getByText('Riz QR', { exact: true }).count(), 0);
+        } else if (article) {
+          try {
+            await scanner.locator('[data-invoice-scan-status]').getByText(article + ' ajouté à la facture.').waitFor();
+          } catch (error) {
+            console.error(type, await scanner.locator('[data-invoice-scan-status]').textContent(),
+              await scanner.locator('[data-invoice-scan-dialog-status]').textContent(),
+              await page.evaluate(() => [window.cameraTest.calls, window.cameraTest.tracks.length]), errors);
+            throw error;
+          }
           assert.equal(await page.evaluate(() => window.cameraTest.products[0].name), article);
           assert.equal(await page.evaluate(() => window.cameraTest.products.length), 1);
           assert.equal(await page.locator('[data-pos-cart] li').count(), 1);
@@ -154,9 +186,11 @@ function eanPattern() {
           assert.equal(requests.length, 0);
           assert.equal(await page.evaluate(() => window.cameraTest.products.length), 0);
         }
-        assert.equal(await page.evaluate(() => window.cameraTest.calls), 1);
-        assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['ended']);
-        assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), false);
+        if (!catalog) {
+          assert.equal(await page.evaluate(() => window.cameraTest.calls), 1);
+          assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['ended']);
+        }
+        if (!catalog) assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), false);
         assert.deepEqual(errors, []);
         console.log(type + ' : flux caméra réel, ouverture explicite et libération vérifiées.');
       } finally { await browser.close(); }
