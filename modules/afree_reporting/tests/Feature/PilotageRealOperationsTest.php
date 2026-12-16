@@ -6,13 +6,10 @@ namespace Afree\Reporting\Tests\Feature;
 
 use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
-use Afree\Billing\Application\CreditNote\IssueCreditNote;
 use Afree\Billing\Application\Payment\DetectOverdueInvoicesService;
-use Afree\Billing\Contracts\Events\CreditNoteIssued;
 use Afree\Reporting\Application\Report\ReportDataSource;
 use Afree\Reporting\Domain\Report\ReportCode;
 use Afree\Reporting\Domain\Report\ReportFilter;
-use Afree\Sales\Contracts\Events\OrderValidated;
 use Afree\Inventory\Tests\Support\InventoryTestHelpers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +34,7 @@ final class PilotageRealOperationsTest extends TestCase
             'sales.quote.accept', 'sales.quote.reject', 'sales.order.create', 'sales.order.read',
             'sales.order.validate', 'sales.delivery.create',
             ModuleLifecycle::permission('afree_billing'), 'billing.invoice.issue', 'billing.invoice.read',
-            'billing.payment.create', 'billing.payment.read',
+            'billing.payment.create', 'billing.payment.read', 'billing.creditnote.create',
             ModuleLifecycle::permission('afree_reports'), 'reporting.report.run', 'reporting.export.run', 'reporting.dashboard.read', 'reporting.kpi.read',
         ];
         $this->loginWithPermissions($org, $permissions);
@@ -57,10 +54,19 @@ final class PilotageRealOperationsTest extends TestCase
             'kind' => 'company', 'name' => 'École des Acacias', 'is_customer' => true,
             'is_supplier' => false, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
         ]);
-        DB::table('inventory_stock_levels')->insert([
-            'id' => (string) Str::uuid(), 'organization_id' => $org, 'product_id' => $product,
-            'warehouse_id' => $warehouse, 'physical_qty' => '39.000', 'reserved_qty' => '0.000',
-            'product_archived' => false, 'created_at' => now(), 'updated_at' => now(),
+        $initialStock = [
+            'type' => 'receipt', 'quantity' => '39', 'product_id' => $product,
+            'warehouse_id' => $warehouse, 'reason' => 'Stock initial de la recette',
+        ];
+        foreach ([1, 2] as $replay) {
+            $this->postJson('/api/v1/inventory/movements', $initialStock, ['Idempotency-Key' => 'pilotage-stock-initial'])
+                ->assertCreated();
+        }
+        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('reporting_fact_stock_movements', 1);
+        $this->assertDatabaseHas('reporting_fact_stock_movements', [
+            'organization_id' => $org, 'item_id' => $product, 'warehouse_id' => $warehouse,
+            'movement_type' => 'receipt', 'quantity' => 39,
         ]);
 
         // Configure the warehouse threshold before any reservation; Pilotage's
@@ -70,7 +76,7 @@ final class PilotageRealOperationsTest extends TestCase
         ])->assertOk();
         $this->assertDatabaseCount('reporting_alerts', 0);
 
-        // Les clients, produits et stocks de départ sont des fixtures. Toutes
+        // Les clients et produits de départ sont des fixtures. Toutes
         // les écritures du parcours commercial passent ensuite par les routes réelles.
         $this->get(route('sales.quotes.index'))->assertOk();
         $this->post(route('sales.quotes.store'), [
@@ -94,7 +100,6 @@ final class PilotageRealOperationsTest extends TestCase
         $this->assertDatabaseHas('inventory_stock_levels', [
             'organization_id' => $org, 'product_id' => $product, 'physical_qty' => 39, 'reserved_qty' => 30,
         ]);
-        event(new OrderValidated($org, $order->id, $order->id, $customer));
         $this->assertDatabaseHas('reporting_fact_sales', ['order_id' => $order->id, 'amount' => 75000]);
         $this->assertDatabaseCount('reporting_fact_sales', 1);
         $line = DB::table('sales_order_lines')->where('order_id', $order->id)->sole();
@@ -111,7 +116,8 @@ final class PilotageRealOperationsTest extends TestCase
         $this->assertDatabaseHas('inventory_stock_levels', [
             'organization_id' => $org, 'product_id' => $product, 'physical_qty' => 19, 'reserved_qty' => 10,
         ]);
-        $this->assertDatabaseCount('inventory_movements', 1);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseCount('reporting_fact_stock_movements', 2);
         $this->assertDatabaseCount('reporting_alerts', 1);
         $this->assertDatabaseHas('reporting_alerts', [
             'organization_id' => $org, 'rule_code' => 'low_stock', 'status' => 'open',
@@ -145,8 +151,11 @@ final class PilotageRealOperationsTest extends TestCase
         ]);
         $source = app(ReportDataSource::class);
         $this->assertSame(30000, $source->build(ReportCode::InvoicesPayments, $org, $filter)->summary['remaining_total']);
-        $credit = app(IssueCreditNote::class)->handle($org, $invoice->id, 5000, 'Retour de cahiers', 'avoir-pilotage')['credit_note'];
-        event(new CreditNoteIssued($org, 'replay-test', $credit->id, $credit->number, $invoice->id, 5000, 'XAF'));
+        $creditUrl = route('billing.api.invoices.credit-notes.store', ['invoice' => $invoice->id]);
+        $creditPayload = ['amount' => 5000, 'reason' => 'Retour de cahiers', 'idempotency_key' => 'avoir-pilotage'];
+        $creditId = $this->postJson($creditUrl, $creditPayload)->assertCreated()->json('data.id');
+        $this->postJson($creditUrl, $creditPayload)->assertOk()
+            ->assertJsonPath('replayed', true)->assertJsonPath('data.id', $creditId);
         $this->assertDatabaseCount('reporting_fact_credits', 1);
         $this->assertDatabaseCount('reporting_fact_payments', 1);
         $this->assertSame(25000, $invoice->fresh()->computedBalanceAmount());
@@ -187,6 +196,13 @@ final class PilotageRealOperationsTest extends TestCase
             $this->postJson('/api/v1/inventory/movements', $movement, ['Idempotency-Key' => 'pilotage-baisse-stock'])->assertCreated();
         }
 
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('reporting_fact_stock_movements', 3);
+        $this->assertDatabaseHas('reporting_fact_stock_movements', [
+            'organization_id' => $org, 'item_id' => $product, 'warehouse_id' => $warehouse,
+            'movement_type' => 'issue', 'quantity' => 1,
+        ]);
+
         $screen = http_build_query($filter->toArray());
         $this->getJson('/api/v1/reporting/kpis?'.$screen)->assertOk()
             ->assertJsonPath('data.values.invoiced_total', 50000)
@@ -210,5 +226,19 @@ final class PilotageRealOperationsTest extends TestCase
         $this->assertSame(1, DB::table('reporting_alerts')->where('rule_code', 'overdue_invoice')->count());
         $this->assertDatabaseHas('reporting_alerts', ['source_id' => $invoice->id, 'status' => 'closed']);
         $this->travelBack();
+
+        $other = $this->createOrganization(activateCatalog: false, activateInventory: false);
+        $this->setModuleState($other, 'afree_reports', 'active');
+        $this->loginWithPermissions($other, $permissions, includeCatalog: false);
+        $this->getJson('/api/v1/reporting/kpis?'.$screen)->assertOk()
+            ->assertJsonPath('data.sources.sales.state', 'unavailable')
+            ->assertJsonPath('data.sources.invoices.state', 'unavailable')
+            ->assertJsonPath('data.sources.stock.state', 'unavailable')
+            ->assertJsonPath('data.values.orders_count', null)
+            ->assertJsonPath('data.values.remaining_total', null)
+            ->assertJsonPath('data.values.stock_low_count', null);
+        $this->get('/espace/afree_reports/tableau-de-bord?'.$screen)
+            ->assertOk()->assertSee('Données indisponibles')->assertDontSee('25 000');
+
     }
 }
