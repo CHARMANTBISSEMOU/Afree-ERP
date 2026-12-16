@@ -79,8 +79,8 @@ final class InventoryCsv
                     throw new InvalidArgumentException('Le fichier ne doit pas dépasser 500 comptages.');
                 }
                 [$sku, $quantity, $reason] = $this->parseLine($raw, $separator, $line);
-                if ($sku === '' || mb_strlen($sku) > 80 || $quantity === '' || mb_strlen($reason) > 255) {
-                    throw new InvalidArgumentException("Ligne {$line} : référence et quantité requises ; motif limité à 255 caractères.");
+                if ($sku === '' || mb_strlen($sku) > 80 || $quantity === '' || mb_strlen($quantity) > 20 || mb_strlen($reason) > 255) {
+                    throw new InvalidArgumentException("Ligne {$line} : référence et quantité requises ; quantité limitée à 20 caractères, motif à 255.");
                 }
                 $rows[] = [$line, $sku, str_replace(',', '.', $quantity), $reason === '' ? null : $reason];
             }
