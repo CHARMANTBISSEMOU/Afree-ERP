@@ -182,10 +182,24 @@ final class ImportApiTest extends TestCase
         $this->importer();
 
         $this->upload("Alpha;oui;non\n", [], "name;is_customer\n")->assertUnprocessable()->assertJsonPath('status', 422)->assertJsonStructure(['errors' => ['file']]);
-        $this->upload(str_repeat("A;company;oui;non;;;\n", 1001))->assertUnprocessable();
 
         $this->assertSame(0, PartnerImport::query()->count());
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_preview_accepts_more_than_1000_rows_without_creating_partners(): void
+    {
+        $this->importer();
+        $rows = '';
+        for ($index = 1; $index <= 1001; $index++) {
+            $rows .= "Client $index;company;oui;non;REF-$index;;\n";
+        }
+
+        $this->upload($rows, ['dry_run' => 1])->assertOk()
+            ->assertJsonPath('data.status', 'previewed')
+            ->assertJsonPath('data.total_rows', 1001);
+
+        $this->assertSame(0, Partner::query()->count());
     }
 
     public function test_missing_file_answers_422(): void
