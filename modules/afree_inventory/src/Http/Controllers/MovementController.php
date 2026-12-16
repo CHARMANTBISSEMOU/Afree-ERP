@@ -141,9 +141,13 @@ final class MovementController
     public function history(Request $request): View
     {
         $org = $this->authorize($request, 'inventory.stock.read');
-        $filters = $request->validate($this->historyRules());
+        $filters = $request->validate($this->historyRules() + ['movement_id' => 'nullable|uuid']);
 
-        $movements = $this->historyQuery($org, $filters)->paginate(25)->withQueryString();
+        $query = $this->historyQuery($org, $filters);
+        if (!empty($filters['movement_id'])) {
+            $query->whereKey($filters['movement_id']);
+        }
+        $movements = $query->paginate(25)->withQueryString();
 
         $warehouseNames = [];
         foreach ($this->warehouses->list($org, activeOnly: false) as $warehouse) {

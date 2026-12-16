@@ -87,4 +87,69 @@ final class PurchaseInventoryReceiptTest extends TestCase
             ->assertJsonPath('data.lines.0.remaining_qty', '0.000');
         $this->assertSame('10.000', $stock->getWarehouseLevel($org, $product, $warehouse)?->physicalQuantity);
     }
+
+    public function test_web_receipt_returns_to_order_and_links_to_the_exact_authorized_stock_movement(): void
+    {
+        $org = $this->createOrganization();
+        $this->setModuleState($org, 'afree_inventory', 'active');
+        $supplier = $this->createSupplier($org);
+        $product = $this->createProduct($org);
+        $stockPermissions = [ModuleLifecycle::permission('afree_inventory'), 'inventory.stock.read'];
+        $purchasePermissions = ['purchase.order.read', 'purchase.order.create', 'purchase.order.submit', 'purchase.receipt.create'];
+
+        $this->actingAsWithPermissions($org, [...$stockPermissions, ...$purchasePermissions, 'inventory.warehouse.manage']);
+        $warehouse = $this->postJson('/api/v1/inventory/warehouses', [
+            'code' => 'MAIN', 'name' => 'Entrepôt principal', 'is_default' => true,
+        ])->assertCreated()->json('data.id');
+        $order = $this->postJson('/api/v1/purchase/orders', [
+            'supplier_id' => $supplier,
+            'lines' => [['product_id' => $product, 'ordered_qty' => '10', 'negotiated_unit_price' => '1000']],
+        ])->assertCreated();
+        $orderId = $order->json('data.id');
+        $apiUrl = '/api/v1/purchase/orders/'.$orderId;
+        $orderUrl = route('purchase.orders.show', $orderId);
+        $receiptUrl = route('purchase.orders.receipts.store', $orderId);
+        $this->postJson($apiUrl.'/submit')->assertOk();
+        $this->get($orderUrl)->assertOk()->assertSee('Valider la réception et mettre à jour le stock');
+
+        $payload = [
+            'warehouse_id' => $warehouse,
+            'idempotency_key' => 'web-receipt-partial',
+            'lines' => [['purchase_order_line_id' => $order->json('data.lines.0.id'), 'quantity' => '4']],
+        ];
+        $this->post($receiptUrl, $payload)->assertRedirect($orderUrl)
+            ->assertSessionHas('purchase_receipt_notice', 'Réception enregistrée et stock mis à jour.');
+        $this->post($receiptUrl, $payload)->assertRedirect($orderUrl)
+            ->assertSessionHas('purchase_receipt_notice', 'Cette réception était déjà enregistrée. Aucun mouvement de stock supplémentaire n’a été créé.');
+        $list = $this->getJson('/api/v1/inventory/movements?warehouse_id='.$warehouse)
+            ->assertOk()->assertJsonCount(1, 'data');
+        $movementUrl = route('inventory.movements.index', ['movement_id' => $list->json('data.0.id')]);
+
+        $this->post($receiptUrl, array_replace($payload, [
+            'idempotency_key' => 'web-receipt-final',
+            'lines' => [['purchase_order_line_id' => $order->json('data.lines.0.id'), 'quantity' => '6']],
+        ]))->assertRedirect($orderUrl);
+        $this->get($orderUrl)->assertOk()->assertSee('Voir le mouvement de stock')->assertSee($movementUrl);
+        $this->get($movementUrl)->assertOk()->assertSee('Affichage d’un mouvement précis')
+            ->assertSee('<strong>+4</strong>', false)->assertDontSee('<strong>+6</strong>', false);
+
+        $this->setModuleState($org, 'afree_inventory', 'inactive');
+        $this->get($orderUrl)->assertOk()->assertDontSee('Voir le mouvement de stock');
+        $this->get($movementUrl)->assertNotFound();
+        $this->setModuleState($org, 'afree_inventory', 'active');
+
+        $this->actingAsWithPermissions($org, $purchasePermissions);
+        $this->get($orderUrl)->assertOk()->assertDontSee('Voir le mouvement de stock');
+        $this->get($movementUrl)->assertForbidden();
+
+        $this->actingAsWithPermissions($org, ['purchase.receipt.create']);
+        $this->post($receiptUrl, $payload)->assertRedirect(route('purchase.receipts.index'))
+            ->assertSessionHas('purchase_receipt_notice');
+        $this->get(route('purchase.receipts.index'))->assertOk()->assertSee('Cette réception était déjà enregistrée.');
+
+        $other = $this->createOrganization();
+        $this->setModuleState($other, 'afree_inventory', 'active');
+        $this->actingAsWithPermissions($other, $stockPermissions);
+        $this->get($movementUrl)->assertOk()->assertSee('Aucun mouvement')->assertDontSee('<strong>+4</strong>', false);
+    }
 }

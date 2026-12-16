@@ -58,7 +58,15 @@ final class PurchaseReceiptController
             ], $status);
         }
 
-        return redirect()->route('purchase.orders.index');
+        $notice = $result['replayed']
+            ? 'Cette réception était déjà enregistrée. Aucun mouvement de stock supplémentaire n’a été créé.'
+            : 'Réception enregistrée et stock mis à jour.';
+
+        if ($this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.read')) {
+            return redirect()->route('purchase.orders.show', $order)->with('purchase_receipt_notice', $notice);
+        }
+
+        return redirect()->route('purchase.receipts.index')->with('purchase_receipt_notice', $notice);
     }
 
     /** @return array<string, mixed> */

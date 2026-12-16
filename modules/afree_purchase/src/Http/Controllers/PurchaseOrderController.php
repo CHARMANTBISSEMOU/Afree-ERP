@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Purchase\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Purchase\Application\PurchaseOrderService;
 use Afree\Purchase\Domain\MoneyCalculator;
 use Afree\Purchase\Domain\PurchaseDomainException;
@@ -20,6 +21,7 @@ use Afree\Inventory\Contracts\Services\StockQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\View\View;
 
@@ -144,8 +146,18 @@ final class PurchaseOrderController
         $warehouses = $container->bound(StockQuery::class)
             ? $container->make(StockQuery::class)->listWarehouses($this->org($request))
             : [];
+        $org = $this->org($request);
+        $actor = (int) $request->user()->id;
+        $activeModules = $container->make(ModuleLifecycle::class)->activeModuleIds($org);
+        $canViewStockMovements = Route::has('inventory.movements.index')
+            && in_array('afree_inventory', $activeModules, true)
+            && in_array('afree_catalog', $activeModules, true)
+            && $this->gate->allowsAny($actor, $org, ModuleLifecycle::permission('afree_inventory'), ModuleLifecycle::permission('afree_stock'))
+            && $this->gate->allows($actor, $org, 'inventory.stock.read');
+
         return view('purchase::orders.show', [
             'order' => $record,
+            'canViewStockMovements' => $canViewStockMovements,
             'warehouses' => $warehouses,
             'canSubmit' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.submit'),
             'canApprove' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.approve'),

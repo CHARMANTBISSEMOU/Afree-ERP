@@ -6,7 +6,7 @@ Module 6 d'Afree-ERP : commandes fournisseurs, approbation par seuils, et récep
 
 - **Commandes fournisseurs** : liste filtrable par fournisseur, état et dates, création d'un brouillon à partir des fournisseurs actifs de Partenaires et des articles actifs du Catalogue, puis consultation du détail et de l'historique.
 - **Approbations** : file des commandes en attente. L'auteur ne peut pas approuver sa commande; les approbateurs requis sont distincts. Un montant égal au seuil minimum correspond à la règle.
-- **Réceptions** : file des commandes ouvertes ou partiellement reçues. Les quantités dépassant le reste sont refusées. L'enregistrement d'une réception et son mouvement de stock sont exécutés dans la même transaction; la clé d'idempotence protège les rejouements.
+- **Réceptions** : file des commandes ouvertes ou partiellement reçues. Les quantités dépassant le reste sont refusées. L'enregistrement d'une réception et son mouvement de stock sont exécutés dans la même transaction; la clé d'idempotence protège les rejouements. Après validation à l'écran, la fiche de commande détaille chaque réception et son lien vers le mouvement exact, si l'utilisateur a accès aux Stocks.
 - **Règles d'approbation** : création, activation et désactivation de seuils par organisation.
 
 Les informations fournisseur et article sont obtenues par les contrats publics de Partenaires et Catalogue. Achats ne copie pas leurs référentiels et ne crée pas de clés étrangères vers leurs tables. Le rattachement au stock utilise le contrat public de Stock lorsqu'il est actif. Aucun flux vers Ventes ni facture fournisseur n'est créé par ce module.
