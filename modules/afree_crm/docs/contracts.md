@@ -109,3 +109,8 @@ Déclarés dans `module.json` (`events`). Champs communs : `eventId` (uuid v7), 
 Ajouter un champ à un DTO ou à un événement est compatible. Renommer ou retirer un champ, changer un
 type ou le sens d'une méthode demande une nouvelle version (`version` 2 pour un événement) et l'accord
 des modules consommateurs.
+
+Sur la fiche d’un prospect converti, le lien vers la fiche client est proposé uniquement
+si le contrat public `CustomerRecordAccess` de Partenaires autorise sa consultation dans
+l’organisation active. Sans accès, l’historique de conversion reste visible, avec un
+message qui invite à vérifier les droits dans Partenaires.

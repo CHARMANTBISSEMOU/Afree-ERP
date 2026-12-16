@@ -13,10 +13,14 @@
     @if(($canScheduleFollowup ?? false) && $lead->email && ! $lead->email_followup_opted_out && $lead->status !== 'disqualified')<a class="btn secondary" href="{{ route('crm.followups.create', $lead->id) }}">Programmer une relance e-mail</a>@endif
     </div>
 </header>
-@if($customerUrl)
+@if($lead->converted_partner_id !== null)
 <section class="crm-show-card" data-crm-customer><h2>{{ __('crm::crm.conversion.customer_section') }}</h2>
     <p>{{ __('crm::crm.conversion.converted_on', ['date' => $lead->converted_at ? \Illuminate\Support\Carbon::parse($lead->converted_at)->format('d/m/Y H:i') : '—']) }}</p>
-    <a class="btn secondary" href="{{ $customerUrl }}">{{ __('crm::crm.conversion.open_customer') }}</a>
+    @if($customerUrl)
+        <a class="btn secondary" href="{{ $customerUrl }}">{{ __('crm::crm.conversion.open_customer') }}</a>
+    @else
+        <p>{{ __('crm::crm.conversion.customer_not_accessible') }}</p>
+    @endif
 </section>
 @endif
 <section class="crm-show-card"><h2>{{ __('crm::crm.leads.identity_section') }}</h2><dl class="crm-facts">

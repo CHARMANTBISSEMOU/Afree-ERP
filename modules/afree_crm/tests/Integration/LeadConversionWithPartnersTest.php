@@ -31,6 +31,31 @@ final class LeadConversionWithPartnersTest extends TestCase
         }
     }
 
+    public function test_web_conversion_opens_the_real_partner_card_only_for_authorized_reader(): void
+    {
+        $this->withoutVite();
+        $org = $this->organization();
+        $lead = $this->insertLead($org);
+        $writer = $this->memberWith($org, ['crm.lead.read', 'crm.lead.convert']);
+        $path = '/espace/afree_crm/prospects/'.$lead;
+
+        $this->actAs($writer, $org)->post($path.'/conversion', ['mode' => 'create'])->assertRedirect($path);
+        $this->post($path.'/conversion', ['mode' => 'create'])->assertRedirect($path);
+        $customer = (string) $this->lead($lead)->converted_partner_id;
+        $url = route('partners.show', $customer);
+        $this->get($path)->assertOk()->assertSee('La fiche client n’est pas accessible depuis ce compte.')
+            ->assertDontSee($url, false);
+        $this->get($url)->assertForbidden();
+
+        $reader = $this->memberWith($org, [
+            'crm.lead.read', 'afree.modules.afree_partners.read', 'partners.customer.read',
+        ]);
+        $this->actAs($reader, $org)->get($path)->assertOk()->assertSee('Ouvrir la fiche client')
+            ->assertSee($url, false);
+        $this->get($url)->assertOk()->assertSee('École Les Acacias');
+        $this->assertDatabaseCount('partners_partners', 1);
+    }
+
     public function test_real_partners_module_creates_exactly_one_customer_even_when_replayed(): void
     {
         $organizationId = $this->organization();

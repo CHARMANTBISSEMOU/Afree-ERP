@@ -77,6 +77,7 @@ return [
         'customer_section' => 'Client associé',
         'converted_on' => 'Prospect converti le :date.',
         'open_customer' => 'Ouvrir la fiche client',
+        'customer_not_accessible' => 'La fiche client n’est pas accessible depuis ce compte. Si vous devez la consulter, demandez à votre administrateur de vérifier vos droits dans Partenaires.',
         'converted' => 'Prospect converti en client.',
         'already_converted' => 'Ce prospect est déjà converti : le client existant est conservé.',
         'archived' => 'La fiche client correspondante est archivée. Réactivez-la dans le module Partenaires, puis relancez la conversion.',
