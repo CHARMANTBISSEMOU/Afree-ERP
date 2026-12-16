@@ -198,7 +198,6 @@ final class PurchaseOrderService
             $order = PurchaseOrder::create([
                 'organization_id' => $organizationId,
                 'reference' => $this->nextReference($organizationId),
-                'csv_import_key' => $csvImportKey,
                 'supplier_id' => $supplier->id,
                 'supplier_name_snapshot' => $supplier->name,
                 'status' => PurchaseOrderStatus::Draft,
@@ -212,7 +211,7 @@ final class PurchaseOrderService
                 'required_approvals' => 0,
                 'created_by' => $actorId,
                 'updated_by' => $actorId,
-            ]);
+            ] + ($csvImportKey === null ? [] : ['csv_import_key' => $csvImportKey]));
 
             foreach ($preparedLines as $lineData) {
                 PurchaseOrderLine::create($lineData + [
