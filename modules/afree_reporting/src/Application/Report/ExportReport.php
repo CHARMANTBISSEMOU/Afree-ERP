@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Reporting\Application\Report;
 
+use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Reporting\Domain\Report\ReportCode;
 use Afree\Reporting\Domain\Report\ReportFilter;
 use Afree\Reporting\Domain\Report\ReportResult;
@@ -57,10 +58,18 @@ final class ExportReport
             ];
         }
 
+        $profiles = app()->bound(OrganizationProfileQuery::class) ? app(OrganizationProfileQuery::class) : null;
+        $organization = $profiles?->findByOrganization($organizationId);
+        $logo = $profiles?->logoFor($organizationId);
+
         return [
             'run' => $run,
             'result' => $result,
-            'content' => $this->pdfExporter->export($result),
+            'content' => $this->pdfExporter->export(
+                $result,
+                $logo,
+                $organization?->organizationId === $organizationId ? $organization->legalName : null,
+            ),
             'content_type' => 'application/pdf',
             'filename' => $filename,
         ];

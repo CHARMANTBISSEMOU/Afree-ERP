@@ -16,6 +16,8 @@ Route::middleware(\Afree\Base\Security\RequireActiveOrganization::class.':sales.
     Route::get('/devis/articles', [$controller, 'searchProducts'])->name('quotes.products.search');
     Route::post('/devis', [$controller, 'store'])->middleware($guard.':sales.quote.create')->name('quotes.store');
     Route::get('/devis/{quoteId}', [$controller, 'show'])->whereUuid('quoteId')->name('quotes.show');
+    Route::get('/devis/{quoteId}/pdf', \Afree\Sales\Http\Controllers\DownloadQuotePdf::class)
+        ->whereUuid('quoteId')->name('quotes.pdf');
     Route::get('/devis/{quoteId}/modifier', [$controller, 'edit'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.edit');
     Route::patch('/devis/{quoteId}', [$controller, 'update'])->whereUuid('quoteId')->middleware($guard.':sales.quote.update')->name('quotes.update');
     foreach (['send' => 'envoyer', 'accept' => 'accepter', 'reject' => 'refuser'] as $action => $path) {

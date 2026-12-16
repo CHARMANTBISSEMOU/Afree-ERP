@@ -88,7 +88,10 @@ final readonly class ManageQuotes
                 }
                 $scale = $this->currencyScale($currency);
                 try {
-                    $unitPrice = Decimal::parse($price->unitPriceExclTax, $scale, 'Prix Catalogue');
+                    $enteredPrice = $line['unit_price'] ?? null;
+                    $unitPrice = $enteredPrice !== null && $enteredPrice !== ''
+                        ? Decimal::parse(str_replace(',', '.', (string) $enteredPrice), $scale, 'Prix unitaire HT')
+                        : Decimal::parse($price->unitPriceExclTax, $scale, 'Prix Catalogue');
                     $tax = Decimal::parse($price->taxRate, 2, 'Taxe');
                     $discountRate = Decimal::parse($discount, 2, 'Remise');
 
@@ -130,9 +133,9 @@ final readonly class ManageQuotes
                 DB::table('sales_quotes')->where('organization_id', $org)->where('id', $id)->update($values);
                 DB::table('sales_quote_lines')->where('organization_id', $org)->where('quote_id', $id)->delete();
             } else {
-                DB::table('sales_quotes')->insert($values + [
-                    'id' => $id, 'organization_id' => $org, 'number' => 'DEV-'.strtoupper($id),
-                    'status' => QuoteStatus::Draft->value, 'issued_on' => $issued, 'created_at' => $now,
+                $this->insertNumberedQuote($org, $issued, $values + [
+                    'id' => $id, 'organization_id' => $org, 'status' => QuoteStatus::Draft->value,
+                    'issued_on' => $issued, 'created_at' => $now,
                 ]);
             }
             foreach ($rows as $i => &$row) {
@@ -145,6 +148,26 @@ final readonly class ManageQuotes
 
             return $id;
         }, 3);
+    }
+
+    /** @param array<string, mixed> $values */
+    private function insertNumberedQuote(string $org, string $issued, array $values): void
+    {
+        $prefix = 'DEV-'.(new DateTimeImmutable($issued))->format('ym').'-';
+        // The existing unique constraint arbitrates two requests choosing the same
+        // number. On PostgreSQL a concurrent insert waits, then we read it and retry.
+        // SQLite serializes writes; save() also retries transactions on lock contention.
+        for ($attempt = 0; $attempt < 8; $attempt++) {
+            $last = DB::table('sales_quotes')->where('organization_id', $org)
+                ->where('number', 'like', $prefix.'%')
+                ->orderByRaw('length(number) desc')->orderByDesc('number')->value('number');
+            $next = $last === null ? 1 : (int) substr((string) $last, strlen($prefix)) + 1;
+            $number = $prefix.str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+            if (DB::table('sales_quotes')->insertOrIgnore($values + ['number' => $number]) === 1) {
+                return;
+            }
+        }
+        throw SalesException::conflict('Impossible de réserver un numéro de devis. Veuillez réessayer.');
     }
 
     public function shift(string $org, string $id, QuoteStatus $target): void

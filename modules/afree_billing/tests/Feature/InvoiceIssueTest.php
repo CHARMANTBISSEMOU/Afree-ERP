@@ -182,6 +182,29 @@ final class InvoiceIssueTest extends TestCase
         $this->assertStringContainsString('NIU-LITTORAL-02', $newPdf);
     }
 
+    public function test_an_existing_issued_invoice_uses_live_logo_without_changing_the_legal_snapshot(): void
+    {
+        $org = $this->organizationWithProfile();
+        $invoice = $this->draft($org, $this->createCustomer($org));
+        $user = $this->memberWith($org, ['billing.invoice.read']);
+        app(IssueInvoice::class)->handle($org, $invoice->id);
+
+        $url = route('billing.api.invoices.pdf', $invoice->id);
+        $original = $this->actAs($user, $org)->get($url)->assertOk()->getContent();
+        $this->assertStringNotContainsString('/Subtype /Image', $original);
+
+        DB::table('org_profils')->where('organization_id', $org)->update([
+            'raison_sociale' => 'Identité nouvelle',
+            'fichier_logo_id' => (string) Str::uuid(),
+            'logo_mime' => 'image/png',
+            'logo_encode' => 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8Dwn4HhPwMADvoC/uLqlUwAAAAASUVORK5CYII=',
+        ]);
+        $branded = $this->get($url)->assertOk()->getContent();
+        $this->assertStringContainsString('/Subtype /Image', $branded);
+        $this->assertStringContainsString('Papeterie des Acacias', $branded);
+        $this->assertStringNotContainsString('Identit', $branded);
+    }
+
     public function test_missing_issuer_profile_preserves_the_draft_and_does_not_consume_a_number(): void
     {
         $org = $this->organization();
