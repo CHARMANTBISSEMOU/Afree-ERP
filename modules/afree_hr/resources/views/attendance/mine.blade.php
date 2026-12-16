@@ -12,7 +12,7 @@
     @elseif ($day)
         <p>Journée du {{ $day['date'] }} ({{ $day['timezone'] }}).</p>
         <p>{{ match ($day['state']) { 'open' => 'Arrivée enregistrée', 'closed' => 'Départ enregistré', default => 'Aucun pointage aujourd’hui' } }}</p>
-        @if ($canWrite && $day['state'] !== 'closed')
+        @if ($canWrite)
             <form method="post" action="{{ route($day['state'] === 'open' ? 'hr.attendance.mine.depart' : 'hr.attendance.mine.arrive') }}">
                 @csrf
                 <button type="submit">{{ $day['state'] === 'open' ? 'Pointer mon départ' : 'Pointer mon arrivée' }}</button>
