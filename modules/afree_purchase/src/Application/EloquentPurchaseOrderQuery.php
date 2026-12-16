@@ -84,4 +84,12 @@ final class EloquentPurchaseOrderQuery implements PurchaseOrderQuery, SupplierOr
                 'currency' => (string) $row->currency,
             ])->all();
     }
+
+    public function countForSupplier(string $organizationId, string $supplierId): int
+    {
+        return DB::table('purchase_orders')
+            ->where('organization_id', $organizationId)
+            ->where('supplier_id', $supplierId)
+            ->count();
+    }
 }

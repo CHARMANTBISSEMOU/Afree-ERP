@@ -7,12 +7,15 @@
 <section class="paper" id="historique" aria-labelledby="partner-history-title">
     <h2 id="partner-history-title">{{ __('partners::history.title') }}</h2>
     <p class="muted">{{ __('partners::history.latest') }}</p>
-    @foreach($history as $kind => $rows)
+    @foreach($history as $kind => $section)
         <section class="mt-3" data-partner-history="{{ $kind }}">
-            <h3>{{ __('partners::history.sections.'.$kind) }}</h3>
-            @if($rows === null)
+            <h3>
+                {{ __('partners::history.sections.'.$kind) }}
+                @if($section !== null)<span class="pill" data-history-count="{{ $section['count'] }}">{{ $section['count'] }}</span>@endif
+            </h3>
+            @if($section === null)
                 <p class="muted">{{ __('partners::history.unavailable') }}</p>
-            @elseif($rows === [])
+            @elseif($section['rows'] === [])
                 <p class="muted">{{ __('partners::history.empty') }}</p>
             @else
                 <div class="table-responsive">
@@ -23,7 +26,7 @@
                             @endforeach
                         </tr></thead>
                         <tbody>
-                        @foreach($rows as $row)
+                        @foreach($section['rows'] as $row)
                             <tr>
                                 <td><a href="{{ $row['url'] }}">{{ $row['reference'] ?? __('partners::history.unnumbered') }}</a></td>
                                 <td>{{ $row['date'] ?? '—' }}</td>

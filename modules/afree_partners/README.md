@@ -192,6 +192,8 @@ vendor/bin/pint --test modules/afree_partners
 
 La fiche indique les dix dernières commandes client et factures côté client, et les
 dix dernières commandes d’achat côté fournisseur, avec un lien vers chaque document.
+Le compteur inclut tous les documents de la catégorie, même les brouillons et les
+annulations, pas seulement les opérations affichées ni les achats terminés.
 Le registre ne lit aucune table métier des autres modules : les historiques viennent
 des contrats publics de Ventes, Achats et Facturation. La lecture exige l’accès au
 module source et à l’opération concernée dans l’organisation active. Une source

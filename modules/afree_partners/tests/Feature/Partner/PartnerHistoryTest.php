@@ -40,6 +40,12 @@ final class PartnerHistoryTest extends TestCase
                 'tax_total' => 0, 'total' => 50000, 'created_at' => now(), 'updated_at' => now(),
             ];
         }
+        for ($i = 1; $i <= 10; $i++) {
+            $rows[] = array_replace($rows[0], [
+                'id' => (string) Str::uuid(), 'number' => 'CMD-ANCIENNE-'.$i,
+                'created_at' => now()->subDays($i),
+            ]);
+        }
         DB::table('sales_orders')->insert($rows);
 
         $card = route('partners.show', $partner);
@@ -50,13 +56,15 @@ final class PartnerHistoryTest extends TestCase
         ]);
         $this->get($card)->assertOk()
             ->assertSee('CMD-LOCAL')->assertDontSee('CMD-AUTRE-ORGANISATION')
+            ->assertSee('data-history-count="11"', false)->assertSee('data-history-count="0"', false)
+            ->assertSee('CMD-ANCIENNE-9')->assertDontSee('CMD-ANCIENNE-10')
             ->assertSee('Aucune opération enregistrée.')
             ->assertDontSee('Commandes à ce fournisseur');
 
         $this->loginWithPermissions($org, [...$partnerRights, 'afree.modules.afree_sales.read']);
         $this->get($card)->assertOk()
             ->assertSee('Historique indisponible')->assertDontSee('CMD-LOCAL')
-            ->assertDontSee('Aucune opération enregistrée.');
+            ->assertDontSee('Aucune opération enregistrée.')->assertDontSee('data-history-count=', false);
 
         $this->loginWithPermissions($org, [
             ...$partnerRights, 'afree.modules.afree_sales.read', 'sales.order.read',

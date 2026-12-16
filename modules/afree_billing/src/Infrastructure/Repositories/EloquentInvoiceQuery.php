@@ -62,4 +62,12 @@ final class EloquentInvoiceQuery implements InvoiceQuery
             dueDate: $invoice->due_date?->toDateString(),
         );
     }
+
+    public function countForCustomer(string $organizationId, string $customerId): int
+    {
+        return BillingInvoice::query()
+            ->where('organization_id', $organizationId)
+            ->where('customer_id', $customerId)
+            ->count();
+    }
 }

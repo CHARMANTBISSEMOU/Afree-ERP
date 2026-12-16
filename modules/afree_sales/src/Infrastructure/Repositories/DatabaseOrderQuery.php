@@ -68,4 +68,12 @@ final class DatabaseOrderQuery implements OrderQuery, CustomerOrderHistory
                 'currency' => (string) $row->currency,
             ])->all();
     }
+
+    public function countForCustomer(string $organizationId, string $customerId): int
+    {
+        return DB::table('sales_orders')
+            ->where('organization_id', $organizationId)
+            ->where('customer_id', $customerId)
+            ->count();
+    }
 }

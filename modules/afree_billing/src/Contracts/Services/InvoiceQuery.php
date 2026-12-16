@@ -15,4 +15,6 @@ interface InvoiceQuery
 
     /** @return list<InvoiceSummary> */
     public function listForCustomer(string $organizationId, string $customerId, int $limit = 100): array;
+
+    public function countForCustomer(string $organizationId, string $customerId): int;
 }

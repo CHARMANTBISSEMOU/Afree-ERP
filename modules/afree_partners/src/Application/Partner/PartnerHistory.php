@@ -32,6 +32,7 @@ final readonly class PartnerHistory
             $sections['sales_orders'] = $this->section(
                 $active, $granted, 'afree_sales', 'sales.order.read', 'sales.orders.show', CustomerOrderHistory::class,
                 fn (CustomerOrderHistory $source) => $source->listForCustomer($org, $partnerId, self::LIMIT),
+                fn (CustomerOrderHistory $source): int => $source->countForCustomer($org, $partnerId),
             );
             $sections['invoices'] = $this->section(
                 $active, $granted, 'afree_billing', 'billing.invoice.read', 'billing.invoices.show', InvoiceQuery::class,
@@ -43,12 +44,14 @@ final readonly class PartnerHistory
                     'total' => (string) $invoice->totalAmount,
                     'currency' => $invoice->currency,
                 ], $source->listForCustomer($org, $partnerId, self::LIMIT)),
+                fn (InvoiceQuery $source): int => $source->countForCustomer($org, $partnerId),
             );
         }
         if ($supplier) {
             $sections['purchase_orders'] = $this->section(
                 $active, $granted, 'afree_purchase', 'purchase.order.read', 'purchase.orders.show', SupplierOrderHistory::class,
                 fn (SupplierOrderHistory $source) => $source->listForSupplier($org, $partnerId, self::LIMIT),
+                fn (SupplierOrderHistory $source): int => $source->countForSupplier($org, $partnerId),
             );
         }
 
@@ -56,7 +59,7 @@ final readonly class PartnerHistory
     }
 
     /** Retourne null lorsque l’utilisateur ou l’installation ne permet pas la lecture, pas un faux historique vide. */
-    private function section(array $active, array $granted, string $module, string $right, string $route, string $contract, callable $latest): ?array
+    private function section(array $active, array $granted, string $module, string $right, string $route, string $contract, callable $latest, callable $count): ?array
     {
         $canOpenModule = isset($granted[ModuleLifecycle::permission($module)])
             || ($module === 'afree_purchase' && isset($granted[ModuleLifecycle::permission('afree_purchases')]));
@@ -69,7 +72,9 @@ final readonly class PartnerHistory
         }
 
         try {
-            $rows = $latest(app($contract));
+            $source = app($contract);
+            $rows = $latest($source);
+            $total = $rows === null ? null : $count($source);
         } catch (QueryException $exception) {
             // A module can be active before its migrations have been applied.
             $state = $exception->errorInfo[0] ?? null;
@@ -79,8 +84,11 @@ final readonly class PartnerHistory
             throw $exception;
         }
 
-        return $rows === null ? null : array_map(static fn (array $row): array => $row + [
-            'url' => route($route, $row['id']),
-        ], $rows);
+        return $rows === null ? null : [
+            'count' => $total,
+            'rows' => array_map(static fn (array $row): array => $row + [
+                'url' => route($route, $row['id']),
+            ], $rows),
+        ];
     }
 }
