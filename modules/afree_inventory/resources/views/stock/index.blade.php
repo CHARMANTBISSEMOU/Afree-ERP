@@ -6,6 +6,7 @@
 <p>{{ __('inventory::inventory.stock.subtitle') }}</p>
 </div>
 <div class="inventory-actions">
+<a class="btn secondary" href="{{ route('inventory.stock.export', $filters) }}">Exporter les stocks CSV</a>
 <a class="btn secondary" href="{{ route('inventory.adjustments.index') }}">Inventaires et écarts</a>
 @if($can('inventory.warehouse.manage'))
 <a class="btn secondary" href="{{ route('inventory.warehouses.index') }}">Gérer les entrepôts</a>

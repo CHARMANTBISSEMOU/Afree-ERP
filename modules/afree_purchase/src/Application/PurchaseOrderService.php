@@ -22,6 +22,7 @@ use Afree\Purchase\Infrastructure\Models\PurchaseOrder;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderApproval;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderLine;
 use Afree\Purchase\Infrastructure\Models\PurchaseOrderStatusHistory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -38,6 +39,12 @@ final class PurchaseOrderService
     ) {}
 
     public function list(string $organizationId, ?string $status = null, int $perPage = 25, ?string $supplierId = null, ?string $from = null, ?string $to = null): LengthAwarePaginator
+    {
+        return $this->query($organizationId, $status, $supplierId, $from, $to)
+            ->paginate($perPage)->withQueryString();
+    }
+
+    public function query(string $organizationId, ?string $status = null, ?string $supplierId = null, ?string $from = null, ?string $to = null): Builder
     {
         $query = PurchaseOrder::query()
             ->where('organization_id', $organizationId)
@@ -58,7 +65,7 @@ final class PurchaseOrderService
             $query->whereDate('created_at', '<=', $to);
         }
 
-        return $query->paginate($perPage)->withQueryString();
+        return $query;
     }
 
     public function listReceivable(string $organizationId, int $perPage = 25): LengthAwarePaginator
@@ -102,6 +109,7 @@ final class PurchaseOrderService
         array $lines,
         int $actorId,
         ?string $expectedDeliveryDate = null,
+        ?string $csvImportKey = null,
     ): PurchaseOrder {
         if ($lines === []) {
             throw new PurchaseDomainException(
@@ -184,7 +192,8 @@ final class PurchaseOrderService
             $totalTax,
             $totalInclTax,
             $preparedLines,
-            $actorId
+            $actorId,
+            $csvImportKey
         ): PurchaseOrder {
             $order = PurchaseOrder::create([
                 'organization_id' => $organizationId,
@@ -202,7 +211,7 @@ final class PurchaseOrderService
                 'required_approvals' => 0,
                 'created_by' => $actorId,
                 'updated_by' => $actorId,
-            ]);
+            ] + ($csvImportKey === null ? [] : ['csv_import_key' => $csvImportKey]));
 
             foreach ($preparedLines as $lineData) {
                 PurchaseOrderLine::create($lineData + [

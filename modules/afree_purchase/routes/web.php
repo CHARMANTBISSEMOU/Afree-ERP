@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Afree\Base\Security\RequireActiveOrganization;
 use Afree\Purchase\Http\Controllers\ApprovalRuleController;
 use Afree\Purchase\Http\Controllers\PurchaseOrderController;
+use Afree\Purchase\Http\Controllers\PurchaseOrderCsvController;
 use Afree\Purchase\Http\Controllers\PurchaseQuoteRequestController;
 use Afree\Purchase\Http\Controllers\PurchaseReceiptController;
 use Afree\Purchase\Http\Controllers\ReorderSuggestionController;
@@ -26,6 +27,11 @@ Route::middleware(['auth', RequireActiveOrganization::class, EnsurePurchaseActiv
         Route::get('/', static fn () => redirect()->route('purchase.orders.index'))->name('index');
 
         Route::get('commandes', [PurchaseOrderController::class, 'index'])->name('orders.index');
+        Route::get('commandes/importer', [PurchaseOrderCsvController::class, 'create'])->name('orders.import');
+        Route::get('commandes/modele-csv', [PurchaseOrderCsvController::class, 'template'])->name('orders.csv.template');
+        Route::post('commandes/importer', [PurchaseOrderCsvController::class, 'preview'])->middleware('throttle:15,1')->name('orders.csv.preview');
+        Route::post('commandes/importer/confirmer', [PurchaseOrderCsvController::class, 'confirm'])->middleware('throttle:15,1')->name('orders.csv.confirm');
+        Route::get('commandes/exporter', [PurchaseOrderCsvController::class, 'export'])->name('orders.csv.export');
         Route::get('commandes/creer', [PurchaseOrderController::class, 'create'])->name('orders.create');
         Route::get('approbations', [PurchaseOrderController::class, 'approvals'])->name('approvals.index');
         Route::get('receptions', [PurchaseOrderController::class, 'receipts'])->name('receipts.index');
