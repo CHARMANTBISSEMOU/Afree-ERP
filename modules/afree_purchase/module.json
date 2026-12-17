@@ -119,6 +119,7 @@
     }
   ],
   "services": [
+    "Afree\\Purchase\\Contracts\\Services\\SupplierOrderHistory",
     "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderQuery",
     "Afree\\Purchase\\Contracts\\Services\\PurchaseOrderStatusUpdater"
   ],

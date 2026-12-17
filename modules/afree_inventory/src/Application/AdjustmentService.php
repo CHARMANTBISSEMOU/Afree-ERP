@@ -16,6 +16,7 @@ final class AdjustmentService
 {
     public function __construct(
         private readonly CatalogProductValidator $catalog,
+        private readonly MovementService $movements,
     ) {}
 
     /** Ouvre un inventaire en brouillon pour un entrepôt actif. */
@@ -52,6 +53,9 @@ final class AdjustmentService
             $checked = $this->catalog->requireActiveStockable($organizationId, $productId);
 
             try {
+                if (preg_match('/^\d{1,11}(?:\.\d{1,3})?$/D', $countedQty) !== 1) {
+                    throw new InvalidArgumentException('La quantité doit avoir au plus 11 chiffres et 3 décimales.');
+                }
                 $counted = Quantity::parse($countedQty, $checked['allowedDecimals'], allowZero: true);
             } catch (InvalidArgumentException $e) {
                 throw new InventoryDomainException('inventory.invalid_quantity', $e->getMessage());
@@ -80,6 +84,46 @@ final class AdjustmentService
         });
     }
 
+    /** Validates a physical count, keeping the original reference on every movement. */
+    public function validate(string $organizationId, string $adjustmentId, ?int $userId): StockAdjustment
+    {
+        return DB::transaction(function () use ($organizationId, $adjustmentId, $userId): StockAdjustment {
+            $adjustment = $this->lockAdjustment($organizationId, $adjustmentId);
+            if ($adjustment->status === AdjustmentStatus::Validated) {
+                return $adjustment;
+            }
+            $this->requireDraft($adjustment);
+            $this->requireActiveWarehouse($organizationId, $adjustment->warehouse_id);
+
+            // Consistent lock order across two counts in the same warehouse.
+            $lines = $adjustment->lines()->orderBy('product_id')->get();
+            if ($lines->isEmpty() || $lines->contains(fn (StockAdjustmentLine $line): bool => $line->counted_qty === null)) {
+                throw new InventoryDomainException('inventory.count_required', 'Enregistrez le comptage des articles avant de valider.');
+            }
+
+            foreach ($lines as $line) {
+                $this->catalog->requireActiveStockable($organizationId, $line->product_id);
+                $movement = $this->movements->reconcilePhysical(
+                    $organizationId, $line->product_id, $adjustment->warehouse_id,
+                    Quantity::fromDatabase($line->expected_qty), Quantity::fromDatabase($line->counted_qty),
+                    $line->reason, $adjustment->reference, $userId,
+                );
+                if ($movement !== null) {
+                    $line->update(['movement_id' => $movement->id]);
+                }
+            }
+
+            $adjustment->update([
+                'status' => AdjustmentStatus::Validated,
+                'validated_by' => $userId,
+                'validated_at' => now(),
+                'updated_by' => $userId,
+            ]);
+
+            return $adjustment;
+        }, attempts: 3);
+    }
+
     /** Annule un brouillon. Rien n'est supprimé, l'historique reste visible. */
     public function cancel(string $organizationId, string $adjustmentId, ?int $userId): StockAdjustment
     {
@@ -98,6 +142,14 @@ final class AdjustmentService
 
     private function lockDraft(string $organizationId, string $adjustmentId): StockAdjustment
     {
+        $adjustment = $this->lockAdjustment($organizationId, $adjustmentId);
+        $this->requireDraft($adjustment);
+
+        return $adjustment;
+    }
+
+    private function lockAdjustment(string $organizationId, string $adjustmentId): StockAdjustment
+    {
         $adjustment = StockAdjustment::query()
             ->where('organization_id', $organizationId)
             ->where('id', $adjustmentId)
@@ -107,11 +159,14 @@ final class AdjustmentService
         if ($adjustment === null) {
             throw new InventoryDomainException('inventory.adjustment_not_found', 'Inventaire introuvable pour l’entreprise active.');
         }
+        return $adjustment;
+    }
+
+    private function requireDraft(StockAdjustment $adjustment): void
+    {
         if ($adjustment->status !== AdjustmentStatus::Draft) {
             throw new InventoryDomainException('inventory.adjustment_not_editable', 'Cet inventaire est déjà validé ou annulé.');
         }
-
-        return $adjustment;
     }
 
     private function requireActiveWarehouse(string $organizationId, string $warehouseId): void

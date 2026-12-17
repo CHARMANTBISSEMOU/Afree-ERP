@@ -14,7 +14,15 @@ final class ProfileController
     public function settings(Request $r,OrganizationContext $context): View
     {
         $user=$r->user();
-        return view('afree::identity.settings',['profile'=>$user,'hasPhoto'=>\Illuminate\Support\Facades\DB::table('base_profile_photos')->where('user_id',$user->id)->exists(),'roles'=>$context->roleLabels((int)$user->id,$r->attributes->get('organization_id'))]);
+        $org=$r->attributes->get('organization_id');
+        $lifecycle=app(\Afree\Base\Modules\ModuleLifecycle::class);
+        $active=array_values(array_filter($lifecycle->activeModuleIds($org),fn(string $module): bool =>
+            $context->permits((int)$user->id,$org,$lifecycle::permission($module))));
+        $extensions=app(\Afree\Base\Ui\UiExtensionRegistry::class)->extensionsFor('account.profile.actions',(int)$user->id,$org,$active);
+        // A personal shortcut must satisfy the same explicit grant as its destination.
+        $extensions=array_values(array_filter($extensions,fn(\Afree\Base\Ui\UiExtension $extension): bool =>
+            $extension->permission===null || $context->permits((int)$user->id,$org,$extension->permission)));
+        return view('afree::identity.settings',['profile'=>$user,'extensions'=>$extensions,'hasPhoto'=>\Illuminate\Support\Facades\DB::table('base_profile_photos')->where('user_id',$user->id)->exists(),'roles'=>$context->roleLabels((int)$user->id,$r->attributes->get('organization_id'))]);
     }
     public function email(Request $r): View
     {

@@ -3,12 +3,13 @@
 <div class="container py-4">
     <h1>{{ $quote ? 'Modifier le devis' : 'Nouveau devis' }}</h1>
     <a href="{{ route('sales.quotes.index') }}">Tous les devis</a>
-    <form method="GET" class="border rounded-3 p-3 my-3 bg-light" aria-label="Rechercher un client">
+    <form id="quote-customer-search-form" method="GET" class="border rounded-3 p-3 my-3 bg-light" aria-label="Rechercher un client">
         <label class="form-label" for="quote-client-search">Rechercher un client</label>
         <div class="d-flex flex-wrap gap-2">
             <input id="quote-client-search" name="client" value="{{ $termCustomer }}" class="form-control flex-grow-1" placeholder="Nom ou référence du client">
             <button type="submit" class="btn btn-outline-secondary">Rechercher</button>
         </div>
+        <p id="quote-customer-status" class="form-text mb-0" role="status"></p>
     </form>
     @if($errors->any())
         <ul class="alert alert-danger" role="alert">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
@@ -16,7 +17,12 @@
     <form method="POST" action="{{ $quote ? route('sales.quotes.update', $quote->id) : route('sales.quotes.store') }}">
         @csrf
         @if($quote) @method('PATCH') @endif
-        <label for="quote-client" class="form-label">Client</label>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <label for="quote-client" class="form-label">Client</label>
+            @if($canCreateCustomer)
+            <a href="{{ route('partners.customers.create') }}" target="_blank" rel="noopener" id="quote-customer-new" class="btn btn-outline-primary btn-sm">Créer un client</a>
+            @endif
+        </div>
         <select required class="form-select" name="customer_id" id="quote-client">
             <option value="">Choisissez un client</option>
             @foreach($customers as $client)
@@ -53,12 +59,52 @@
         <textarea id="quote-notes" name="notes" maxlength="2000" class="form-control">{{ old('notes', $quote?->notes) }}</textarea>
         <button class="btn btn-primary mt-3" type="submit">Enregistrer le brouillon</button>
     </form>
+    @if($canCreateCustomer)
+    @include('afree::workflows.quick-partner', [
+        'dialogId' => 'quote-customer-dialog', 'selectId' => 'quote-client', 'launcherId' => 'quote-customer-new',
+        'storeUrl' => route('partners.customers.store'), 'roleField' => 'is_customer',
+        'title' => 'Créer un client sans quitter le devis', 'statusId' => 'quote-customer-status',
+        'success' => 'Client créé et sélectionné dans le devis.',
+    ])
+    @endif
 </div>
 <script>
 (() => {
     const body = document.getElementById('quote-lines');
     const template = document.getElementById('quote-line-template');
     const add = document.getElementById('quote-add-line');
+    const customerSelect = document.getElementById('quote-client');
+    const customerSearchForm = document.getElementById('quote-customer-search-form');
+    const customerStatus = document.getElementById('quote-customer-status');
+    const customerSearchUrl = @json(route('sales.quotes.customers.search'));
+    let customerSearch;
+    const customerLabel = (item) => `${item.name} (${item.reference})`;
+    customerSearchForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        customerSearch?.abort();
+        const pending = customerSearch = new AbortController();
+        const query = new URLSearchParams({ search: document.getElementById('quote-client-search').value.trim() });
+        customerStatus.textContent = 'Recherche des clients…';
+        try {
+            const response = await fetch(`${customerSearchUrl}?${query}`, {
+                headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: pending.signal,
+            });
+            if (!response.ok) throw new Error();
+            const { data } = await response.json();
+            if (pending.signal.aborted) return;
+            const previous = customerSelect.selectedOptions[0];
+            customerSelect.replaceChildren(new Option('Choisissez un client', ''));
+            if (previous?.value && !data.some((item) => item.id === previous.value)) customerSelect.add(previous);
+            for (const item of data) customerSelect.add(new Option(customerLabel(item), item.id));
+            customerSelect.value = previous?.value ?? '';
+            customerStatus.textContent = data.length ? `${data.length} client(s) trouvé(s).` : 'Aucun client actif ne correspond.';
+        } catch (error) {
+            if (error.name !== 'AbortError') customerStatus.textContent = 'Recherche impossible. Votre devis reste inchangé.';
+        }
+    });
+
+    customerSelect.addEventListener('workflow:partner-created', () => customerSearch?.abort());
+
     const searchUrl = @json(route('sales.quotes.products.search'));
     const typeLabels = { stockable: 'Produit stockable', consumable: 'Consommable', service: 'Service' };
     let next = body.children.length;

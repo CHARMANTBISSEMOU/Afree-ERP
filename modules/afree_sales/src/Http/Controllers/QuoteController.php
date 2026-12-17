@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Afree\Sales\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Partners\Contracts\Dto\PartnerStatus;
 use Afree\Partners\Contracts\Services\CustomerQuery;
 use Afree\Partners\Contracts\Services\PartnerSearch;
 use Afree\Sales\Application\ManageQuotes;
@@ -13,6 +15,7 @@ use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Domain\Quote\QuoteStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -44,6 +47,16 @@ final readonly class QuoteController
     public function create(Request $request)
     {
         return $this->form($request, null);
+    }
+
+    public function searchCustomers(Request $request)
+    {
+        abort_unless($this->permits($request, 'sales.quote.create') || $this->permits($request, 'sales.quote.update'), 403);
+        $term = $request->string('search')->limit(120)->value();
+
+        return response()->json(['data' => array_map(static fn ($customer): array => [
+            'id' => $customer->id, 'name' => $customer->name, 'reference' => $customer->reference,
+        ], $this->partners->search($this->org($request), $term, 'customer', 60))]);
     }
 
     public function searchProducts(Request $request)
@@ -116,7 +129,16 @@ final readonly class QuoteController
         $termCustomer = $request->string('client')->limit(120)->value();
         $customers = collect($this->partners->search($org, $termCustomer, 'customer', 60))->keyBy('id');
         $products = collect($this->products->searchActive($org, '', 100))->keyBy('id');
-        $selected = old('customer_id', $quote?->customer_id);
+        $prefilledCustomer = null;
+        $requestedCustomer = $request->query('customer_id');
+        if ($quote === null && is_string($requestedCustomer) && Str::isUuid($requestedCustomer)) {
+            $customer = $this->customers->findById($org, $requestedCustomer);
+            if ($customer?->status === PartnerStatus::Active) {
+                $prefilledCustomer = $customer->id;
+                $customers->put($customer->id, $customer);
+            }
+        }
+        $selected = old('customer_id', $quote?->customer_id ?? $prefilledCustomer);
         if (is_string($selected) && Str::isUuid($selected) && ! $customers->has($selected)) {
             $customer = $this->customers->findById($org, $selected);
             if ($customer !== null) {
@@ -141,11 +163,18 @@ final readonly class QuoteController
             }
         }
 
-        $canCreateCatalogProduct = \Illuminate\Support\Facades\Route::has('catalog.products.create')
-            && $this->context->permits((int) $request->user()->id, $org, 'catalog.product.create');
+        $user = (int) $request->user()->id;
+        $activeModules = app(ModuleLifecycle::class)->activeModuleIds($org);
+        $permissions = $this->context->permissionSet($user, $org);
+        $canCreateCatalogProduct = Route::has('catalog.products.create')
+            && in_array('afree_catalog', $activeModules, true)
+            && isset($permissions[ModuleLifecycle::permission('afree_catalog')], $permissions['catalog.product.read'], $permissions['catalog.product.create']);
+        $canCreateCustomer = Route::has('partners.customers.create') && Route::has('partners.customers.store')
+            && in_array('afree_partners', $activeModules, true)
+            && isset($permissions[ModuleLifecycle::permission('afree_partners')], $permissions['partners.customer.create']);
 
         return view('sales::quotes.form', compact(
-            'quote', 'customers', 'products', 'lines', 'termCustomer', 'selected', 'canCreateCatalogProduct',
+            'quote', 'customers', 'products', 'lines', 'termCustomer', 'selected', 'canCreateCatalogProduct', 'canCreateCustomer',
         ));
     }
 

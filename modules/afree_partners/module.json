@@ -77,6 +77,7 @@
   ],
   "services": [
     "Afree\\Partners\\Contracts\\Services\\CustomerQuery",
+    "Afree\\Partners\\Contracts\\Services\\CustomerRecordAccess",
     "Afree\\Partners\\Contracts\\Services\\SupplierQuery",
     "Afree\\Partners\\Contracts\\Services\\PartnerSearch",
     "Afree\\Partners\\Contracts\\Services\\CustomerCommand",

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace Afree\Catalog\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
+use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Catalog\{CatalogAccess, CatalogHttp, CatalogQueries};
 
 use Afree\Catalog\Contracts\Events\{ProductArchived, ProductCreated, ProductPriceChanged, ProductUpdated};
@@ -12,6 +14,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -128,9 +131,17 @@ final class CatalogController extends CatalogHttp
         if ($this->api($request)) {
             return response()->json($product);
         }
+        $organization = (string) $request->attributes->get('organization_id');
+        $permissions = app(OrganizationContext::class)->permissionSet((int) $request->user()->id, $organization);
+        $stockUrl = $product->type !== 'service'
+            && Route::has('inventory.stock.index')
+            && in_array('afree_inventory', app(ModuleLifecycle::class)->activeModuleIds($organization), true)
+            && isset($permissions['inventory.stock.read'])
+            && (isset($permissions[ModuleLifecycle::permission('afree_stock')]) || isset($permissions[ModuleLifecycle::permission('afree_inventory')]))
+            ? route('inventory.stock.index', ['product' => $product->id]) : null;
         return $this->page($request, 'products.show', $this->references($request) + [
             'product'=>$product, 'price'=>$product->archived_at ? null : $this->resolve($request, $id),
-            'hasImage'=>$this->images($request, $id)->exists(),
+            'hasImage'=>$this->images($request, $id)->exists(), 'stockUrl'=>$stockUrl,
         ]);
     }
 

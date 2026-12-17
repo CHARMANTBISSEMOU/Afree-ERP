@@ -6,6 +6,7 @@
 <p><strong>{{ $product->sku }}</strong> · {{ $types[$product->type] }} · {{ $product->archived_at ? 'Archivé' : 'Actif' }}</p>
 </div>
 <div class="buttons">
+@if($stockUrl)<a class="btn secondary" href="{{ $stockUrl }}">Voir les stocks de cet article</a>@endif
 @if(!$product->archived_at && $can('product.update'))
 <a class="btn" href="{{ route('catalog.products.edit', $product->id) }}">Modifier</a>
 @endif

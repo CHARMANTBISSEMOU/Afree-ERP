@@ -67,10 +67,12 @@ final class ReportDataSource
             )->orderBy('occurred_at')->get();
 
             $rows = [];
+            $sourceDocumentIds = [];
             $totalAmount = 0;
             foreach ($records as $record) {
                 $amount = (int) $record->amount;
                 $totalAmount += $amount;
+                $sourceDocumentIds[] = (string) $record->order_id;
                 $rows[] = [
                     $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone),
                     (string) ($record->order_reference ?? $record->order_id),
@@ -90,6 +92,7 @@ final class ReportDataSource
                 summary: ['orders_count' => count($rows), 'total_amount' => $totalAmount],
                 columns: $columns,
                 rows: $rows,
+                sourceDocumentIds: $sourceDocumentIds,
             );
         }
 
@@ -162,6 +165,7 @@ final class ReportDataSource
                 ->get();
 
             $rows = [];
+            $sourceDocumentIds = [];
             $invoicedTotal = 0;
             $paidTotal = 0;
             $remainingTotal = 0;
@@ -180,6 +184,7 @@ final class ReportDataSource
                 $invoicedTotal += $invoiced;
                 $paidTotal += $paid;
                 $remainingTotal += $remaining;
+                $sourceDocumentIds[] = (string) $record->invoice_id;
 
                 $rows[] = [
                     $record->issued_on ?? $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone),
@@ -206,6 +211,7 @@ final class ReportDataSource
                 ],
                 columns: $columns,
                 rows: $rows,
+                sourceDocumentIds: $sourceDocumentIds,
             );
         }
 

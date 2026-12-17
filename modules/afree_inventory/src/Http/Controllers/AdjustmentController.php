@@ -140,6 +140,7 @@ final class AdjustmentController
                     'expected_qty' => $l->expected_qty,
                     'counted_qty' => $l->counted_qty,
                     'difference_qty' => $l->difference_qty,
+                    'movement_id' => $l->movement_id,
                     'reason' => $l->reason,
                 ])->all(),
             ]);
@@ -219,6 +220,29 @@ final class AdjustmentController
         return redirect()
             ->route('inventory.adjustments.show', $adjustment)
             ->with('inventory_notice', __('inventory::inventory.adjustments.line_saved'));
+    }
+
+    public function validateAdjustment(Request $request, string $adjustment): JsonResponse|RedirectResponse
+    {
+        $this->requireAny($request, 'inventory.adjustment.validate');
+
+        try {
+            $record = $this->adjustments->validate($this->org($request), $adjustment, (int) $request->user()->id);
+        } catch (InventoryDomainException $e) {
+            if (!$this->isApi($request) && $e->errorCode === 'inventory.adjustment_not_found') {
+                abort(404);
+            }
+
+            return $this->domainError($request, $e);
+        }
+
+        if ($this->isApi($request)) {
+            return response()->json($this->toArray($record));
+        }
+
+        return redirect()
+            ->route('inventory.adjustments.show', $record->id)
+            ->with('inventory_notice', 'Inventaire validé. Les écarts ont été enregistrés dans les mouvements de stock.');
     }
 
     public function cancel(Request $request, string $adjustment): JsonResponse|RedirectResponse

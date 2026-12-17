@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Afree\Billing\Http;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Billing\Application\Invoice\CancelDraftInvoice;
-use Afree\Billing\Application\Invoice\IssueInvoice;
 use Afree\Billing\Application\Invoice\InvoicePdfRenderer;
+use Afree\Billing\Application\Invoice\IssueInvoice;
 use Afree\Billing\Domain\Money;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
+use Afree\Sales\Contracts\Exceptions\SalesException;
+use Afree\Sales\Contracts\Services\OrderQuery;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 
 final class InvoiceController
@@ -62,8 +68,12 @@ final class InvoiceController
         ]);
     }
 
-    public function show(Request $request, string $invoice): View|JsonResponse
-    {
+    public function show(
+        Request $request,
+        string $invoice,
+        OrganizationContext $context,
+        ModuleLifecycle $modules,
+    ): View|JsonResponse {
         $organization = $request->attributes->get('organization_id');
 
         // Le filtre sur l'entreprise empêche de lire la facture d'une autre.
@@ -97,14 +107,42 @@ final class InvoiceController
             ]]);
         }
 
+        $organization = (string) $organization;
+        $userId = (int) $request->user()->id;
+        $salesOrder = null;
+        if ($row->order_id !== null
+            && Route::has('sales.orders.show')
+            && $context->permits($userId, $organization, ModuleLifecycle::permission('afree_sales'))
+            && $context->permits($userId, $organization, 'sales.order.read')
+            && ($modules->entries($organization)['afree_sales']['state'] ?? null) === 'active'
+            && app()->bound(OrderQuery::class)
+        ) {
+            try {
+                $salesOrder = app(OrderQuery::class)->find($organization, (string) $row->order_id);
+            } catch (SalesException $exception) {
+                if ($exception->errorCode !== 'sales.not_found') {
+                    throw $exception;
+                }
+            }
+        }
+
+        $canRecordPayment = Route::has('billing.payments.create')
+            && in_array($row->status, ['issued', 'partially_paid', 'partially_credited'], true)
+            && $context->permits($userId, $organization, ModuleLifecycle::permission('afree_billing'))
+            && $context->permits($userId, $organization, 'billing.payment.read')
+            && $context->permits($userId, $organization, 'billing.payment.create')
+            && BillingInvoice::query()->where('organization_id', $organization)->find($row->id)?->computedBalanceAmount() > 0;
+
         return view('billing::invoices.show', [
             'invoice' => $row,
+            'salesOrder' => $salesOrder,
+            'canRecordPayment' => $canRecordPayment,
             'lines' => $lines,
             'statuses' => self::STATUSES,
         ]);
     }
 
-    public function pdf(Request $request, string $invoice, InvoicePdfRenderer $renderer): \Illuminate\Http\Response
+    public function pdf(Request $request, string $invoice, InvoicePdfRenderer $renderer): Response
     {
         $organizationId = (string) $request->attributes->get('organization_id');
         $row = BillingInvoice::query()
@@ -162,7 +200,7 @@ final class InvoiceController
         ]);
     }
 
-    public function issue(Request $request, string $invoice, IssueInvoice $issueInvoice): \Illuminate\Http\RedirectResponse
+    public function issue(Request $request, string $invoice, IssueInvoice $issueInvoice): RedirectResponse
     {
         $organizationId = (string) $request->attributes->get('organization_id');
         $issueInvoice->handle(
@@ -175,7 +213,7 @@ final class InvoiceController
         return redirect()->route('billing.invoices.show', $invoice)->with('status', 'La facture a été émise.');
     }
 
-    public function cancel(Request $request, string $invoice, CancelDraftInvoice $cancelInvoice): \Illuminate\Http\RedirectResponse
+    public function cancel(Request $request, string $invoice, CancelDraftInvoice $cancelInvoice): RedirectResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:1000']]);
         $cancelInvoice->handle(

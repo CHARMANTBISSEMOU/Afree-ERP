@@ -20,6 +20,7 @@ final class AdjustmentTest extends TestCase
 
     private const ALL = [
         'inventory.stock.read',
+        'inventory.movement.create',
         'inventory.warehouse.manage',
         'inventory.adjustment.create',
         'inventory.adjustment.validate',
@@ -154,6 +155,97 @@ final class AdjustmentTest extends TestCase
         $this->postJson(self::API."adjustments/{$adjustment}/cancel")->assertNotFound();
         $this->postJson(self::API.'adjustments', ['warehouse_id' => $warehouse, 'reason' => 'Vol'])
             ->assertNotFound()->assertJsonPath('code', 'inventory.warehouse_not_found');
+    }
+
+    public function test_physical_count_is_applied_once_and_reports_a_loss_from_the_web_screen(): void
+    {
+        [$org, $warehouse, $product] = $this->prepare();
+        $this->receive($warehouse, $product, '10', 'count-initial');
+        $id = $this->postJson(self::API.'adjustments', ['warehouse_id' => $warehouse, 'reason' => 'Comptage manuel'])
+            ->assertCreated()->json('id');
+        $url = self::WEB.'inventaires/'.$id;
+        $this->post($url.'/lignes', ['product_id' => $product, 'counted_qty' => '7', 'reason' => 'Casse en rayon'])
+            ->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 10]);
+        $this->get($url)->assertOk()->assertSee('Valider et ajuster le stock');
+
+        $this->loginWithPermissions($org, ['inventory.adjustment.create']);
+        $this->get($url)->assertOk()->assertDontSee('Valider et ajuster le stock');
+        $this->post($url.'/valider')->assertForbidden();
+        $this->loginWithPermissions($org, self::ALL);
+        $this->post($url.'/valider')->assertRedirect($url)->assertSessionHasNoErrors();
+        $this->postJson(self::API."adjustments/{$id}/validate")->assertOk()->assertJsonPath('status', 'validated');
+        $record = StockAdjustment::findOrFail($id);
+        $this->assertNotNull($record->validated_by);
+        $movement = $record->lines()->sole()->movement_id;
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_movements', [
+            'id' => $movement, 'organization_id' => $org, 'type' => 'adjustment_out', 'quantity' => 3,
+            'source_reference' => $record->reference, 'reason' => 'Casse en rayon',
+        ]);
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 7, 'reserved_qty' => 0]);
+        $this->getJson(self::API."adjustments/{$id}")->assertOk()->assertJsonPath('lines.0.movement_id', $movement);
+        $this->get($url)->assertOk()->assertSee('Casse en rayon')->assertDontSee('Valider et ajuster le stock');
+        $this->get(self::WEB.'mouvements')->assertOk()->assertSee('Casse en rayon');
+
+        $this->loginWithPermissions($this->createOrganization(), self::ALL);
+        $this->post($url.'/valider')->assertNotFound();
+        $this->postJson(self::API."adjustments/{$id}/validate")->assertNotFound();
+    }
+
+    public function test_stale_count_missing_loss_reason_and_reserved_units_block_validation(): void
+    {
+        [, $warehouse, $product] = $this->prepare();
+        $this->receive($warehouse, $product, '10', 'guard-initial');
+        $id = $this->postJson(self::API.'adjustments', ['warehouse_id' => $warehouse, 'reason' => 'Contre-comptage'])
+            ->assertCreated()->json('id');
+        $url = self::API.'adjustments/'.$id;
+        $this->postJson($url.'/validate')->assertUnprocessable()->assertJsonPath('code', 'inventory.count_required');
+        $this->postJson($url.'/lines', ['product_id' => $product, 'counted_qty' => '5'])->assertCreated();
+        $this->postJson($url.'/validate')->assertUnprocessable()->assertJsonPath('code', 'inventory.loss_reason_required');
+        $this->receive($warehouse, $product, '1', 'guard-receipt');
+        $this->postJson($url.'/validate')->assertUnprocessable()->assertJsonPath('code', 'inventory.count_stale');
+
+        // Fixture d'une réservation existante; le parcours de validation ne doit jamais la modifier.
+        \Illuminate\Support\Facades\DB::table('inventory_stock_levels')->where('product_id', $product)
+            ->update(['reserved_qty' => '6.000']);
+        $this->postJson($url.'/lines', ['product_id' => $product, 'counted_qty' => '5', 'reason' => 'Perte'])->assertCreated();
+        $this->postJson($url.'/validate')->assertUnprocessable()->assertJsonPath('code', 'inventory.count_below_reserved');
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 11, 'reserved_qty' => 6]);
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->getJson($url)->assertOk()->assertJsonPath('status', 'draft');
+
+        $this->postJson($url.'/lines', ['product_id' => $product, 'counted_qty' => '12'])->assertCreated();
+        $this->postJson($url.'/validate')->assertOk()->assertJsonPath('status', 'validated');
+        $this->assertDatabaseHas('inventory_movements', ['type' => 'adjustment_in', 'quantity' => 1]);
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $product, 'physical_qty' => 12, 'reserved_qty' => 6]);
+    }
+
+    public function test_validation_is_atomic_when_a_second_line_is_rejected(): void
+    {
+        [, $warehouse, $first, $unit] = $this->prepare();
+        $second = $this->createCatalogProduct($unit, ['sku' => 'CAH-0002']);
+        $items = [$first, $second];
+        sort($items);
+        $this->receive($warehouse, $items[0], '10', 'atomic-first');
+        $this->receive($warehouse, $items[1], '10', 'atomic-second');
+        $id = $this->postJson(self::API.'adjustments', ['warehouse_id' => $warehouse, 'reason' => 'Contrôle'])
+            ->assertCreated()->json('id');
+        $url = self::API.'adjustments/'.$id;
+        $this->postJson($url.'/lines', ['product_id' => $items[0], 'counted_qty' => '11'])->assertCreated();
+        $this->postJson($url.'/lines', ['product_id' => $items[1], 'counted_qty' => '7'])->assertCreated();
+        $this->postJson($url.'/validate')->assertUnprocessable()->assertJsonPath('code', 'inventory.loss_reason_required');
+        $this->assertDatabaseCount('inventory_movements', 2);
+        $this->assertDatabaseHas('inventory_stock_levels', ['product_id' => $items[0], 'physical_qty' => 10]);
+        $this->assertDatabaseHas('inventory_adjustment_lines', ['adjustment_id' => $id, 'product_id' => $items[0], 'movement_id' => null]);
+    }
+
+    private function receive(string $warehouse, string $product, string $quantity, string $key): void
+    {
+        $this->postJson(self::API.'movements', [
+            'type' => 'receipt', 'warehouse_id' => $warehouse, 'product_id' => $product,
+            'quantity' => $quantity, 'reason' => 'Arrivage',
+        ], ['Idempotency-Key' => $key])->assertCreated();
     }
 
     public function test_screens_render_and_closed_adjustment_cannot_be_rewritten(): void

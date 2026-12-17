@@ -39,6 +39,14 @@
 <p>Cette préférence est enregistrée. L’envoi d’e-mails n’est pas encore configuré.</p>
 <div class="buttons"><button type="submit">Enregistrer les paramètres</button></div>
 </form>
+@if($extensions !== [])
+<h2 class="section-title">Services liés à votre compte</h2>
+<nav class="buttons" aria-label="Services liés à votre compte" data-ui-slot="account.profile.actions">
+@foreach($extensions as $extension)
+<a class="btn secondary" href="{{ $extension->url() }}">{{ $extension->label }}</a>
+@endforeach
+</nav>
+@endif
 @if(app(\Afree\Base\Tenancy\OrganizationContext::class)->hasRole((int)auth()->id(),request()->attributes->get('organization_id'),'admin'))
 <h2 class="section-title">Administration de l’organisation</h2>
 <div class="buttons">

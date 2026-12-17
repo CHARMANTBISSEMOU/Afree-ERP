@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Purchase\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Purchase\Application\PurchaseOrderService;
 use Afree\Purchase\Domain\MoneyCalculator;
 use Afree\Purchase\Domain\PurchaseDomainException;
@@ -20,6 +21,8 @@ use Afree\Inventory\Contracts\Services\StockQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\View\View;
 
@@ -77,9 +80,52 @@ final class PurchaseOrderController
     {
         $this->requirePermission($request, 'purchase.order.create');
         $org = $this->org($request);
+        $productsById = [];
+        foreach ($products->searchActive($org, '', 100) as $product) {
+            if ($product->isStockable()) {
+                $productsById[$product->id] = $product;
+            }
+        }
+        // Keep a selection even when the newly created article sorts outside the first 100.
+        foreach (array_slice((array) $request->old('lines', []), 0, 50) as $line) {
+            $id = is_array($line) ? ($line['product_id'] ?? null) : null;
+            if (is_string($id) && Str::isUuid($id) && !isset($productsById[$id])) {
+                $product = $products->findActive($org, $id);
+                if ($product?->isStockable()) {
+                    $productsById[$id] = $product;
+                }
+            }
+        }
+
+        $actor = (int) $request->user()->id;
+        $active = app(ModuleLifecycle::class)->activeModuleIds($org);
+        $canCreateProduct = Route::has(['catalog.api.products.store', 'catalog.api.resources.index'])
+            && in_array('afree_catalog', $active, true)
+            && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_catalog'))
+            && $this->gate->allows($actor, $org, 'catalog.product.read')
+            && $this->gate->allows($actor, $org, 'catalog.product.create');
+
+        $canCreateSupplier = Route::has(['partners.suppliers.create', 'partners.suppliers.store'])
+            && in_array('afree_partners', $active, true)
+            && $this->gate->allows($actor, $org, ModuleLifecycle::permission('afree_partners'))
+            && $this->gate->allows($actor, $org, 'partners.supplier.create');
+        $supplierChoices = collect($partners->search($org, '', 'supplier', 100))->keyBy('id');
+        $previousSupplier = $request->old('supplier_id');
+        if (is_string($previousSupplier) && Str::isUuid($previousSupplier) && ! $supplierChoices->has($previousSupplier)) {
+            $supplier = app(\Afree\Partners\Contracts\Services\SupplierQuery::class)->findById($org, $previousSupplier);
+            if ($supplier?->status === \Afree\Partners\Contracts\Dto\PartnerStatus::Active) {
+                $supplierChoices->put($previousSupplier, $supplier);
+            }
+        }
+
         return view('purchase::orders.create', [
-            'suppliers' => $partners->search($org, '', 'supplier', 100),
-            'products' => array_values(array_filter($products->searchActive($org, '', 100), static fn ($product): bool => $product->isStockable())),
+            'suppliers' => $supplierChoices->values()->all(),
+            'products' => array_values($productsById),
+            'canCreateProduct' => $canCreateProduct,
+            'canCreateSupplier' => $canCreateSupplier,
+            'catalogUnitSettings' => $canCreateProduct && Route::has('catalog.settings.index')
+                && $this->gate->allows($actor, $org, 'catalog.unit.manage')
+                ? route('catalog.settings.index', ['resource' => 'units']) : null,
         ]);
     }
 
@@ -144,8 +190,18 @@ final class PurchaseOrderController
         $warehouses = $container->bound(StockQuery::class)
             ? $container->make(StockQuery::class)->listWarehouses($this->org($request))
             : [];
+        $org = $this->org($request);
+        $actor = (int) $request->user()->id;
+        $activeModules = $container->make(ModuleLifecycle::class)->activeModuleIds($org);
+        $canViewStockMovements = Route::has('inventory.movements.index')
+            && in_array('afree_inventory', $activeModules, true)
+            && in_array('afree_catalog', $activeModules, true)
+            && $this->gate->allowsAny($actor, $org, ModuleLifecycle::permission('afree_inventory'), ModuleLifecycle::permission('afree_stock'))
+            && $this->gate->allows($actor, $org, 'inventory.stock.read');
+
         return view('purchase::orders.show', [
             'order' => $record,
+            'canViewStockMovements' => $canViewStockMovements,
             'warehouses' => $warehouses,
             'canSubmit' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.submit'),
             'canApprove' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.approve'),

@@ -7,6 +7,12 @@
     <p role="status">Le brouillon a été enregistré.</p>
 @endif
 <p>Client : {{ $invoice->customer_name ?? '—' }}</p>
+@if($salesOrder !== null)
+    <p>Commande d’origine : <a href="{{ route('sales.orders.show', ['orderId' => $salesOrder->id]) }}">{{ $salesOrder->number }}</a></p>
+@endif
+@if($canRecordPayment)
+    <p><a class="btn" href="{{ route('billing.payments.create', ['invoice_id' => $invoice->id]) }}">Enregistrer un paiement</a></p>
+@endif
 <p>État : {{ $statuses[$invoice->status] ?? $invoice->status }}</p>
 <p>Date : {{ $invoice->issue_date ?? '—' }} · Échéance : {{ $invoice->due_date ?? '—' }}</p>
 @if($invoice->status !== 'draft' && $invoice->status !== 'cancelled')

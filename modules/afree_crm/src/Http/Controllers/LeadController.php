@@ -107,7 +107,7 @@ final class LeadController
             'canScheduleFollowup' => $gate->allows((int) $request->user()->id, $organizationId, 'crm.followup.schedule'),
             'canUpdateEmailOpposition' => app(\Afree\Base\Tenancy\OrganizationContext::class)
                 ->permits((int) $request->user()->id, $organizationId, 'crm.lead.update'),
-            'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::to((string) $record->converted_partner_id),
+            'customerUrl' => $record->converted_partner_id === null ? null : CustomerLink::forViewer((int) $request->user()->id, $organizationId, (string) $record->converted_partner_id),
         ]);
     }
 
