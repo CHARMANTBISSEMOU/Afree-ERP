@@ -55,6 +55,7 @@
   "menus": [
     {
       "id": "inventory.dashboard",
+      "icon": "tableau-de-bord",
       "label": "Tableau de bord",
       "route": "inventory.dashboard",
       "permission": "inventory.stock.read",
@@ -62,6 +63,7 @@
     },
     {
       "id": "inventory.stock",
+      "icon": "disponibilites",
       "label": "Stock disponible",
       "route": "inventory.stock.index",
       "permission": "inventory.stock.read",
@@ -69,6 +71,7 @@
     },
     {
       "id": "inventory.alerts",
+      "icon": "alertes",
       "label": "Alertes de stock",
       "route": "inventory.alerts.index",
       "permission": "inventory.stock.read",
@@ -76,6 +79,7 @@
     },
     {
       "id": "inventory.receipt",
+      "icon": "fournisseurs",
       "label": "Enregistrer une entrée",
       "route": "inventory.movements.receipt.create",
       "permission": "inventory.movement.create",
@@ -83,6 +87,7 @@
     },
     {
       "id": "inventory.issue",
+      "icon": "produits",
       "label": "Enregistrer une sortie",
       "route": "inventory.movements.issue.create",
       "permission": "inventory.movement.create",
@@ -90,6 +95,7 @@
     },
     {
       "id": "inventory.transfer",
+      "icon": "commandes-fournisseurs",
       "label": "Transférer entre entrepôts",
       "route": "inventory.movements.transfer.create",
       "permission": "inventory.movement.create",
@@ -97,6 +103,7 @@
     },
     {
       "id": "inventory.movements",
+      "icon": "rapports",
       "label": "Historique des mouvements",
       "route": "inventory.movements.index",
       "permission": "inventory.stock.read",
@@ -104,6 +111,7 @@
     },
     {
       "id": "inventory.warehouses",
+      "icon": "disponibilites",
       "label": "Entrepôts",
       "route": "inventory.warehouses.index",
       "permission": "inventory.stock.read",
@@ -111,6 +119,7 @@
     },
     {
       "id": "inventory.reservations",
+      "icon": "devis",
       "label": "Réservations",
       "route": "inventory.reservations.index",
       "permission": "inventory.reservation.manage",
