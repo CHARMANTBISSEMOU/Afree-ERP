@@ -42,53 +42,76 @@ final class PartnerImportController
         private readonly PartnersGate $gate,
     ) {}
 
-    /** Page web d'import réservée aux clients de l'organisation active. */
-    public function page(Request $request): View
+    /** Aperçu et confirmation dans l’annuaire du rôle sélectionné. */
+    public function page(Request $request, string $role = 'customer'): View
     {
-        $actor = Actor::fromRequest($request);
-        $this->authorizeRun($actor);
-        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('customer', 'create')), 403);
+        $this->authorizeRoleImport(Actor::fromRequest($request), $role);
+        $section = $role === 'supplier' ? 'suppliers' : 'customers';
 
-        return view('partners::import.customers', [
-            'uploadUrl' => route('partners.api.import.customers.store'),
-            'confirmUrl' => route('partners.api.import.customers.confirm', ['import' => '__IMPORT_ID__']),
-            'templateUrl' => route('partners.customers.import.template'),
+        return view('partners::import.directory', [
+            'supplier' => $role === 'supplier',
+            'listUrl' => route('partners.'.$section.'.index'),
+            'uploadUrl' => route('partners.api.import.'.$section.'.store'),
+            'confirmUrl' => route('partners.api.import.'.$section.'.confirm', ['import' => '__IMPORT_ID__']),
+            'templateUrl' => route('partners.'.$section.'.import.template'),
         ]);
     }
 
-    /** Télécharge le modèle CSV livré avec le module. */
-    public function template(Request $request)
+    /** Télécharge un modèle dont les indicateurs correspondent à l’annuaire. */
+    public function template(Request $request, string $role = 'customer')
     {
-        $actor = Actor::fromRequest($request);
-        $this->authorizeRun($actor);
-        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('customer', 'create')), 403);
+        $this->authorizeRoleImport(Actor::fromRequest($request), $role);
+        if ($role === 'supplier') {
+            return response()->streamDownload(static function (): void {
+                echo "name;kind;is_customer;is_supplier;email;notes\r\n";
+                echo "Coopérative Démo;company;0;1;fournisseur@example.invalid;Exemple à remplacer\r\n";
+            }, 'modele-import-fournisseurs.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
 
         return response()->download(dirname(__DIR__, 3).'/resources/templates/partners_customers_import_modele.csv', 'modele-import-clients.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
     }
 
-    /** Aperçu CSV limité au rôle client pour l'écran web. */
     public function storeCustomers(Request $request): JsonResponse
     {
-        $actor = Actor::fromRequest($request);
-        $this->authorizeCustomerImport($actor);
-        $request->merge(['dry_run' => true]);
-
-        return $this->upload($request, $actor, ['customer']);
+        return $this->previewRole($request, 'customer');
     }
 
-    /** Confirmation de l'aperçu client : aucun rôle fournisseur ne peut être créé par ce parcours. */
-    public function confirmCustomers(Request $request, string $import): JsonResponse
+    public function storeSuppliers(Request $request): JsonResponse
+    {
+        return $this->previewRole($request, 'supplier');
+    }
+
+    private function previewRole(Request $request, string $role): JsonResponse
     {
         $actor = Actor::fromRequest($request);
-        $this->authorizeCustomerImport($actor);
+        $this->authorizeRoleImport($actor, $role);
+        $request->merge(['dry_run' => true]);
+
+        return $this->upload($request, $actor, [$role]);
+    }
+
+    public function confirmCustomers(Request $request, string $import): JsonResponse
+    {
+        return $this->confirmRole($request, $import, 'customer');
+    }
+
+    public function confirmSuppliers(Request $request, string $import): JsonResponse
+    {
+        return $this->confirmRole($request, $import, 'supplier');
+    }
+
+    private function confirmRole(Request $request, string $import, string $role): JsonResponse
+    {
+        $actor = Actor::fromRequest($request);
+        $this->authorizeRoleImport($actor, $role);
         $request->validate(['allow_possible_duplicates' => ['sometimes', 'boolean']]);
         $entry = $this->find($actor, $import);
         abort_unless($entry->status === PartnerImport::PREVIEWED, 409);
 
         try {
-            $result = $this->import->confirm($entry, $actor, ['customer'], $request->boolean('allow_possible_duplicates'));
+            $result = $this->import->confirm($entry, $actor, [$role], $request->boolean('allow_possible_duplicates'));
         } catch (ImportAlreadyConfirmed) {
             abort(409);
         } catch (ImportFileMissing) {
@@ -165,10 +188,10 @@ final class PartnerImportController
         abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('import', 'run')), 403);
     }
 
-    private function authorizeCustomerImport(Actor $actor): void
+    private function authorizeRoleImport(Actor $actor, string $role): void
     {
         $this->authorizeRun($actor);
-        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code('customer', 'create')), 403);
+        abort_unless($this->gate->allows($actor->userId, $actor->organizationId, PartnersGate::code($role, 'create')), 403);
     }
 
     /** Un import d'une autre organisation répond 404 ; celui d'un autre utilisateur de la même organisation répond 403. */

@@ -54,6 +54,38 @@ final class ImportApiTest extends TestCase
         $this->actAs($this->memberWith($this->org, $permissions), $this->org);
     }
 
+    public function test_supplier_directory_previews_and_confirms_only_suppliers(): void
+    {
+        $this->importer([...self::ALL, 'partners.supplier.read']);
+        $this->get(route('partners.suppliers.index'))->assertOk()->assertSee('Importer des fournisseurs CSV');
+        $this->get(route('partners.suppliers.import'))->assertOk()
+            ->assertSee('Importer des fournisseurs')->assertSee(route('partners.api.import.suppliers.store'));
+        $this->get(route('partners.suppliers.import.template'))->assertDownload('modele-import-fournisseurs.csv');
+
+        $file = UploadedFile::fake()->createWithContent('fournisseurs.csv', self::HEADER
+            ."Grossiste Démo;company;0;1;;;\n"
+            ."Client voisin;company;1;0;;;\n"
+            ."Partenaire mixte;company;1;1;;;\n");
+        $response = $this->post('/api/v1/partners/import/fournisseurs', ['file' => $file], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.dry_run', true)->assertJsonPath('data.created_rows', 1)
+            ->assertJsonPath('data.failed_rows', 2);
+        $this->assertDatabaseCount('partners_partners', 0);
+
+        $url = '/api/v1/partners/import/fournisseurs/'.$response->json('data.id').'/confirm';
+        $this->postJson($url)->assertOk()->assertJsonPath('data.created_rows', 1)->assertJsonPath('data.failed_rows', 2);
+        $this->postJson($url)->assertConflict();
+        $this->assertDatabaseCount('partners_partners', 1);
+        $this->assertDatabaseHas('partners_partners', ['name' => 'Grossiste Démo', 'is_supplier' => true, 'is_customer' => false]);
+    }
+
+    public function test_supplier_csv_requires_the_supplier_creation_permission(): void
+    {
+        $this->importer(['partners.import.run', 'partners.customer.create', 'partners.supplier.read']);
+        $this->get(route('partners.suppliers.index'))->assertOk()->assertDontSee('Importer des fournisseurs CSV');
+        $this->get(route('partners.suppliers.import'))->assertForbidden();
+        $this->postJson('/api/v1/partners/import/fournisseurs')->assertForbidden();
+    }
+
     public function test_upload_creates_partners_and_returns_the_report(): void
     {
         $this->importer();
