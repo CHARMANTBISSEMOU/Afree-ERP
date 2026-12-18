@@ -3,8 +3,11 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Http\Controllers;
 
+use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Catalog\Contracts\Services\ProductQuery;
+use Afree\Catalog\Contracts\Services\UnitQuery;
 use Afree\Inventory\Security\InventoryGate;
+use Afree\Inventory\Application\InitialStockProduct;
 use Afree\Inventory\Application\MovementService;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
@@ -39,6 +42,8 @@ final class MovementController
         private StockLevelService $stockLevels,
         private WarehouseService $warehouses,
         private ProductQuery $products,
+        private UnitQuery $units,
+        private InitialStockProduct $initialProducts,
     ) {}
 
     // ---------- Écrans de saisie ----------
@@ -65,7 +70,10 @@ final class MovementController
     public function storeReceipt(Request $request): RedirectResponse
     {
         $org = $this->authorize($request, 'inventory.movement.create');
-        $data = $request->validate($this->formRules());
+        $data = $request->validate($this->formRules() + [
+            'initial_product' => 'nullable|uuid|same:product_id',
+        ]);
+        $initial = $this->initialProducts->find($data['initial_product'] ?? null, $org, (int) $request->user()->id);
 
         try {
             $movement = $this->service->receive(
@@ -80,8 +88,13 @@ final class MovementController
             ? 'Entrée enregistrée.'
             : 'Cette entrée était déjà enregistrée : rien n\'a été ajouté une deuxième fois.';
 
+        if ($initial !== null && ! $this->gate->allows((int) $request->user()->id, $org, 'inventory.stock.read')) {
+            return redirect()->route('inventory.movements.receipt.create')->with('inventory_notice', $notice);
+        }
+
         return redirect()
-            ->route('inventory.stock.index', ['warehouse_id' => $data['warehouse_id']])
+            ->route('inventory.stock.index', ['warehouse_id' => $data['warehouse_id']]
+                + ($initial ? ['product' => $initial->id] : []))
             ->with('inventory_notice', $notice);
     }
 
@@ -240,6 +253,26 @@ final class MovementController
     private function movementForm(Request $request, string $view): View
     {
         $org = $this->authorize($request, 'inventory.movement.create');
+        $userId = (int) $request->user()->id;
+        $initial = $view === 'inventory::movements.receipt'
+            ? $this->initialProducts->find($request->query('initial_product'), $org, $userId) : null;
+        if ($initial !== null) {
+            $inventoryRead = $this->gate->allows($userId, $org, 'inventory.stock.read');
+            $catalogRead = $this->gate->allows($userId, $org, ModuleLifecycle::permission('afree_catalog'))
+                && $this->gate->allows($userId, $org, 'catalog.product.read');
+
+            return view($view, [
+                'products' => [],
+                'warehouses' => $this->warehouses->list($org, activeOnly: true),
+                'initialProduct' => $initial,
+                'initialUnit' => $this->units->findUnit($org, $initial->unitId)?->name,
+                'catalogProductUrl' => $catalogRead ? route('catalog.products.show', $initial->id) : null,
+                'initialWarehouseUrl' => $this->gate->allows($userId, $org, 'inventory.warehouse.manage')
+                    ? route('inventory.warehouses.create', ['initial_product' => $initial->id]) : null,
+                'receiptBackUrl' => $inventoryRead ? route('inventory.stock.index', ['product' => $initial->id]) : route('inventory.movements.receipt.create'),
+                'idempotencyKey' => old('idempotency_key', (string) Str::uuid()),
+            ]);
+        }
         $products = $this->stockLevels->activeStockableChoices($org);
         $lookup = $this->lookupProduct($org, trim((string) $request->query('code', '')));
 
@@ -252,6 +285,11 @@ final class MovementController
             'products' => $products,
             'warehouses' => $this->warehouses->list($org, activeOnly: true),
             'lookup' => $lookup,
+            'catalogCreateUrl' => $view === 'inventory::movements.receipt'
+                && $this->gate->allows($userId, $org, ModuleLifecycle::permission('afree_catalog'))
+                && $this->gate->allows($userId, $org, 'catalog.product.read')
+                && $this->gate->allows($userId, $org, 'catalog.product.create')
+                ? route('catalog.products.create') : null,
             'selectedProductId' => old('product_id', ($lookup['status'] ?? null) === 'found' ? $lookup['product']['id'] : null),
             // Une clé par formulaire affiché : un renvoi du même formulaire ne crée pas un 2e mouvement.
             'idempotencyKey' => old('idempotency_key', (string) Str::uuid()),

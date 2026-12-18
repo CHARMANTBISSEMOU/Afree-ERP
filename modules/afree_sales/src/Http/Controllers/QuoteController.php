@@ -99,11 +99,16 @@ final readonly class QuoteController
         foreach (['update', 'send', 'accept', 'reject'] as $verb) {
             $permissions[$verb] = $this->permits($request, 'sales.quote.'.$verb);
         }
-        $canConvert = $this->permits($request, 'sales.order.create') && $this->permits($request, 'sales.order.read');
+        $canReadOrders = $this->permits($request, 'sales.order.read');
+        $linkedOrder = $status === QuoteStatus::Accepted && $canReadOrders
+            ? DB::table('sales_orders')->where('organization_id', $this->org($request))
+                ->where('quote_id', $quoteId)->first(['id', 'number'])
+            : null;
+        $canConvert = $linkedOrder === null && $canReadOrders && $this->permits($request, 'sales.order.create');
 
         return view('sales::quotes.show', [
             'quote' => $quote, 'status' => $status->value, 'lines' => $this->lines($request, $quoteId),
-            'permissions' => $permissions, 'canConvert' => $canConvert,
+            'permissions' => $permissions, 'canConvert' => $canConvert, 'linkedOrder' => $linkedOrder,
         ]);
     }
 

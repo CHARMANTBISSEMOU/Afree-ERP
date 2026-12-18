@@ -133,15 +133,23 @@ final class CatalogController extends CatalogHttp
         }
         $organization = (string) $request->attributes->get('organization_id');
         $permissions = app(OrganizationContext::class)->permissionSet((int) $request->user()->id, $organization);
+        $stockActive = in_array('afree_inventory', app(ModuleLifecycle::class)->activeModuleIds($organization), true)
+            && (isset($permissions[ModuleLifecycle::permission('afree_stock')]) || isset($permissions[ModuleLifecycle::permission('afree_inventory')]));
+        $justCreated = $request->session()->get('catalog_created_product') === $product->id;
         $stockUrl = $product->type !== 'service'
             && Route::has('inventory.stock.index')
-            && in_array('afree_inventory', app(ModuleLifecycle::class)->activeModuleIds($organization), true)
+            && $stockActive
             && isset($permissions['inventory.stock.read'])
-            && (isset($permissions[ModuleLifecycle::permission('afree_stock')]) || isset($permissions[ModuleLifecycle::permission('afree_inventory')]))
             ? route('inventory.stock.index', ['product' => $product->id]) : null;
+        $initialStockUrl = $justCreated && ! $product->archived_at
+            && in_array($product->type, ['stockable', 'consumable'], true)
+            && $stockActive && isset($permissions['inventory.movement.create'])
+            && Route::has('inventory.movements.receipt.create')
+            ? route('inventory.movements.receipt.create', ['initial_product' => $product->id]) : null;
         return $this->page($request, 'products.show', $this->references($request) + [
             'product'=>$product, 'price'=>$product->archived_at ? null : $this->resolve($request, $id),
             'hasImage'=>$this->images($request, $id)->exists(), 'stockUrl'=>$stockUrl,
+            'justCreated'=>$justCreated, 'initialStockUrl'=>$initialStockUrl,
         ]);
     }
 
@@ -242,8 +250,11 @@ final class CatalogController extends CatalogHttp
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['sku'=>'La référence ou le code-barres est déjà utilisé dans cette entreprise.']);
         }
-        return $this->api($request) ? response()->json($this->find($request, $key), $id ? 200 : 201)
-            : redirect()->route('catalog.products.show', $key);
+        if ($this->api($request)) {
+            return response()->json($this->find($request, $key), $id ? 200 : 201);
+        }
+        $response = redirect()->route('catalog.products.show', $key);
+        return $id ? $response : $response->with('catalog_created_product', $key);
     }
 
     private function nextReference(Request $request, ?string $categoryId): string

@@ -189,26 +189,35 @@ final class PurchaseOrderController
         if ($this->isApi($request)) {
             return response()->json(['data' => $this->serializeOrder($record, includeRelations: true)]);
         }
-        $warehouses = $container->bound(StockQuery::class)
-            ? $container->make(StockQuery::class)->listWarehouses($this->org($request))
-            : [];
         $org = $this->org($request);
         $actor = (int) $request->user()->id;
         $activeModules = $container->make(ModuleLifecycle::class)->activeModuleIds($org);
-        $canViewStockMovements = Route::has('inventory.movements.index')
-            && in_array('afree_inventory', $activeModules, true)
+        $stockAvailable = in_array('afree_inventory', $activeModules, true)
             && in_array('afree_catalog', $activeModules, true)
+            && $container->bound(StockQuery::class);
+        $canReceive = $this->gate->allows($actor, $org, 'purchase.receipt.create');
+        $warehouses = $canReceive && $record->status->isReceivable() && $stockAvailable
+            ? $container->make(StockQuery::class)->listWarehouses($org)
+            : [];
+        $canViewStockMovements = $stockAvailable
+            && Route::has('inventory.movements.index')
             && $this->gate->allowsAny($actor, $org, ModuleLifecycle::permission('afree_inventory'), ModuleLifecycle::permission('afree_stock'))
             && $this->gate->allows($actor, $org, 'inventory.stock.read');
+        $isAuthor = $record->created_by !== null && (int) $record->created_by === $actor;
+        $alreadyApproved = $record->approvals->contains(static fn (PurchaseOrderApproval $approval): bool => (int) $approval->approver_id === $actor);
 
         return view('purchase::orders.show', [
             'order' => $record,
             'canViewStockMovements' => $canViewStockMovements,
+            'stockAvailable' => $stockAvailable,
             'warehouses' => $warehouses,
-            'canSubmit' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.submit'),
-            'canApprove' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.approve'),
-            'canCancel' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.cancel'),
-            'canReceive' => $this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.receipt.create'),
+            'canSubmit' => $this->gate->allows($actor, $org, 'purchase.order.submit'),
+            'canApprove' => !$isAuthor && !$alreadyApproved && $this->gate->allows($actor, $org, 'purchase.order.approve'),
+            'canCancel' => $this->gate->allows($actor, $org, 'purchase.order.cancel'),
+            'canReceive' => $canReceive,
+            'isAuthor' => $isAuthor,
+            'alreadyApproved' => $alreadyApproved,
+            'remainingApprovals' => max(0, (int) $record->required_approvals - $record->approvals->count()),
         ]);
     }
 
@@ -270,6 +279,10 @@ final class PurchaseOrderController
     {
         if ($this->isApi($request)) {
             return response()->json(['data' => $this->serializeOrder($order, includeRelations: true)]);
+        }
+
+        if ($this->gate->allows((int) $request->user()->id, $this->org($request), 'purchase.order.read')) {
+            return redirect()->route('purchase.orders.show', $order->id);
         }
 
         return redirect()->route('purchase.orders.index');

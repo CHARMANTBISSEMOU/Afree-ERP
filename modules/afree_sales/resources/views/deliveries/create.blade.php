@@ -5,6 +5,7 @@
     <div class="mb-4">
         <h1 class="h3">Créer un bon de livraison</h1>
         <p class="text-muted">Commande : {{ $order->number }}</p>
+        <p>Indiquez uniquement les quantités livrées maintenant. Ce que vous ne livrez pas reste sur la commande.</p>
     </div>
 
     @if ($errors->any())

@@ -124,6 +124,54 @@ final class PurchaseApprovalWorkflowTest extends TestCase
             ->assertJsonPath('data.approved_by', $approver->id);
     }
 
+    public function test_web_next_step_shows_only_actions_the_current_person_can_complete(): void
+    {
+        $org = $this->createOrganization();
+        $supplier = $this->createSupplier($org);
+        $product = $this->createProduct($org);
+        $this->actingAsWithPermissions($org, ['purchase.approval.manage']);
+        $this->postJson(self::API.'approval-rules', [
+            'name' => 'Double approbation',
+            'min_amount' => '1000.00',
+            'required_approvals' => 2,
+        ])->assertCreated();
+
+        $author = $this->actingAsWithPermissions($org, [
+            'purchase.order.create', 'purchase.order.read', 'purchase.order.submit', 'purchase.order.approve',
+        ]);
+        $order = $this->postJson(self::API.'orders', [
+            'supplier_id' => $supplier,
+            'lines' => [['product_id' => $product, 'ordered_qty' => '2', 'negotiated_unit_price' => '1000']],
+        ])->assertCreated()->json('data.id');
+        $show = route('purchase.orders.show', $order);
+        $submit = route('purchase.orders.submit', $order);
+        $approve = route('purchase.orders.approve', $order);
+        $cancel = route('purchase.orders.cancel', $order);
+        $this->get($show)->assertOk()->assertSee('Suite de la commande')->assertSee($submit)->assertDontSee($approve);
+
+        $this->actingAsWithPermissions($org, ['purchase.order.read']);
+        $this->get($show)->assertOk()->assertSee('Une personne autorisée doit soumettre')->assertDontSee($submit);
+
+        $this->actingAs($author);
+        $this->post($submit)->assertRedirect($show);
+        $this->get($show)->assertOk()->assertSee('Approbations restantes : 2')
+            ->assertSee('L’auteur ne peut pas approuver')->assertDontSee($approve)->assertDontSee('#purchase-receive');
+
+        $this->actingAsWithPermissions($org, ['purchase.order.read', 'purchase.order.approve']);
+        $this->get($show)->assertOk()->assertSee($approve);
+        $this->post($approve)->assertRedirect($show);
+        $this->get($show)->assertOk()->assertSee('Approbations restantes : 1')
+            ->assertSee('Votre approbation est enregistrée')->assertDontSee($approve);
+
+        $this->actingAsWithPermissions($org, ['purchase.order.read', 'purchase.order.approve', 'purchase.order.cancel', 'purchase.receipt.create']);
+        $this->post($approve)->assertRedirect($show);
+        $this->get($show)->assertOk()->assertSee('La commande est ouverte')
+            ->assertSee('Activez les modules Stocks et Catalogue')->assertDontSee('#purchase-receive');
+
+        $this->post($cancel)->assertRedirect($show);
+        $this->get($show)->assertOk()->assertSee('La commande est annulée')->assertDontSee('#purchase-receive');
+    }
+
     public function test_multi_approval_threshold_requires_distinct_non_author_approvers(): void
     {
         $org = $this->createOrganization();

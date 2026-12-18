@@ -104,7 +104,10 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         $invoiceDetailUrl = route('billing.invoices.show', ['invoice' => $invoice->id]);
         $orderDetailUrl = route('sales.orders.show', ['orderId' => $order->id]);
         $paymentFormUrl = route('billing.payments.create', ['invoice_id' => $invoice->id]);
+        $issueWebUrl = route('billing.invoices.issue', ['invoice' => $invoice->id]);
         $this->get($invoiceDetailUrl)->assertOk()
+            ->assertSeeText('Ce brouillon n’a pas de numéro définitif.')
+            ->assertSee($issueWebUrl)
             ->assertSee($orderDetailUrl)->assertSeeText($order->number)
             ->assertDontSee($paymentFormUrl);
         $this->get($orderDetailUrl)->assertOk();
@@ -113,11 +116,15 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.order.read']);
         $this->get($deliveryDetailUrl)->assertOk()->assertDontSee($invoiceDetailUrl);
         $this->get($invoiceDetailUrl)->assertForbidden();
+        $this->loginWithPermissions($org, ['billing.invoice.read']);
+        $this->get($invoiceDetailUrl)->assertOk()->assertDontSee($issueWebUrl);
+        $this->post($issueWebUrl)->assertForbidden();
         $this->actingAs($operator);
+        $this->followingRedirects()->post($issueWebUrl)
+            ->assertOk()->assertSeeText('La facture a été émise.')
+            ->assertSeeText('Reste à payer : 50 000 FCFA');
         $issueUrl = route('billing.api.invoices.issue', ['invoice' => $invoice->id]);
-        $issue = $this->postJson($issueUrl)->assertCreated()
-            ->assertJsonPath('data.status', 'issued')->assertJsonPath('data.total_amount', 50000);
-        $number = $issue->json('data.number');
+        $number = $invoice->fresh()->number;
         self::assertNotEmpty($number);
         $this->get($deliveryDetailUrl)->assertOk()->assertSee($invoiceDetailUrl)->assertSeeText('Voir la facture '.$number);
         $this->postJson($issueUrl)->assertOk()->assertJsonPath('replayed', true)->assertJsonPath('data.number', $number);
@@ -147,6 +154,8 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         $this->postJson('/api/v1/billing/payments', $payment)->assertOk()->assertJsonPath('meta.replayed', true);
         self::assertEquals(30000, $invoice->fresh()->computedBalanceAmount());
         self::assertSame('partially_paid', $invoice->fresh()->status);
+        $this->get($invoiceDetailUrl)->assertOk()
+            ->assertSeeText('Reste à payer : 30 000 FCFA')->assertSee($paymentFormUrl);
 
         $payment['amount'] = 30000;
         $payment['idempotency_key'] = 'facture-papeterie-solde';
@@ -156,7 +165,7 @@ final class DeliveredInvoiceSettlementTest extends TestCase
         self::assertSame('paid', $invoice->fresh()->status);
         $this->assertDatabaseCount('billing_payments', 2);
         $this->assertDatabaseCount('billing_payment_allocations', 2);
-        $this->get($invoiceDetailUrl)->assertOk()->assertDontSee($paymentFormUrl);
-
+        $this->get($invoiceDetailUrl)->assertOk()
+            ->assertSeeText('Aucun paiement supplémentaire n’est attendu.')->assertDontSee($paymentFormUrl);
     }
 }

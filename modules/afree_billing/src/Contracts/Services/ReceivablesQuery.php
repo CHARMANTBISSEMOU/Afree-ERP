@@ -25,6 +25,8 @@ interface ReceivablesQuery
         int $limit = 100,
     ): array;
 
+    public function hasOverdue(string $organizationId, ?string $asOfDate = null): bool;
+
     public function customerTotals(
         string $organizationId,
         string $customerId,

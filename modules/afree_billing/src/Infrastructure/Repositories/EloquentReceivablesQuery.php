@@ -10,6 +10,7 @@ use Afree\Billing\Contracts\Services\ReceivablesQuery;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
 use Afree\Billing\Infrastructure\Models\BillingPayment;
 use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 final class EloquentReceivablesQuery implements ReceivablesQuery
 {
@@ -55,14 +56,7 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
         int $limit = 100,
     ): array {
         $refDate = $this->referenceDate($asOfDate);
-        $refDateString = $refDate->format('Y-m-d');
-
-        $rows = BillingInvoice::query()
-            ->where('organization_id', $organizationId)
-            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
-            ->whereNotNull('due_date')
-            ->whereDate('due_date', '<', $refDateString)
-            ->withSum('allocations', 'amount')
+        $rows = $this->overdueInvoices($organizationId, $refDate)
             ->orderBy('due_date')
             ->orderBy('number')
             ->get();
@@ -76,6 +70,26 @@ final class EloquentReceivablesQuery implements ReceivablesQuery
         }
 
         return array_slice($overdue, 0, max(1, $limit));
+    }
+
+    public function hasOverdue(string $organizationId, ?string $asOfDate = null): bool
+    {
+        $invoices = $this->overdueInvoices($organizationId, $this->referenceDate($asOfDate))
+            ->lazyById(30);
+
+        return $invoices->first(static fn (BillingInvoice $invoice): bool => $invoice->computedBalanceAmount() > 0) !== null;
+    }
+
+    /** @return Builder<BillingInvoice> */
+    private function overdueInvoices(string $organizationId, DateTimeImmutable $reference): Builder
+    {
+        return BillingInvoice::query()
+            ->where('organization_id', $organizationId)
+            ->whereIn('status', ['issued', 'partially_paid', 'partially_credited'])
+            ->whereNotNull('due_date')
+            ->whereDate('due_date', '<', $reference->format('Y-m-d'))
+            ->withSum('allocations', 'amount')
+            ->withSum(['creditNotes' => static fn (Builder $credits): Builder => $credits->where('status', 'issued')], 'amount');
     }
 
     public function customerTotals(

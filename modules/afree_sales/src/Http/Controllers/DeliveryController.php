@@ -64,6 +64,9 @@ final class DeliveryController
             ->orderBy('label')
             ->get();
 
+        $sourceOrder = DB::table('sales_orders')->where('organization_id', $organizationId)
+            ->where('id', $delivery->order_id)->first(['id', 'number', 'customer_name']);
+
         $invoice = null;
         if (Route::has('billing.invoices.show')
             && $this->organizationContext->permits((int) $request->user()->id, $organizationId, 'billing.invoice.read')
@@ -73,7 +76,7 @@ final class DeliveryController
             $invoice = app(InvoiceQuery::class)->findByDelivery($organizationId, $deliveryId);
         }
 
-        return view('sales::deliveries.show', compact('delivery', 'lines', 'invoice'));
+        return view('sales::deliveries.show', compact('delivery', 'lines', 'invoice', 'sourceOrder'));
     }
 
     public function create(Request $request, string $orderId)

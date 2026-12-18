@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Afree\Inventory\Http\Controllers;
 
+use Afree\Inventory\Application\InitialStockProduct;
 use Afree\Inventory\Application\StockLevelService;
 use Afree\Inventory\Application\WarehouseService;
 use Afree\Inventory\Domain\InventoryDomainException;
@@ -16,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\View\View;
+use Illuminate\Validation\ValidationException;
 
 final class WarehouseController
 {
@@ -23,6 +25,7 @@ final class WarehouseController
         private readonly WarehouseService $warehouses,
         private readonly StockLevelService $stockLevels,
         private readonly InventoryGate $gate,
+        private readonly InitialStockProduct $initialProducts,
     ) {}
 
     public function index(Request $request): View|AnonymousResourceCollection
@@ -53,10 +56,14 @@ final class WarehouseController
     public function create(Request $request): View
     {
         $this->requireAny($request, 'inventory.warehouse.manage');
+        $initial = $this->initialProducts->find(
+            $request->query('initial_product'), $this->org($request), (int) $request->user()->id,
+        );
 
         return view('inventory::warehouses.form', [
             'warehouse' => null,
             'can' => $this->canHelper($request),
+            'initialProduct' => $initial,
         ]);
     }
 
@@ -64,6 +71,12 @@ final class WarehouseController
     {
         $org = $this->org($request);
         $data = $request->validated();
+        $initial = $this->isApi($request) ? null : $this->initialProducts->find(
+            $request->input('initial_product'), $org, (int) $request->user()->id,
+        );
+        if ($initial && ($data['status'] ?? 'active') !== 'active') {
+            throw ValidationException::withMessages(['status' => 'Un entrepôt actif est nécessaire pour enregistrer une entrée.']);
+        }
 
         try {
             $summary = $this->warehouses->create($org, $data);
@@ -75,6 +88,11 @@ final class WarehouseController
             return (new WarehouseResource($summary))
                 ->response()
                 ->setStatusCode(201);
+        }
+
+        if ($initial) {
+            return redirect()->route('inventory.movements.receipt.create', ['initial_product' => $initial->id])
+                ->with('inventory_notice', 'Entrepôt créé. Vous pouvez maintenant saisir la quantité.');
         }
 
         return redirect()

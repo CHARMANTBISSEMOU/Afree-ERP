@@ -84,7 +84,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
     .shell>.rail{align-self:start;position:sticky;top:0;height:100vh;height:100dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#587487 transparent}
 }
 @media print{.shell>.rail{position:static;height:auto;overflow:visible}}
-</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=9"></head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
+</style><link rel="stylesheet" href="{{ asset('css/fond-papeterie-apercu.css') }}?v=9">@stack('afree_head')</head><body class="afree-wallpaper-preview{{ request()->routeIs('afree.home') ? ' afree-decor-home' : '' }}">
 @auth
 @php($org = request()->attributes->get('organization_id'))
 @if(is_string($org))
@@ -96,9 +96,12 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 @php($allowed = $lifecycle->visible($uid,$org))
 @php($nav = app(\Afree\Base\Modules\WorkspaceNavigation::class))
 <div class="shell">
-<aside class="rail">
+<aside class="rail{{ isset($actions) ? ' erp-home-rail' : '' }}">
 <a class="brand" href="{{ route('afree.home') }}"><span class="brand-cube" aria-hidden="true"><svg viewBox="0 0 28 28" width="23" height="23" fill="none"><path d="M5 22 13.8 5l8.8 17M8.8 16h10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 7h3m-1.5-1.5v3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/></svg></span>Afree-ERP</a>
-<nav aria-label="Navigation principale" class="business-nav">
+@if(isset($actions))
+<button type="button" class="secondary erp-home-nav-toggle" data-home-nav-toggle aria-controls="afree-primary-navigation" aria-expanded="false" hidden>Ouvrir le menu</button>
+@endif
+<nav aria-label="Navigation principale" id="afree-primary-navigation" class="business-nav">
 <div class="nav-group">
 @php($canSeeReportingDashboard = isset($allowed['afree_reports']) && \Illuminate\Support\Facades\Route::has('reporting.dashboard') && $lifecycle->permitted($uid, $org, 'reporting.dashboard.read'))
 <a class="nav-link overview" href="{{ route($canSeeReportingDashboard ? 'reporting.dashboard' : 'afree.home') }}" @if(request()->routeIs('afree.home', 'reporting.dashboard') || request()->route('tab')==='tableau-de-bord')aria-current="page"@endif>
