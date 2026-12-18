@@ -23,12 +23,10 @@
 <input name="sku" @required($product !== null) maxlength="80" value="{{ old('sku', $product->sku ?? '') }}" aria-describedby="catalog-reference-help">
 <small id="catalog-reference-help" class="catalog-help">{{ $product ? 'Cette référence est unique dans votre entreprise.' : 'Laissez vide pour attribuer le prochain numéro de la catégorie à l’enregistrement.' }}</small>
 </label>
-<div>
-<div class="catalog-field-row">
+<div class="catalog-barcode-field">
 <label>Code-barres <input id="catalog-create-barcode" name="barcode" maxlength="80" value="{{ old('barcode', $product->barcode ?? '') }}" aria-describedby="catalog-barcode-help"></label>
-@include('catalog::scanner', ['target'=>'catalog-create-barcode'])
-</div>
 <small id="catalog-barcode-help" class="catalog-help">Facultatif. Scannez avec la caméra, saisissez le code ou utilisez un lecteur USB. Les zéros initiaux sont conservés.</small>
+@include('catalog::scanner', ['target'=>'catalog-create-barcode'])
 </div>
 </div>
 <label>Description <textarea name="description" maxlength="10000">{{ old('description', $product->description ?? '') }}</textarea></label>

@@ -17,7 +17,7 @@
 </dialog>
 @once
     @push('afree_head')
-        <link rel="stylesheet" href="{{ asset('css/billing-invoice-scan.css') }}?v=4">
-        <script src="{{ asset('js/billing-invoice-scan.js') }}?v=4" defer></script>
+        <link rel="stylesheet" href="{{ asset('css/billing-invoice-scan.css') }}?v=5">
+        <script src="{{ asset('js/billing-invoice-scan.js') }}?v=5" defer></script>
     @endpush
 @endonce

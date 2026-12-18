@@ -13,6 +13,9 @@
 .catalog-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-top:1rem; }
 .catalog-field-row { display:flex; align-items:flex-end; gap:.5rem; }
 .catalog-field-row > label { flex:1; min-width:0; }
+.catalog-barcode-field { min-width:0; }
+.catalog-barcode-field [data-invoice-scan] { margin-top:.6rem; }
+.catalog-barcode-field [data-invoice-scan-start] { max-width:100%; white-space:normal; text-align:left; }
 .catalog-workspace textarea { display:block; width:100%; min-height:5rem; font:inherit; border:1px solid #90a4b9; border-radius:.42rem; padding:.6rem; }
 .catalog-notice { padding:.7rem .9rem; margin:.6rem 0; border-radius:.45rem; background:#e9f5ec; color:#214d31; }
 .catalog-help { display:block; margin:.35rem 0; color:var(--muted); font-size:.9rem; font-weight:400; }
