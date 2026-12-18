@@ -311,8 +311,8 @@ final class UiExtensionsTest extends TestCase
 
         $this->assertSame(1, substr_count($adminNav, '/espace/afree_partners/clients'));
         $this->assertSame(1, substr_count($adminNav, '/espace/afree_partners/fournisseurs'));
-        $this->assertMatchesRegularExpression('/data-nav-section="relation-client"[^>]*>[^\n]*Relation client(?:(?!data-nav-section=).)*?data-ui-menu="partners\.customers".*?onglets\/clients\.webp/s', $adminNav);
-        $this->assertMatchesRegularExpression('/data-nav-section="achats-stocks"[^>]*>[^\n]*Achats et stocks(?:(?!data-nav-section=).)*?data-ui-menu="partners\.suppliers".*?onglets\/fournisseurs\.webp/s', $adminNav);
+        $this->assertMatchesRegularExpression('/<details[^>]*data-nav-section="relation-client"[^>]*>\s*<summary>.*?Relation client<\/span>.*?<\/summary>(?:(?!data-nav-section=).)*?data-ui-menu="partners\.customers"[^>]*>\s*<img class="afree-photo-icon"[^>]*onglets\/clients\.webp[^>]*width="24"[^>]*height="24"/s', $adminNav);
+        $this->assertMatchesRegularExpression('/<details[^>]*data-nav-section="achats-stocks"[^>]*>\s*<summary>.*?Achats et stocks<\/span>.*?<\/summary>(?:(?!data-nav-section=).)*?data-ui-menu="partners\.suppliers"[^>]*>\s*<img class="afree-photo-icon"[^>]*onglets\/fournisseurs\.webp[^>]*width="24"[^>]*height="24"/s', $adminNav);
         $this->assertStringNotContainsString('data-ui-menus', $adminNav);
         $this->assertStringNotContainsString('Ajouter un client', $adminNav);
         $this->assertStringNotContainsString('Ajouter un fournisseur', $adminNav);

@@ -86,16 +86,26 @@ async function assertActions(page) {
         await desktop.waitForTimeout(3100);
         assert.equal(await current(desktop), second, 'Hover must pause the current slide.');
         await desktop.mouse.move(0, 0);
-        await desktop.locator(active).getByRole('button', {name: 'À quoi ça sert ?'}).focus();
-        await desktop.waitForTimeout(3100);
-        assert.equal(await current(desktop), second, 'Keyboard focus must also pause rotation.');
+        await desktop.waitForFunction(({active, second}) =>
+            document.querySelector(active)?.dataset.workflow !== second, {active, second}, {timeout: 6500});
+        assert.equal(await desktop.locator('[data-carousel-pause]').count(), 0);
         await desktop.getByRole('button', {name: 'Parcours suivant'}).click();
-        assert.notEqual(await current(desktop), second);
-        const prev = await current(desktop);
-        await desktop.locator('[data-home-action="product"]').focus();
+        const afterClick = await current(desktop);
         await desktop.mouse.move(0, 0);
+        await desktop.waitForFunction(({active, afterClick}) =>
+            document.querySelector(active)?.dataset.workflow !== afterClick, {active, afterClick}, {timeout: 6500});
+        const prev = await current(desktop);
+        await desktop.getByRole('button', {name: 'Parcours précédent'}).focus();
+        await desktop.keyboard.press('Tab');
         await desktop.waitForTimeout(3200);
-        assert.equal(await current(desktop), prev, 'Manual navigation pauses autoplay until resumed.');
+        assert.equal(await current(desktop), prev, 'Keyboard focus must pause rotation.');
+        await desktop.getByRole('heading', {name: 'Parcours de travail'}).evaluate(node => {
+            node.tabIndex = -1;
+            node.focus();
+        });
+        await desktop.locator('[data-home-action="product"]').focus();
+        await desktop.waitForFunction(({active, prev}) =>
+            document.querySelector(active)?.dataset.workflow !== prev, {active, prev}, {timeout: 6500});
         assert.deepEqual(await desktop.locator('[data-home-action]').evaluateAll(nodes => nodes.map(n => n.dataset.homeAction)), ['product', 'stock', 'quote']);
         await desktop.getByRole('button', {name: 'Tous les parcours'}).click();
         assert.ok(await desktop.locator('[data-workflow="approvisionnement"]').getByRole('link', {name: 'Stock disponible'}).isVisible());
@@ -132,6 +142,9 @@ async function assertActions(page) {
         await noJS.goto('/accueil');
         assert.equal(await noJS.locator('[data-workflow][aria-hidden]').count(), 0);
         assert.ok(await noJS.locator('[data-workflow="approvisionnement"]').getByRole('link', {name: 'Stock disponible'}).isVisible());
+        await noJS.locator('[data-workflow="vente"] img').evaluate(image => image.decode());
+        assert.deepEqual(await noJS.locator('[data-workflow="vente"] img').evaluate(image =>
+            [image.naturalWidth, image.naturalHeight]), [544, 306]);
         assert.deepEqual(errors, []);
         if (process.env.ERP_HOME_SCREENSHOT) {
             await desktop.evaluate(() => window.scrollTo(0, 0));

@@ -1,4 +1,7 @@
-<main class="container py-4">
+@extends('afree::layouts.app')
+@section('page_title', 'Créer une demande de prix · Afree-ERP')
+@section('content')
+<section class="container py-4">
     <nav aria-label="Achats"><a href="{{ route('purchase.quotes.index') }}">Demandes de prix</a></nav>
     <h1 class="my-4">Créer une demande de prix</h1>
     <p>Préparez la demande ici. Transmettez-la aux fournisseurs par votre canal habituel, puis consignez leurs réponses.</p>
@@ -41,7 +44,7 @@
         </fieldset>
         <div><button class="btn btn-primary">Enregistrer la demande</button></div>
     </form>
-</main>
+</section>
 <script>
     (() => {
         const form = document.getElementById('purchase-quote-form');
@@ -77,3 +80,4 @@
         renumber();
     })();
 </script>
+@endsection

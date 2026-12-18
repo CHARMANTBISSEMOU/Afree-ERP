@@ -1,4 +1,7 @@
-<main class="container py-4"><nav><a href="{{ route('purchase.orders.index') }}">Commandes fournisseurs</a> / {{ $order->reference }}</nav><header class="my-4"><h1>{{ $order->reference }}</h1><p>Fournisseur : {{ $order->supplier_name_snapshot }} · Créée le {{ $order->created_at?->format('d/m/Y') }} · État : {{ __('purchase::purchase.status_'.$order->status->value) }}</p><p>Livraison souhaitée : {{ $order->expected_delivery_date?->format('d/m/Y') ?? 'Non précisée' }} · Conditions de paiement : {{ $order->payment_term_days !== null ? $order->payment_term_days.' jours' : 'Non précisées' }}</p><p>Total HT {{ $order->total_excl_tax }} · Taxes {{ $order->total_tax }} · Total TTC {{ $order->total_incl_tax }} {{ $order->currency }}</p></header>
+@extends('afree::layouts.app')
+@section('page_title', 'Commande fournisseur · Afree-ERP')
+@section('content')
+<section class="container py-4"><nav><a href="{{ route('purchase.orders.index') }}">Commandes fournisseurs</a> / {{ $order->reference }}</nav><header class="my-4"><h1>{{ $order->reference }}</h1><p>Fournisseur : {{ $order->supplier_name_snapshot }} · Créée le {{ $order->created_at?->format('d/m/Y') }} · État : {{ __('purchase::purchase.status_'.$order->status->value) }}</p><p>Livraison souhaitée : {{ $order->expected_delivery_date?->format('d/m/Y') ?? 'Non précisée' }} · Conditions de paiement : {{ $order->payment_term_days !== null ? $order->payment_term_days.' jours' : 'Non précisées' }}</p><p>Total HT {{ $order->total_excl_tax }} · Taxes {{ $order->total_tax }} · Total TTC {{ $order->total_incl_tax }} {{ $order->currency }}</p></header>
     @include('purchase::orders.receipt-notice')
     @if ($errors->any())<div class="alert alert-danger" role="alert">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     @include('purchase::orders.next-action')
@@ -30,4 +33,5 @@
             @endforeach
         </section>
     @endif
-</main>
+</section>
+@endsection
