@@ -16,13 +16,15 @@ const viewport = { width: process.env.ERP_MOBILE === '1' ? 412 : 1280, height: 8
 const tracked = '[data-invoice-scan]';
 const width = 640, height = 480;
 
-function y4m(directory, type, dark) {
+function y4m(directory, type, dark, blankFrames = 0) {
   const out = path.join(directory, type + '.y4m');
   const chroma = Buffer.alloc(width * height / 2, 128);
   const luminance = Buffer.alloc(width * height, 235);
   for (let i = 0; i < luminance.length; i++) if (dark(i % width, Math.floor(i / width))) luminance[i] = 16;
+  const blank = Buffer.concat([Buffer.from('FRAME\n'), Buffer.alloc(width * height, 235), chroma]);
+  const visible = Buffer.concat([Buffer.from('FRAME\n'), luminance, chroma]);
   fs.writeFileSync(out, Buffer.concat([Buffer.from('YUV4MPEG2 W640 H480 F15:1 Ip A1:1 C420jpeg\n'),
-    Buffer.from('FRAME\n'), luminance, chroma]));
+    ...Array(blankFrames).fill(blank), ...Array(blankFrames ? 24 : 1).fill(visible)]));
   return out;
 }
 function eanPattern(value = barcode) {
@@ -89,9 +91,10 @@ function eanPattern(value = barcode) {
       ['EAN-DECENTRE', y4m(directory, 'ean-decentre', (x,y) => y >= 55 && y < 105 && pattern[Math.floor((x - 126) / 4)] === '1'), 'Riz EAN', barcode],
       ['EAN-ROTATION', y4m(directory, 'ean-rotation', (x,y) => x >= 245 && x < 395 && pattern[Math.floor((y - 96) / 3)] === '1'), 'Riz EAN', barcode],
       ['QR', y4m(directory, 'qr', (x,y) => qrPixels[y*width+x] === 1), 'Riz QR', qr],
-      ['CATALOGUE', y4m(directory, 'nouveau-produit', (x,y) => y >= 55 && y < 105 && newPattern[Math.floor((x - 126) / 4)] === '1'), null, newBarcode],
+      ['CATALOGUE', y4m(directory, 'nouveau-produit', (x,y) => y >= 55 && y < 105 && newPattern[Math.floor((x - 126) / 4)] === '1', 18), null, newBarcode],
       ['RECHERCHE', path.join(directory, 'ean.y4m'), null, barcode],
       ['FERMER', y4m(directory, 'blank', () => false), null, null],
+      ['MANUEL-VIDE', path.join(directory, 'blank.y4m'), null, null],
       ['EXPIRER', path.join(directory, 'blank.y4m'), null, null],
       ['QUITTER', path.join(directory, 'blank.y4m'), null, null],
     ];
@@ -138,6 +141,10 @@ function eanPattern(value = barcode) {
         await start.click();
         if (type === 'CATALOGUE') {
           const codeField = page.locator('#catalog-create-barcode');
+          const manual = scanner.getByRole('button', { name: 'Scanner maintenant' });
+          await manual.click();
+          await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Lecture en cours…', { exact: false }).waitFor();
+          await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Code détecté : ' + newBarcode, { exact: false }).waitFor();
           await scanner.locator('[data-invoice-scan-status]').getByText('Code-barres renseigné.', { exact: false }).waitFor();
           assert.equal(await codeField.inputValue(), newBarcode);
           assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['ended']);
@@ -178,6 +185,16 @@ function eanPattern(value = barcode) {
           if (type === 'FERMER') {
             await page.keyboard.press('Escape');
             await scanner.locator('[data-invoice-scan-status]').getByText('Caméra fermée.').waitFor();
+          } else if (type === 'MANUEL-VIDE') {
+            const manual = scanner.getByRole('button', { name: 'Scanner maintenant' });
+            const guide = scanner.locator('.invoice-scan-guide');
+            assert((await guide.boundingBox()).width > 100);
+            await manual.click();
+            await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Lecture en cours…', { exact: false }).waitFor();
+            await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Aucun code lu.', { exact: false }).waitFor();
+            assert(await manual.isEnabled());
+            assert.equal(await scanner.locator('[data-invoice-scan-preview]').getAttribute('data-scan-state'), 'miss');
+            await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
           } else if (type === 'EXPIRER') {
             await scanner.locator('[data-invoice-scan-status]').getByText('Le scan a expiré.', { exact: false }).waitFor();
           } else {
