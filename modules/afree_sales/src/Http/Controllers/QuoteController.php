@@ -151,7 +151,9 @@ final readonly class QuoteController
             }
         }
         $savedLines = $quote === null ? [] : $this->lines($request, $quote->id)->map(static fn ($line): array => [
-            'product_id' => $line->product_id, 'quantity' => $line->quantity, 'discount_percent' => $line->discount_percent,
+            'product_id' => $line->product_id, 'quantity' => $line->quantity,
+            'discount_percent' => self::compactDecimal($line->discount_percent),
+            'unit_price' => self::compactDecimal($line->unit_price_snapshot),
         ])->all();
         $oldLines = old('lines', $savedLines);
         $lines = is_array($oldLines) ? array_values(array_slice(array_filter($oldLines, 'is_array'), 0, 40)) : [];
@@ -183,6 +185,13 @@ final readonly class QuoteController
         ));
     }
 
+    private static function compactDecimal(mixed $value): string
+    {
+        $decimal = (string) $value;
+
+        return str_contains($decimal, '.') ? rtrim(rtrim($decimal, '0'), '.') : $decimal;
+    }
+
     private function save(Request $request, ?string $id = null)
     {
         $data = $request->validate([
@@ -190,9 +199,10 @@ final readonly class QuoteController
             'valid_until' => ['required', 'date_format:Y-m-d'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:40'],
-            'lines.*' => ['required', 'array:product_id,quantity,discount_percent'],
+            'lines.*' => ['required', 'array:product_id,quantity,discount_percent,unit_price'],
             'lines.*.product_id' => ['required', 'uuid'],
             'lines.*.quantity' => ['required', 'regex:/^\d{1,6}(?:[.,]\d{1,3})?$/D'],
+            'lines.*.unit_price' => ['nullable', 'regex:/^\d{1,10}(?:[.,]\d{1,2})?$/D'],
             'lines.*.discount_percent' => ['nullable', 'regex:/^\d{1,3}(?:[.,]\d{1,2})?$/D'],
         ], [
             'customer_id.required' => 'Choisissez un client.',
@@ -205,6 +215,7 @@ final readonly class QuoteController
             'lines.*.product_id.uuid' => 'Choisissez un article de la liste.',
             'lines.*.quantity.required' => 'Indiquez une quantité.',
             'lines.*.quantity.regex' => 'Indiquez une quantité avec au maximum trois décimales.',
+            'lines.*.unit_price.regex' => 'Indiquez un prix unitaire positif ou nul, avec au maximum deux décimales.',
             'lines.*.discount_percent.regex' => 'Indiquez un pourcentage de remise avec au maximum deux décimales.',
         ]);
         try {

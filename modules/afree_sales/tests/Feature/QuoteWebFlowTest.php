@@ -73,6 +73,51 @@ final class QuoteWebFlowTest extends TestCase
         $this->assertDatabaseCount('sales_quotes', 1);
     }
 
+    public function test_draft_accepts_custom_prices_and_leaves_catalog_prices_untouched(): void
+    {
+        $org = $this->createOrganization();
+        $this->setModuleState($org, 'afree_sales', 'active');
+        $this->setModuleState($org, 'afree_partners', 'active');
+        $permissions = [ModuleLifecycle::permission('afree_sales'), 'sales.quote.read', 'sales.quote.create', 'sales.quote.update'];
+        $this->loginWithPermissions($org, $permissions);
+        $product = $this->createCatalogProduct($this->createCatalogUnit());
+        $payload = [
+            'customer_id' => $this->customer($org),
+            'valid_until' => now()->addDays(10)->toDateString(),
+            'lines' => [['product_id' => $product, 'quantity' => '3', 'discount_percent' => '10', 'unit_price' => '2000,00']],
+        ];
+
+        $this->get(route('sales.quotes.create'))->assertOk()->assertSee('Prix unitaire HT')->assertSee('data-unit-price', false);
+        $this->post(route('sales.quotes.store'), $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $id = DB::table('sales_quotes')->where('organization_id', $org)->value('id');
+        $this->assertDatabaseHas('sales_quote_lines', ['quote_id' => $id, 'unit_price_snapshot' => 2000]);
+        $this->assertDatabaseHas('sales_quotes', ['id' => $id, 'total' => 5400]);
+        $this->assertDatabaseHas('catalog_products', ['id' => $product, 'standard_price' => 1000]);
+
+        $edit = route('sales.quotes.edit', $id);
+        $update = route('sales.quotes.update', $id);
+        $this->get($edit)->assertOk()->assertSee('value="2000"', false);
+        $payload['lines'][0]['unit_price'] = '2000,50';
+        $this->from($edit)->patch($update, $payload)->assertRedirect($edit)->assertSessionHasErrors('devis');
+        $this->get($edit)->assertSee('value="2000,50"', false);
+        $this->assertDatabaseHas('sales_quotes', ['id' => $id, 'total' => 5400]);
+
+        $payload['lines'][0]['unit_price'] = '-1';
+        $this->patchJson($update, $payload)->assertUnprocessable()->assertJsonValidationErrors('lines.0.unit_price');
+        $payload['lines'][0]['unit_price'] = '0';
+        $this->patch($update, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sales_quote_lines', ['quote_id' => $id, 'unit_price_snapshot' => 0]);
+
+        $payload['lines'][0]['unit_price'] = '';
+        $this->patch($update, $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('sales_quote_lines', ['quote_id' => $id, 'unit_price_snapshot' => 1000]);
+        $this->assertDatabaseHas('sales_quotes', ['id' => $id, 'total' => 2700]);
+
+        $this->loginWithPermissions($org, [ModuleLifecycle::permission('afree_sales'), 'sales.quote.read']);
+        $this->get($edit)->assertForbidden();
+        $this->patch($update, $payload)->assertForbidden();
+    }
+
     public function test_quick_customer_creation_uses_the_real_partner_route_and_keeps_quote_permissions(): void
     {
         $org = $this->createOrganization();

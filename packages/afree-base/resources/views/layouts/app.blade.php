@@ -92,6 +92,7 @@ label{font-weight:650;display:block;margin-top:.8rem}button,input,select{font:in
 .rail .nav-disclosure[open]>summary .disclosure-chevron { transform:rotate(180deg) }
 .rail .nav-disclosure.is-current>summary { background:#223d55 }
 .rail .nav-disclosure-links { margin:.22rem 0 .3rem .48rem;padding-left:.45rem;border-left:1px solid #55718b }
+.rail .nav-subgroup>.nav-disclosure-links { margin-inline-start:.35rem;padding-inline-start:.22rem }
 .rail .nav-subgroup>summary { border-color:transparent;min-height:2.45rem;font-weight:650 }
 @media(max-width:760px) {
     .rail .nav-disclosure>summary,.rail .nav-link { min-height:2.75rem }
