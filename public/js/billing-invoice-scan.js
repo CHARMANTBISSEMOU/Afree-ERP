@@ -8,6 +8,7 @@
     const dialog = scan.querySelector('[data-invoice-scan-dialog]');
     const dialogStatus = scan.querySelector('[data-invoice-scan-dialog-status]');
     const video = scan.querySelector('[data-invoice-scan-video]');
+    const target = scan.dataset.invoiceScanTarget ? document.getElementById(scan.dataset.invoiceScanTarget) : null;
     let active = null;
     let decoderLoad;
 
@@ -58,6 +59,20 @@
         if (!code || code.length > 80 || /[\u0000-\u001f\u007f]/.test(code)) {
             throw new Error('Ce code ne correspond pas à un identifiant article accepté.');
         }
+        if (target) {
+            const form = target.form;
+            const exact = form?.querySelector('[data-catalog-exact-barcode]');
+            target.value = code;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            if (exact) {
+                exact.value = code;
+                exact.disabled = false;
+            }
+            finish(session, exact ? 'Code-barres détecté. Recherche dans le Catalogue…' : 'Code-barres renseigné. Vous pouvez enregistrer la fiche.');
+            if (exact) form.requestSubmit();
+            else target.focus({ preventScroll: true });
+            return;
+        }
         const url = new URL(scan.dataset.lookup, location.href);
         if (url.origin !== location.origin) throw new Error('Adresse du Catalogue invalide.');
         url.searchParams.set('counter', '1');
@@ -78,7 +93,9 @@
         if (!response.ok || !result?.data?.id) {
             const errors = {
                 403: 'Vous n’avez pas accès au Catalogue pour cette facture.',
-                404: 'Aucun article actif ne correspond à ce code.',
+                404: /^\d{4,14}$/.test(code)
+                    ? 'Code lu : ' + code + '. Vérifiez qu’il est enregistré sur un article actif dans le Catalogue.'
+                    : 'Code lu mais absent des articles actifs du Catalogue. Vérifiez la fiche de l’article.',
                 422: 'Ce code ne peut pas être utilisé pour cette facture.',
                 429: 'Trop de scans successifs. Patientez un instant et réessayez.',
             };
@@ -105,22 +122,37 @@
     const scanFrame = session => {
         if (active !== session || session.resolving) return;
         if (video.readyState >= 2 && video.videoWidth > 0) {
+            const lib = session.lib;
+            const missed = error => error instanceof lib.NotFoundException
+                || error instanceof lib.ChecksumException || error instanceof lib.FormatException;
             try {
-                const code = session.reader.decode(video)?.getText()?.trim();
+                let result;
+                try { result = session.reader.decode(video); }
+                catch (error) { if (!missed(error)) throw error; }
+                if (!result && session.frameCount++ % 3 === 0) {
+                    const canvas = session.linearCanvas;
+                    if (canvas.width !== video.videoWidth) canvas.width = video.videoWidth;
+                    if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
+                    canvas.getContext('2d', { willReadFrequently: true }).drawImage(video, 0, 0);
+                    // Do not inherit the fast reader's alternate frame inversion.
+                    const source = new lib.HTMLCanvasElementLuminanceSource(canvas);
+                    const bitmap = new lib.BinaryBitmap(new lib.HybridBinarizer(source));
+                    try { result = session.linear.decode(bitmap, session.linearHints); }
+                    catch (error) {
+                        if (!missed(error) && !(error instanceof lib.UnsupportedOperationException)) throw error;
+                    }
+                }
+                const code = result?.getText()?.trim();
                 if (code) {
                     void readCode(session, code);
                     return;
                 }
-            } catch (error) {
-                if (!(error instanceof session.lib.NotFoundException
-                    || error instanceof session.lib.ChecksumException
-                    || error instanceof session.lib.FormatException)) {
-                    finish(session, 'La caméra ne peut pas lire les codes. Réessayez ou choisissez l’article dans la liste.');
-                    return;
-                }
+            } catch {
+                finish(session, 'La caméra ne peut pas lire les codes. Réessayez ou choisissez l’article dans la liste.');
+                return;
             }
         }
-        session.frame = setTimeout(() => scanFrame(session), 170);
+        session.frame = setTimeout(() => scanFrame(session), 240);
     };
 
     const errorFromCamera = error => ({
@@ -132,6 +164,12 @@
         AbortError: 'La caméra n’a pas pu démarrer. Réessayez.',
     }[error?.name] ?? 'Impossible de démarrer la caméra. Réessayez ou choisissez l’article dans la liste.');
 
+    if (target?.id === 'catalog-create-barcode') {
+        // Keyboard-emulating USB readers often append Enter. Do not save the form.
+        target.addEventListener('keydown', event => {
+            if (event.key === 'Enter') event.preventDefault();
+        });
+    }
     start.addEventListener('click', async () => {
         if (active) return;
         status.textContent = '';
@@ -139,7 +177,7 @@
             status.textContent = 'La caméra nécessite une adresse HTTPS ou localhost (127.0.0.1).';
             return;
         }
-        const session = { request: new AbortController(), stream: null, reader: null };
+        const session = { request: new AbortController(), stream: null, reader: null, frameCount: 0 };
         active = session;
         start.disabled = true;
         dialogStatus.textContent = 'Autorisez la caméra si le navigateur le demande…';
@@ -167,17 +205,25 @@
             const lib = await loadDecoder();
             if (active !== session) return;
             session.lib = lib;
-            const hints = new Map([[lib.DecodeHintType.POSSIBLE_FORMATS, [
-                lib.BarcodeFormat.QR_CODE, lib.BarcodeFormat.EAN_13, lib.BarcodeFormat.EAN_8,
-                lib.BarcodeFormat.UPC_A, lib.BarcodeFormat.UPC_E, lib.BarcodeFormat.CODE_128,
-                lib.BarcodeFormat.CODE_39, lib.BarcodeFormat.ITF,
-            ]]]);
-            session.reader = new lib.BrowserMultiFormatReader(hints);
+            const formats = [
+                lib.BarcodeFormat.EAN_13, lib.BarcodeFormat.EAN_8, lib.BarcodeFormat.UPC_A, lib.BarcodeFormat.UPC_E,
+                lib.BarcodeFormat.CODE_128, lib.BarcodeFormat.CODE_39, lib.BarcodeFormat.ITF,
+            ];
+            session.reader = new lib.BrowserMultiFormatReader(
+                new Map([[lib.DecodeHintType.POSSIBLE_FORMATS, [lib.BarcodeFormat.QR_CODE, ...formats]]]),
+            );
+            // Keep the fast path used for centred codes, and use the wider 1D
+            // reader only after a miss. It also checks codes turned by 90 degrees.
+            session.linearHints = new Map([
+                [lib.DecodeHintType.POSSIBLE_FORMATS, formats], [lib.DecodeHintType.TRY_HARDER, true],
+            ]);
+            session.linear = new lib.MultiFormatOneDReader(session.linearHints);
+            session.linearCanvas = document.createElement('canvas');
             video.srcObject = session.stream;
             video.hidden = false;
             await video.play();
             if (active !== session) return;
-            dialogStatus.textContent = 'Caméra active. Présentez le code de l’article.';
+            dialogStatus.textContent = 'Caméra active. Gardez le code entier dans l’image, en bonne lumière, le temps que la caméra fasse la mise au point.';
             scanFrame(session);
         } catch (error) {
             finish(session, error.message || 'Impossible de lire la caméra.');
