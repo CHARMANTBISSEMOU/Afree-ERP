@@ -87,7 +87,17 @@ function eanPattern(value = barcode) {
 
     const pattern = eanPattern();
     const newPattern = eanPattern(newBarcode);
+    // Two real, consecutive symbols in one camera session.
+    const sequence = path.join(directory, 'suite.y4m');
+    const firstFile = y4m(directory, 'suite-ean', (x,y) => y >= 150 && y < 330 && pattern[Math.floor((x - 82) / 5)] === '1');
+    const secondFile = y4m(directory, 'suite-qr', (x,y) => qrPixels[y*width+x] === 1);
+    const first = fs.readFileSync(firstFile);
+    const second = fs.readFileSync(secondFile);
+    const headerEnd = first.indexOf(10) + 1;
+    fs.writeFileSync(sequence, Buffer.concat([first.subarray(0, headerEnd),
+      ...Array(28).fill(first.subarray(headerEnd)), ...Array(28).fill(second.subarray(headerEnd))]));
     const feeds = [
+      ['SUITE', sequence, null, null],
       ['EAN', y4m(directory, 'ean', (x,y) => y >= 150 && y < 330 && pattern[Math.floor((x - 82) / 5)] === '1'), 'Riz EAN', barcode],
       ['EAN-DECENTRE', y4m(directory, 'ean-decentre', (x,y) => y >= 55 && y < 105 && pattern[Math.floor((x - 126) / 4)] === '1'), 'Riz EAN', barcode],
       ['EAN-ROTATION', y4m(directory, 'ean-rotation', (x,y) => x >= 245 && x < 395 && pattern[Math.floor((y - 96) / 3)] === '1'), 'Riz EAN', barcode],
@@ -97,7 +107,7 @@ function eanPattern(value = barcode) {
       ...(process.env.ERP_CAMERA_TEST_LABEL ? [['ETIQUETTE-REELLE', process.env.ERP_CAMERA_TEST_LABEL, null, null]] : []),
       ['FERMER', y4m(directory, 'blank', () => false), null, null],
       ['MANUEL-VIDE', path.join(directory, 'blank.y4m'), null, null],
-      ['EXPIRER', path.join(directory, 'blank.y4m'), null, null],
+      ['CONTINU', path.join(directory, 'blank.y4m'), null, null],
       ['QUITTER', path.join(directory, 'blank.y4m'), null, null],
     ];
     for (const [type, file, article, expectedCode] of feeds) {
@@ -108,19 +118,21 @@ function eanPattern(value = barcode) {
       try {
         const context = await browser.newContext({ baseURL: url.toString(), storageState: login, viewport });
         await context.addInitScript(() => {
-          window.cameraTest = { calls: 0, tracks: [], products: [] };
+          window.cameraTest = { calls: 0, tracks: [], products: [], times: [] };
           const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
           navigator.mediaDevices.getUserMedia = async constraints => {
             window.cameraTest.calls++;
             const stream = await open(constraints);
             window.cameraTest.tracks.push(...stream.getTracks());
+            window.cameraTest.openedAt = performance.now();
             return stream;
           };
           document.addEventListener('afree:invoice-catalog-product', e => {
             window.cameraTest.products.push(e.detail);
+            window.cameraTest.times.push(Math.round(performance.now() - window.cameraTest.openedAt));
           });
         });
-        if (type === 'EXPIRER') {
+        if (type === 'CONTINU') {
           await context.addInitScript(() => {
             const timer = window.setTimeout.bind(window);
             window.setTimeout = (callback, delay, ...args) => timer(callback, delay === 45000 ? 2500 : delay, ...args);
@@ -152,11 +164,12 @@ function eanPattern(value = barcode) {
           const manual = scanner.getByRole('button', { name: 'Scanner maintenant' });
           await manual.click();
           await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Lecture en cours…', { exact: false }).waitFor();
-          await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Code détecté : ' + newBarcode, { exact: false }).waitFor();
-          await scanner.locator('[data-invoice-scan-status]').getByText('Code-barres renseigné.', { exact: false }).waitFor();
+          await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Code lu : ' + newBarcode, { exact: false }).waitFor();
           assert.equal(await codeField.inputValue(), newBarcode);
+          assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['live']);
+          assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), true);
+          await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
           assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['ended']);
-          assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), false);
           await codeField.press('Enter');
           assert.match(page.url(), /nouveau-produit$/);
           await page.locator('#catalog-item-form input[name="name"]').fill('Article scanné');
@@ -165,12 +178,23 @@ function eanPattern(value = barcode) {
           await page.getByRole('heading', { name: 'Article scanné' }).waitFor();
           assert.equal(await page.getByText(newBarcode, { exact: true }).count(), 1);
         } else if (type === 'RECHERCHE') {
+          await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Code détecté : ' + barcode, { exact: false }).waitFor();
+          assert.equal(new URL(page.url()).search, '');
+          await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
+          await page.getByRole('button', { name: 'Rechercher', exact: true }).click();
           await page.waitForURL(url => url.searchParams.get('barcode') === barcode);
           assert.equal(await page.getByText('Riz EAN', { exact: true }).count(), 1);
           assert.equal(await page.getByText('Riz QR', { exact: true }).count(), 0);
+        } else if (type === 'SUITE') {
+          await page.waitForFunction(() => window.cameraTest.products.length === 2);
+          assert.deepEqual(await page.evaluate(() => window.cameraTest.products.map(p => p.name)), ['Riz EAN', 'Riz QR']);
+          assert.equal(requests.length, 2);
+          assert.equal(await page.locator('[data-pos-cart] li').count(), 2);
+          assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), true);
+          await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
         } else if (article) {
           try {
-            await scanner.locator('[data-invoice-scan-status]').getByText(article + ' ajouté à la facture.').waitFor();
+            await scanner.locator('[data-invoice-scan-dialog-status]').getByText(article + ' ajouté à la facture.').waitFor();
           } catch (error) {
             console.error(type, await scanner.locator('[data-invoice-scan-status]').textContent(),
               await scanner.locator('[data-invoice-scan-dialog-status]').textContent(),
@@ -178,6 +202,11 @@ function eanPattern(value = barcode) {
             throw error;
           }
           assert.equal(await page.evaluate(() => window.cameraTest.products[0].name), article);
+          assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), true);
+          if(type === 'EAN') {
+            console.log('EAN : premier ajout en ' + await page.evaluate(() => window.cameraTest.times[0]) + ' ms après ouverture du flux de test');
+            await page.waitForTimeout(1550);
+          } // Holding the same product must not add it again.
           assert.equal(await page.evaluate(() => window.cameraTest.products.length), 1);
           assert.equal(await page.locator('[data-pos-cart] li').count(), 1);
           assert.match(await page.locator('[data-pos-cart]').innerText(), new RegExp(article));
@@ -188,6 +217,7 @@ function eanPattern(value = barcode) {
           assert.equal(requests[0].method(), 'GET');
           assert.equal(requests[0].postData(), null);
           assert.equal(url.origin, new URL(page.url()).origin);
+          await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
         } else {
           await scanner.locator('[data-invoice-scan-video]').waitFor();
           if (type === 'FERMER') {
@@ -199,12 +229,15 @@ function eanPattern(value = barcode) {
             assert((await guide.boundingBox()).width > 100);
             await manual.click();
             await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Lecture en cours…', { exact: false }).waitFor();
-            await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Aucun code lu.', { exact: false }).waitFor();
+            await scanner.locator('[data-invoice-scan-dialog-status]').getByText('Aucun nouveau code lu.', { exact: false }).waitFor();
             assert(await manual.isEnabled());
             assert.equal(await scanner.locator('[data-invoice-scan-preview]').getAttribute('data-scan-state'), 'miss');
             await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
-          } else if (type === 'EXPIRER') {
-            await scanner.locator('[data-invoice-scan-status]').getByText('Le scan a expiré.', { exact: false }).waitFor();
+          } else if (type === 'CONTINU') {
+            await scanner.locator('[data-invoice-scan-dialog-status]').getByText('La caméra continue à chercher.', { exact: false }).waitFor();
+            assert.equal(await scanner.locator('[data-invoice-scan-dialog]').evaluate(d => d.open), true);
+            assert.deepEqual(await page.evaluate(() => window.cameraTest.tracks.map(t => t.readyState)), ['live']);
+            await scanner.getByRole('button', { name: 'Fermer la caméra' }).click();
           } else {
             await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
           }

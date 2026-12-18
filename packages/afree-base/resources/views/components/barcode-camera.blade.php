@@ -1,6 +1,6 @@
 <dialog id="{{ $id }}" data-invoice-scan-dialog aria-labelledby="{{ $id }}-title" aria-describedby="{{ $id }}-guide">
     <h2 id="{{ $id }}-title">{{ $title }}</h2>
-    <p id="{{ $id }}-guide">Placez le code entier et ses marges dans le cadre. Le scan est automatique ; vous pouvez aussi lancer une tentative.</p>
+    <p id="{{ $id }}-guide">Placez le code entier et ses marges dans le cadre. La caméra scanne en continu jusqu’à ce que vous la fermiez.</p>
     <div class="invoice-scan-preview" data-invoice-scan-preview data-scan-state="starting">
         <video data-invoice-scan-video autoplay muted playsinline aria-label="Aperçu caméra" hidden></video>
         <div class="invoice-scan-guide" aria-hidden="true"><span></span></div>
@@ -17,7 +17,7 @@
 </dialog>
 @once
     @push('afree_head')
-        <link rel="stylesheet" href="{{ asset('css/billing-invoice-scan.css') }}?v=5">
-        <script src="{{ asset('js/billing-invoice-scan.js') }}?v=5" defer></script>
+        <link rel="stylesheet" href="{{ asset('css/billing-invoice-scan.css') }}?v=6">
+        <script src="{{ asset('js/billing-invoice-scan.js') }}?v=6" defer></script>
     @endpush
 @endonce

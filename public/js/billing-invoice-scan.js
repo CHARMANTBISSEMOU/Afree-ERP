@@ -33,6 +33,8 @@
     const stopTracks = stream => stream?.getTracks().forEach(track => track.stop());
     const stopVideo = session => {
         clearTimeout(session.frame);
+        clearTimeout(session.manualTimer);
+        clearTimeout(session.initialHint);
         stopTracks(session.stream);
         session.stream = null;
         video.pause();
@@ -44,8 +46,6 @@
     const finish = (session, message = '') => {
         if (active !== session) return;
         active = null;
-        clearTimeout(session.expiry);
-        clearTimeout(session.confirmation);
         session.request.abort();
         trigger.disabled = true;
         picker.hidden = true;
@@ -89,11 +89,9 @@
                 exact.value = code;
                 exact.disabled = false;
             }
-            finish(session, exact ? 'Code détecté : ' + codeLabel(code) + '. Recherche dans le Catalogue…'
-                : 'Code-barres renseigné. Code lu : ' + codeLabel(code) + '. Vous pouvez enregistrer la fiche.');
-            if (exact) form.requestSubmit();
-            else target.focus({ preventScroll: true });
-            return;
+            session.fieldLocked = true;
+            return exact ? 'Code détecté : ' + codeLabel(code) + '. Fermez la caméra, puis cliquez sur Rechercher.'
+                : 'Code-barres renseigné. Code lu : ' + codeLabel(code) + '. Fermez la caméra, puis enregistrez la fiche.';
         }
         const url = new URL(scan.dataset.lookup, location.href);
         if (url.origin !== location.origin) throw new Error('Adresse du Catalogue invalide.');
@@ -128,24 +126,56 @@
             detail: product, cancelable: true,
         }));
         if (!used) throw new Error('Le panier n’a pas accepté cet article. Vérifiez les quantités et la limite de lignes.');
-        finish(session, product.name + ' ajouté à la facture. Code lu : ' + codeLabel(code) + '.');
+        return product.name + ' ajouté à la facture. Code lu : ' + codeLabel(code) + '. Présentez l’article suivant.';
     };
 
+    const showResult = (session, state, message) => {
+        if (active !== session) return;
+        status.textContent = message;
+        feedback(state, message);
+    };
     const readCode = async (session, code) => {
-        if (active !== session || session.resolving) return;
+        if (active !== session || session.resolving || session.fieldLocked || document.hidden) return;
+        const now = Date.now();
+        for (const [value, seen] of session.recent) {
+            if (now - seen > 1250) session.recent.delete(value);
+        }
+        const held = session.recent.has(code);
+        session.recent.set(code, now);
+        if (held) return;
+        session.sawCode = true;
         session.resolving = true;
-        // Stop the webcam immediately; the detected result remains visible.
-        stopVideo(session);
+        session.manualUntil = 0;
+        clearTimeout(session.manualTimer);
+        clearTimeout(session.initialHint);
         trigger.disabled = true;
-        picker.hidden = true;
         feedback('found', 'Code détecté : ' + codeLabel(code) + (target ? '.' : '. Recherche de l’article…'));
-        session.confirmation = setTimeout(async () => {
-            if (active !== session) return;
-            try { await findAndAdd(session, code); }
-            catch (error) { finish(session, error.message); }
-        }, 380);
+        try {
+            const message = await findAndAdd(session, code);
+            if (message) showResult(session, 'found', message);
+        } catch (error) {
+            showResult(session, 'miss', error.message);
+        } finally {
+            if (active === session) {
+                session.resolving = false;
+                session.recent.set(code, Date.now());
+                trigger.disabled = false;
+                if (session.disconnected) return;
+                trigger.textContent = session.fieldLocked ? 'Scanner un autre code' : 'Scanner maintenant';
+                queueFrame(session);
+            }
+        }
     };
 
+    const nativeFormats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'];
+    const attachNativeReader = async session => {
+        try {
+            const Detection = window.BarcodeDetector;
+            if (typeof Detection !== 'function' || !Detection.getSupportedFormats) return;
+            const formats = (await Detection.getSupportedFormats()).filter(format => nativeFormats.includes(format));
+            if (formats.length && active === session) session.native = new Detection({ formats });
+        } catch { /* Continue with bundled ZXing. */ }
+    };
     const rectangle = () => [
         Math.round(video.videoWidth * .09), Math.round(video.videoHeight * .23),
         Math.round(video.videoWidth * .82), Math.round(video.videoHeight * .54),
@@ -165,13 +195,19 @@
             return null;
         }
     };
+    const queueFrame = (session, delay = 105) => {
+        clearTimeout(session.frame);
+        if (active !== session || document.hidden || session.fieldLocked || !session.startedAt) return;
+        session.frame = setTimeout(() => scanFrame(session), delay);
+    };
     const scanFrame = session => {
-        if (active !== session || session.resolving) return;
-        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        if (active !== session || document.hidden || session.fieldLocked) return;
+        if (!session.resolving && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0
+            && video.currentTime !== session.lastFrameTime) {
+            session.lastFrameTime = video.currentTime;
             const lib = session.lib;
-            const thorough = Boolean(session.manualUntil) || session.frameCount++ % 3 === 0;
+            const thorough = Boolean(session.manualUntil) || session.frameCount++ % 4 === 0;
             try {
-                // Prioritize the area shown by the guide, without losing the full-frame fallback.
                 const focused = bitmapFor(session, session.focusCanvas, ...rectangle());
                 let result = tryRead(lib, () => session.reader.decodeBitmap(focused));
                 if (!result && thorough) result = tryRead(lib, () => session.linear.decode(focused, session.linearHints));
@@ -183,39 +219,45 @@
                 const code = result?.getText()?.trim();
                 if (code) {
                     void readCode(session, code);
-                    return;
+                } else if (session.native && !session.nativePending) {
+                    session.nativePending = true;
+                    const nativeStarted = Date.now();
+                    void Promise.resolve().then(() => session.native.detect(session.focusCanvas)).then(found => {
+                        if (active !== session || document.hidden || Date.now() - nativeStarted > 650) return;
+                        const raw = found.length === 1 ? found[0].rawValue?.trim() : '';
+                        if (raw) void readCode(session, raw);
+                    }).catch(() => { session.native = null; }).finally(() => { session.nativePending = false; });
                 }
             } catch {
-                finish(session, 'Le lecteur ne peut pas analyser l’image de la caméra. Fermez-la, puis réessayez.');
+                cameraProblem(session, 'Le lecteur ne peut pas analyser l’image. Vous pouvez relancer la caméra.');
                 return;
             }
         }
-        const now = Date.now();
-        if (session.manualUntil && now >= session.manualUntil) {
-            session.manualUntil = 0;
-            trigger.disabled = false;
-            feedback('miss', 'Aucun code lu. Centrez toutes les barres et leurs marges. Si le produit est courbe ou brillant, tournez-le légèrement pour éliminer le reflet, puis réessayez.');
-        } else if (!session.manualUntil && !session.autoHint && now - session.startedAt > 3000) {
-            session.autoHint = true;
-            feedback('seeking', 'Aucun code détecté pour l’instant. Si l’image est nette, cliquez sur Scanner maintenant.');
-        }
-        session.frame = setTimeout(() => scanFrame(session), 240);
+        queueFrame(session);
     };
 
-    const armExpiry = session => {
-        clearTimeout(session.expiry);
-        session.expiry = setTimeout(() => finish(session, 'Le scan a expiré. Aucun résultat reçu. Rouvrez la caméra pour réessayer.'), 45000);
-    };
     trigger.addEventListener('click', () => {
         const session = active;
-        if (!session || session.resolving || !session.startedAt || session.manualUntil) return;
+        if (!session || session.resolving || session.manualUntil) return;
+        if (!session.startedAt) {
+            if (session.disconnected) void openCamera();
+            return;
+        }
+        if (session.fieldLocked) {
+            session.fieldLocked = false;
+            session.recent.clear();
+            trigger.textContent = 'Scanner maintenant';
+        }
         session.manualUntil = Date.now() + 2100;
-        session.autoHint = true;
         trigger.disabled = true;
-        armExpiry(session);
         feedback('reading', 'Lecture en cours… Gardez le code immobile dans le cadre.');
-        clearTimeout(session.frame);
-        session.frame = setTimeout(() => scanFrame(session), 60);
+        session.manualTimer = setTimeout(() => {
+            if (active !== session || !session.manualUntil) return;
+            session.manualUntil = 0;
+            trigger.disabled = false;
+            feedback('miss', 'Aucun nouveau code lu. Centrez les barres et leurs marges, évitez les reflets et réessayez. La caméra reste ouverte.');
+        }, 2100);
+        queueFrame(session, 30);
     });
 
     const showCameras = async session => {
@@ -236,8 +278,7 @@
     camera.addEventListener('change', () => {
         if (!active || active.resolving) return;
         chosenCamera = camera.value;
-        finish(active, 'Changement de caméra…');
-        start.click();
+        void openCamera();
     });
 
     const errorFromCamera = error => ({
@@ -255,21 +296,37 @@
             if (event.key === 'Enter') event.preventDefault();
         });
     }
-    start.addEventListener('click', async () => {
-        if (active) return;
-        status.textContent = '';
+    const cameraProblem = (session, message) => {
+        if (active !== session) return;
+        stopVideo(session);
+        session.startedAt = 0;
+        session.manualUntil = 0;
+        session.disconnected = true;
+        picker.hidden = true;
+        trigger.textContent = 'Relancer la caméra';
+        trigger.disabled = false;
+        showResult(session, 'miss', message);
+    };
+    const openCamera = async () => {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
             status.textContent = 'La caméra nécessite une adresse HTTPS ou localhost (127.0.0.1).';
             return;
         }
-        const session = { request: new AbortController(), stream: null, reader: null, frameCount: 0, manualUntil: 0 };
+        if (active) {
+            active.request.abort();
+            stopVideo(active);
+        }
+        const session = {
+            request: new AbortController(), stream: null, reader: null,
+            frameCount: 0, manualUntil: 0, sawCode: false, recent: new Map(),
+        };
         active = session;
         start.disabled = true;
         trigger.disabled = true;
+        trigger.textContent = 'Scanner maintenant';
         picker.hidden = true;
         feedback('starting', 'Ouverture de la caméra… Autorisez-la si le navigateur le demande.');
-        dialog.showModal();
-        armExpiry(session);
+        if (!dialog.open) dialog.showModal();
 
         // If the user has closed the dialog while permission was pending, release
         // any stream as soon as the browser eventually resolves getUserMedia.
@@ -291,11 +348,11 @@
                 }
             } catch { /* Optional capability. */ }
             stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
-                if (!session.resolving) finish(session, 'La caméra a été déconnectée. Vous pouvez relancer le scan.');
+                cameraProblem(session, 'La caméra a été déconnectée. Vous pouvez la relancer sans fermer cette fenêtre.');
             }, { once: true }));
         } catch (error) {
             if (active === session) chosenCamera = '';
-            finish(session, errorFromCamera(error));
+            cameraProblem(session, errorFromCamera(error));
             return;
         }
 
@@ -325,26 +382,41 @@
             updateAspect();
             session.startedAt = Date.now();
             trigger.disabled = false;
-            feedback('seeking', 'Caméra prête. Visez le code ; vous pouvez aussi cliquer sur Scanner maintenant.');
+            feedback('seeking', 'Caméra prête. Visez le code, ou cliquez sur Scanner maintenant.');
+            session.initialHint = setTimeout(() => {
+                if (active === session && !session.manualUntil && !session.sawCode
+                    && preview.dataset.scanState === 'seeking') {
+                    feedback('seeking', 'Pas encore de code détecté. La caméra continue à chercher.');
+                }
+            }, 2800);
+            void attachNativeReader(session);
             void showCameras(session);
             scanFrame(session);
         } catch (error) {
-            finish(session, error.message || 'Impossible de lire la caméra.');
+            cameraProblem(session, error.message || 'Impossible de lire la caméra.');
+        }
+    };
+    start.addEventListener('click', () => {
+        if (!active) {
+            status.textContent = '';
+            void openCamera();
         }
     });
     dialog.querySelector('[data-invoice-scan-close]').addEventListener('click', () => {
-        if (active) finish(active, 'Caméra fermée.');
+        if (active) finish(active, status.textContent || 'Caméra fermée.');
     });
     dialog.addEventListener('cancel', event => {
         event.preventDefault();
-        if (active) finish(active, 'Caméra fermée.');
+        if (active) finish(active, status.textContent || 'Caméra fermée.');
     });
     dialog.addEventListener('close', () => {
-        if (!dialog.open && active) finish(active, 'Caméra fermée.');
+        if (!dialog.open && active) finish(active, status.textContent || 'Caméra fermée.');
     });
     window.addEventListener('pagehide', () => { if (active) finish(active); });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden && active) finish(active, 'Caméra fermée.');
+        if (!active) return;
+        if (document.hidden) clearTimeout(active.frame);
+        else queueFrame(active, 0);
     });
 
     start.hidden = false;
