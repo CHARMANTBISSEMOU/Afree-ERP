@@ -25,8 +25,8 @@ final class PartnerDirectoryFiltersTest extends TestCase
         foreach ($this->allPartnerPermissions() as $permission) {
             $this->declarePermission($permission);
         }
-        Partner::factory()->forOrganization($organization)->create(['name' => 'Zulu École', 'phone' => '+237 600 111 222', 'tax_id' => null]);
-        Partner::factory()->forOrganization($organization)->create(['name' => 'Alpha École', 'tax_id' => null]);
+        Partner::factory()->forOrganization($organization)->create(['name' => 'Zulu École', 'reference' => 'CLI-2026-0001', 'email' => 'zulu@example.test', 'phone' => '+237 600 111 222', 'tax_id' => null]);
+        Partner::factory()->forOrganization($organization)->create(['name' => 'Alpha École', 'reference' => 'CLI-2026-0002', 'email' => 'alpha@example.test', 'phone' => null, 'tax_id' => null]);
         $this->actAs($this->memberWith($organization, ['partners.customer.read']), $organization);
 
         $this->get('/espace/afree_partners/clients?q=600')->assertOk()
