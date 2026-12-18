@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace Afree\Sales\Http\Controllers;
 
+use Afree\Base\Documents\MonochromePdf;
 use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Billing\Contracts\Services\InvoiceQuery;
+use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Sales\Application\Services\CreateDeliveryService;
 use Afree\Sales\Contracts\Exceptions\SalesException;
 use Afree\Sales\Contracts\Services\OrderQuery;
+use DateTimeImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -51,21 +55,7 @@ final class DeliveryController
         $organizationId = $request->attributes->get('organization_id');
         abort_unless(is_string($organizationId), 403);
 
-        $delivery = DB::table('sales_delivery_notes')
-            ->where('organization_id', $organizationId)
-            ->where('id', $deliveryId)
-            ->first();
-
-        abort_unless($delivery !== null, 404);
-
-        $lines = DB::table('sales_delivery_lines')
-            ->where('organization_id', $organizationId)
-            ->where('delivery_note_id', $deliveryId)
-            ->orderBy('label')
-            ->get();
-
-        $sourceOrder = DB::table('sales_orders')->where('organization_id', $organizationId)
-            ->where('id', $delivery->order_id)->first(['id', 'number', 'customer_name']);
+        [$delivery, $lines, $sourceOrder] = $this->storedDelivery($organizationId, $deliveryId);
 
         $invoice = null;
         if (Route::has('billing.invoices.show')
@@ -77,6 +67,86 @@ final class DeliveryController
         }
 
         return view('sales::deliveries.show', compact('delivery', 'lines', 'invoice', 'sourceOrder'));
+    }
+
+    public function pdf(Request $request, string $deliveryId, MonochromePdf $pdf): Response
+    {
+        $organizationId = $request->attributes->get('organization_id');
+        abort_unless(is_string($organizationId), 403);
+        [$delivery, $lines, $sourceOrder] = $this->storedDelivery($organizationId, $deliveryId);
+
+        $profiles = app()->bound(OrganizationProfileQuery::class) ? app(OrganizationProfileQuery::class) : null;
+        $profile = $profiles?->findByOrganization($organizationId);
+        $logo = $profiles?->logoFor($organizationId);
+        $issuerAddress = trim((string) $profile?->address) ?: implode(', ', array_filter([$profile?->city, $profile?->country]));
+
+        $head = [
+            'Bon de livraison',
+            'N° '.$delivery->delivery_number,
+            'Date de livraison : '.(new DateTimeImmutable($delivery->delivered_at))->format('d/m/Y'),
+            '',
+            'Expéditeur : '.($profile?->legalName ?: 'Organisation'),
+        ];
+        if ($issuerAddress !== '') {
+            $head[] = $issuerAddress;
+        }
+        if ($sourceOrder !== null) {
+            $head[] = '';
+            $head[] = 'Client : '.$sourceOrder->customer_name;
+            $head[] = 'Commande : '.$sourceOrder->number;
+        }
+        $head[] = '';
+        $head[] = $lines->isEmpty() ? 'Aucun article enregistré sur ce bon.' : 'Articles livrés sur ce bon';
+        $table = $lines->isEmpty() ? null : [
+            'headers' => ['Référence', 'Désignation', 'Unité', 'Quantité livrée'],
+            'rows' => $lines->map(static function (object $line): array {
+                [$whole, $fraction] = array_pad(explode('.', (string) $line->quantity, 2), 2, '');
+                $whole = preg_replace('/\B(?=(\d{3})+(?!\d))/', ' ', $whole) ?? $whole;
+                $fraction = rtrim($fraction, '0');
+
+                return [$line->sku, $line->label, $line->unit, $whole.($fraction === '' ? '' : ','.$fraction)];
+            })->all(),
+            'widths' => [23, 48, 12, 17],
+        ];
+        $footer = [];
+        if ($delivery->notes) {
+            $footer[] = 'Notes de livraison : '.$delivery->notes;
+            $footer[] = '';
+        }
+        $footer[] = 'Remis par : _________________________    Reçu par : _________________________';
+        $footer[] = '';
+        $footer[] = 'Signature du livreur : _________________    Signature du client : _________________';
+
+        $name = preg_replace('/[^a-zA-Z0-9_-]/', '-', $delivery->delivery_number);
+
+        return response($pdf->render($head, $logo?->bytes, $logo?->mimeType, $table, $footer), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$name.'.pdf"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** @return array{object, \Illuminate\Support\Collection<int, object>, ?object} */
+    private function storedDelivery(string $organizationId, string $deliveryId): array
+    {
+        $delivery = DB::table('sales_delivery_notes')
+            ->where('organization_id', $organizationId)
+            ->where('id', $deliveryId)
+            ->first();
+
+        abort_unless($delivery !== null, 404);
+
+        $lines = DB::table('sales_delivery_lines')
+            ->where('organization_id', $organizationId)
+            ->where('delivery_note_id', $deliveryId)
+            ->orderBy('label')->orderBy('id')
+            ->get();
+
+        $sourceOrder = DB::table('sales_orders')->where('organization_id', $organizationId)
+            ->where('id', $delivery->order_id)->first(['id', 'number', 'customer_name']);
+
+        return [$delivery, $lines, $sourceOrder];
     }
 
     public function create(Request $request, string $orderId)

@@ -62,6 +62,10 @@ Route::middleware(RequireActiveOrganization::class.':sales.order.read')->group(f
     Route::get('/livraisons/{deliveryId}', [DeliveryController::class, 'show'])
         ->whereUuid('deliveryId')
         ->name('deliveries.show');
+
+    Route::get('/livraisons/{deliveryId}/pdf', [DeliveryController::class, 'pdf'])
+        ->whereUuid('deliveryId')
+        ->name('deliveries.pdf');
 });
 
 Route::middleware(RequireActiveOrganization::class.':sales.delivery.create')->group(function (): void {

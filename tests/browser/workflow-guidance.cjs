@@ -1,5 +1,9 @@
 // Against a fresh disposable installation only. See docs/recette-priorites.md.
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { mkdtemp } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
 const { chromium } = require('playwright');
 const base = new URL(process.env.ERP_URL);
 assert.equal(base.hostname, '127.0.0.1');
@@ -42,6 +46,15 @@ assert.equal(process.env.ERP_DISPOSABLE_DB, '1');
       raison_sociale: 'Dorf Super', numero_identification: 'NIU-DORF', adresse: 'Rue de la Recette',
       ville: 'Douala', pays: 'Cameroun', devise: 'XAF',
     }, 'PUT', 200);
+    if (process.env.ERP_CHECK_DELIVERY_PDF === '1') {
+      const logo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABgAAAAMCAIAAAD3UuoiAAAAIUlEQVR4nGP8//8/AyHAyEhQCQMTYSXEgVGDRg0angYBAGdhAxdjc+YrAAAAAElFTkSuQmCC', 'base64');
+      const saved = await page.request.post('/organisation/profil', { multipart: {
+        _token: await csrf(), _method: 'PUT', raison_sociale: 'Dorf Super', adresse: 'Rue de la Recette', devise: 'XAF',
+        logo: { name: 'logo-dorf.png', mimeType: 'image/png', buffer: logo },
+      }, maxRedirects: 0 });
+      assert.equal(saved.status(), 302);
+      assert.equal((await page.request.get('/organisation/logo')).status(), 200);
+    }
     const unit = await json('/api/v1/catalog/units', { code: 'SAC', name: 'Sac' });
     const item = await json('/api/v1/catalog/products', {
       sku: 'RIZ-DORF', name: 'Riz Dorf Super', type: 'stockable', unit_id: unit.id, standard_price: '5000', currency: 'XAF',
@@ -105,6 +118,23 @@ assert.equal(process.env.ERP_DISPOSABLE_DB, '1');
     await page.locator('[name^="quantities["]').first().fill('10');
     await button('Enregistrer le bon de livraison').click();
     await visible('Cette livraison a créé un brouillon');
+    if (process.env.ERP_CHECK_DELIVERY_PDF === '1') {
+      const pending = page.waitForEvent('download');
+      await link('Télécharger le bon PDF').click();
+      const download = await pending;
+      assert.match(download.suggestedFilename(), /^BL-[A-Z0-9-]+\.pdf$/);
+      const dir = await mkdtemp(join(tmpdir(), 'afree-bon-livraison-'));
+      const filename = join(dir, 'bon-de-livraison.pdf');
+      await download.saveAs(filename);
+      const contents = execFileSync('pdftotext', ['-layout', filename, '-'], { encoding: 'utf8' });
+      for (const expected of [/Bon de livraison/, /Dorf Super/, /Résidence Dorf/, /RIZ-DORF.+SAC\s+10\b/, /Signature du client/]) {
+        assert.match(contents, expected);
+      }
+      assert.match(execFileSync('pdfimages', ['-list', filename], { encoding: 'utf8' }), /image\s+24\s+12\s+gray/);
+      assert.doesNotMatch(contents, /FCFA|50 000/);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+      console.log('Bon téléchargé avec logo, quantités de la livraison et signatures : ' + filename);
+    }
     await link('Ouvrir le brouillon de facture').click();
     await visible('Ce brouillon n’a pas de numéro définitif');
     const invoiceUrl = page.url();
