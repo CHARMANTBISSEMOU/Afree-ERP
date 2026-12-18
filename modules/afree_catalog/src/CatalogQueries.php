@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Afree\Catalog;
 
 use Afree\Catalog\Contracts\Dto\{ApplicablePrice, ProductSummary, TaxRateSummary, UnitSummary};
-use Afree\Catalog\Contracts\Services\{ProductQuery, PriceResolver, TaxRateQuery, UnitQuery};
+use Afree\Catalog\Contracts\Services\{BarcodeProductQuery, ProductQuery, PriceResolver, TaxRateQuery, UnitQuery};
 use Afree\Catalog\Domain\Decimal;
 use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-final class CatalogQueries implements ProductQuery, PriceResolver, TaxRateQuery, UnitQuery
+final class CatalogQueries implements ProductQuery, BarcodeProductQuery, PriceResolver, TaxRateQuery, UnitQuery
 {
     public static function table(string $organizationId, string $resource): Builder
     {
@@ -63,6 +63,18 @@ final class CatalogQueries implements ProductQuery, PriceResolver, TaxRateQuery,
             return null;
         }
         $row = self::table($organizationId, 'products')->whereNull('archived_at')->where('sku', self::sku($sku))->first();
+        return $row ? self::summary($row) : null;
+    }
+
+    public function findActiveByBarcode(string $organizationId, string $barcode): ?ProductSummary
+    {
+        $barcode = trim($barcode);
+        if (! Str::isUuid($organizationId) || $barcode === '' || mb_strlen($barcode) > 80) {
+            return null;
+        }
+
+        $row = self::table($organizationId, 'products')->whereNull('archived_at')->where('barcode', $barcode)->first();
+
         return $row ? self::summary($row) : null;
     }
 

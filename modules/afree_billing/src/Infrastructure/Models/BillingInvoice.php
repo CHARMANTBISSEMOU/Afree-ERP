@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Afree\Billing\Infrastructure\Models;
 
 use Afree\Billing\Domain\Payment\InvoiceStatus;
+use Afree\Billing\Domain\WalkInCustomer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -50,6 +51,11 @@ final class BillingInvoice extends Model
     public function statusEnum(): InvoiceStatus
     {
         return InvoiceStatus::from($this->status);
+    }
+
+    public function isWalkIn(): bool
+    {
+        return WalkInCustomer::isInvoice((string) $this->id, (string) $this->customer_id, (string) $this->source, $this->order_id);
     }
 
     public function computedPaidAmount(): int

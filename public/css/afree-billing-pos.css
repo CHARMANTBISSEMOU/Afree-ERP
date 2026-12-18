@@ -1,0 +1,63 @@
+.afree-pos, .pos-layout, .pos-panel { min-width: 0; }
+.pos-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(18rem, 1fr); align-items: start; gap: 1rem; }
+.pos-panel { background: var(--paper); border: 1px solid var(--line); border-radius: .9rem; padding: clamp(.85rem, 2.1vw, 1.4rem); }
+.pos-section-head { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .4rem .75rem; margin-bottom: .75rem; }
+.pos-section-head h2 { margin: 0; }
+.pos-category-bar { display: flex; align-items: center; gap: .45rem; overflow-x: auto; padding: .27rem .2rem .48rem; margin: -.18rem -.2rem .42rem; }
+.pos-category-bar button { flex: none; white-space: nowrap; max-width: 17rem; overflow: hidden; text-overflow: ellipsis; }
+.pos-category-bar button[aria-pressed=true] { background: var(--accent); color: white; }
+.pos-tools { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; margin: .5rem 0; }
+.pos-product-search { flex: 1 1 12rem; min-width: 0; }
+.pos-product-search label { margin: 0 0 .3rem; font-size: .88rem; }
+.pos-mobile-jump { display: none; }
+.pos-products, .pos-cart { list-style: none; margin: .5rem 0 0; padding: 0; }
+.pos-products { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+.pos-products li { display: flex; min-width: 0; }
+.pos-product { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; text-align: left; gap: .34rem; width: 100%; min-height: 5.45rem; background: #f5f8fb; color: var(--ink); border: 1px solid #d1deea; padding: .68rem .73rem; }
+.pos-product:hover { background: #e9f2fa; border-color: #5d82a1; }
+.pos-product strong { overflow-wrap: anywhere; }
+.pos-product small { color: var(--muted); font-weight: 500; overflow-wrap: anywhere; }
+.pos-product .pos-product-price { color: #13466d; font-weight: 750; }
+.pos-cart-panel { position: sticky; top: 1rem; scroll-margin-top: .7rem; }
+.pos-cart-panel > label { margin: .65rem 0 .25rem; }
+.pos-cart-panel > select { min-width: 0; max-width: 100%; }
+.pos-cart li { padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.pos-cart-line-head, .pos-cart-line-foot { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .3rem .7rem; }
+.pos-cart-line-head strong { overflow-wrap: anywhere; }
+.pos-cart-line-head small, .pos-message { color: var(--muted); }
+.pos-message { font-size: .88rem; margin: .55rem 0 .25rem; overflow-wrap: anywhere; }
+.pos-message:empty, .pos-pages:empty { display: none; }
+.pos-cart-line-foot { margin-top: .37rem; align-items: center; }
+.pos-quantity-controls { display: flex; align-items: center; gap: .23rem; min-width: 0; }
+.pos-quantity-controls button { min-width: 2rem; min-height: 2.2rem; padding: .2rem .46rem; }
+.pos-quantity-controls input { width: 4.6rem; min-height: 2.2rem; text-align: center; padding: .28rem; }
+.pos-quantity-controls input[aria-invalid=true] { border-color: #b23830; background: #fff4f2; }
+.pos-remove { color: #842e29; border: 0; background: none; font-size: .81rem; padding: .2rem 0; text-decoration: underline; }
+.pos-empty { padding: .8rem; margin: .7rem 0 0; border-radius: .55rem; background: #f5f8fb; }
+.pos-totals { display: grid; gap: .3rem; padding-top: .65rem; margin: .65rem 0 .85rem; }
+.pos-totals div { display: flex; justify-content: space-between; gap: .45rem; flex-wrap: wrap; }
+.pos-totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+.pos-totals div:last-child { border-top: 1px solid var(--line); padding-top: .44rem; color: #163e63; font-size: 1.1rem; font-weight: 800; }
+.pos-cart-panel > button[type=submit] { width: 100%; }
+.pos-pages { margin-top: .6rem; }
+@media (max-width: 1199px) {
+  .pos-layout { grid-template-columns: minmax(0,1.15fr) minmax(15rem,1fr); }
+}
+@media (max-width: 900px) {
+  .pos-layout { grid-template-columns: 1fr; }
+  .pos-cart-panel { position: static; }
+  .pos-mobile-jump { display: inline; }
+  .pos-products { grid-template-columns: repeat(2,minmax(0,1fr)); max-height: 22rem; overflow-y: auto; padding: .15rem; }
+}
+
+/* The checkout has its own return link. Keep global sticky controls out of the scanner. */
+#contenu:has(> .afree-pos) > .afree-back-bar { display: none; }
+.pos-category-bar { flex-wrap: wrap; max-height: 6.6rem; overflow: auto; }
+@media (min-width: 901px) {
+  .pos-cart {
+    max-height: clamp(12rem, calc(100dvh - 30rem), 28rem);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-inline-end: .25rem;
+  }
+}
