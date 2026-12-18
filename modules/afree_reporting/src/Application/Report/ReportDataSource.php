@@ -26,15 +26,15 @@ final class ReportDataSource
 {
     public function __construct(private readonly ModuleLifecycle $modules, private readonly InvoiceBalances $balances) {}
 
-    public function build(ReportCode $code, string $organizationId, ReportFilter $filter): ReportResult
+    public function build(ReportCode $code, string $organizationId, ReportFilter $filter, bool $realOnly = false): ReportResult
     {
         return match ($code) {
-            ReportCode::Sales => $this->buildSalesReport($organizationId, $filter),
-            ReportCode::InvoicesPayments => $this->buildInvoicesPaymentsReport($organizationId, $filter),
+            ReportCode::Sales => $this->buildSalesReport($organizationId, $filter, $realOnly),
+            ReportCode::InvoicesPayments => $this->buildInvoicesPaymentsReport($organizationId, $filter, $realOnly),
         };
     }
 
-    private function buildSalesReport(string $organizationId, ReportFilter $filter): ReportResult
+    private function buildSalesReport(string $organizationId, ReportFilter $filter, bool $realOnly): ReportResult
     {
         $currency = $filter->currency;
         $columns = [
@@ -45,7 +45,7 @@ final class ReportDataSource
             __('reporting::reporting.reports.sales.columns.amount'),
         ];
 
-        $sourceState = $this->resolveSourceState($organizationId, 'afree_sales', 'reporting_fact_sales');
+        $sourceState = $this->resolveSourceState($organizationId, 'afree_sales', 'reporting_fact_sales', $realOnly);
         if ($sourceState === 'unavailable') {
             return new ReportResult(
                 code: ReportCode::Sales,
@@ -60,7 +60,7 @@ final class ReportDataSource
             );
         }
 
-        if (Schema::hasTable('reporting_fact_sales') && ! $this->usesDemoData()) {
+        if (Schema::hasTable('reporting_fact_sales') && ! $this->usesDemoData($realOnly)) {
             $records = $this->period(
                 DB::table('reporting_fact_sales')->where('organization_id', $organizationId)->where('currency', $currency),
                 $filter,
@@ -68,13 +68,18 @@ final class ReportDataSource
 
             $rows = [];
             $sourceDocumentIds = [];
+            $totalsByDate = [];
             $totalAmount = 0;
             foreach ($records as $record) {
                 $amount = (int) $record->amount;
                 $totalAmount += $amount;
                 $sourceDocumentIds[] = (string) $record->order_id;
+                $date = $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone);
+                if ($realOnly) {
+                    $totalsByDate[$date] = ($totalsByDate[$date] ?? 0) + 1;
+                }
                 $rows[] = [
-                    $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone),
+                    $date,
                     (string) ($record->order_reference ?? $record->order_id),
                     (string) ($record->customer_label ?? __('reporting::reporting.common.not_provided')),
                     (string) ($record->status ?? 'validated'),
@@ -93,6 +98,7 @@ final class ReportDataSource
                 columns: $columns,
                 rows: $rows,
                 sourceDocumentIds: $sourceDocumentIds,
+                totalsByDate: $totalsByDate,
             );
         }
 
@@ -123,7 +129,7 @@ final class ReportDataSource
         );
     }
 
-    private function buildInvoicesPaymentsReport(string $organizationId, ReportFilter $filter): ReportResult
+    private function buildInvoicesPaymentsReport(string $organizationId, ReportFilter $filter, bool $realOnly): ReportResult
     {
         $currency = $filter->currency;
         $columns = [
@@ -136,8 +142,8 @@ final class ReportDataSource
             __('reporting::reporting.reports.invoices_payments.columns.status'),
         ];
 
-        $sourceState = $this->resolveSourceState($organizationId, 'afree_billing', 'reporting_fact_invoices');
-        if ($sourceState === 'unavailable' || (! $this->usesDemoData() && ! app()->bound(PaymentQuery::class))) {
+        $sourceState = $this->resolveSourceState($organizationId, 'afree_billing', 'reporting_fact_invoices', $realOnly);
+        if ($sourceState === 'unavailable' || (! $this->usesDemoData($realOnly) && ! app()->bound(PaymentQuery::class))) {
             return new ReportResult(
                 code: ReportCode::InvoicesPayments,
                 organizationId: $organizationId,
@@ -151,7 +157,7 @@ final class ReportDataSource
             );
         }
 
-        if (Schema::hasTable('reporting_fact_invoices') && ! $this->usesDemoData()) {
+        if (Schema::hasTable('reporting_fact_invoices') && ! $this->usesDemoData($realOnly)) {
             $records = DB::table('reporting_fact_invoices')
                 ->where('organization_id', $organizationId)
                 ->where('currency', $currency)
@@ -166,6 +172,7 @@ final class ReportDataSource
 
             $rows = [];
             $sourceDocumentIds = [];
+            $totalsByDate = [];
             $invoicedTotal = 0;
             $paidTotal = 0;
             $remainingTotal = 0;
@@ -186,8 +193,12 @@ final class ReportDataSource
                 $remainingTotal += $remaining;
                 $sourceDocumentIds[] = (string) $record->invoice_id;
 
+                $date = $record->issued_on ?? $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone);
+                if ($realOnly) {
+                    $totalsByDate[$date] = ($totalsByDate[$date] ?? 0) + $invoiced;
+                }
                 $rows[] = [
-                    $record->issued_on ?? $this->formatDateInTimezone((string) $record->occurred_at, $filter->timezone),
+                    $date,
                     (string) ($record->invoice_number ?? $balance['number'] ?? $record->invoice_id),
                     $balance['customer'] ?? __('reporting::reporting.common.not_provided'),
                     $this->displayAmount($invoiced, $currency),
@@ -212,6 +223,7 @@ final class ReportDataSource
                 columns: $columns,
                 rows: $rows,
                 sourceDocumentIds: $sourceDocumentIds,
+                totalsByDate: $totalsByDate,
             );
         }
 
@@ -255,22 +267,22 @@ final class ReportDataSource
         );
     }
 
-    private function resolveSourceState(string $organizationId, string $sourceModuleId, string $factTable): string
+    private function resolveSourceState(string $organizationId, string $sourceModuleId, string $factTable, bool $realOnly): string
     {
         if (! in_array($sourceModuleId, $this->modules->activeModuleIds($organizationId), true)) {
             return 'unavailable';
         }
 
-        if ($this->usesDemoData()) {
+        if ($this->usesDemoData($realOnly)) {
             return 'active';
         }
 
         return Schema::hasTable($factTable) ? 'active' : 'unavailable';
     }
 
-    private function usesDemoData(): bool
+    private function usesDemoData(bool $realOnly): bool
     {
-        return app()->environment('local', 'testing') && config('reporting.data_mode') === 'demo';
+        return ! $realOnly && app()->environment('local', 'testing') && config('reporting.data_mode') === 'demo';
     }
 
     private function finalizeStatus(string $baseState, int $rowCount): string
