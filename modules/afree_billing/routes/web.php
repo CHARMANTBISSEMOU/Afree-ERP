@@ -7,6 +7,8 @@ use Afree\Billing\Http\Controllers\Web\PaymentWebController;
 use Afree\Billing\Http\Controllers\Web\ReceivablesWebController;
 use Afree\Billing\Http\Controllers\Web\CreditNoteWebController;
 use Afree\Billing\Http\InvoiceController;
+use Afree\Billing\Http\LookupInvoiceCatalogArticle;
+use Afree\Billing\Http\ListInvoiceCatalogProducts;
 use Afree\Billing\Http\ManualInvoiceController;
 use Afree\Billing\Security\RequireBillingActive;
 use Illuminate\Support\Facades\Route;
@@ -24,6 +26,14 @@ Route::middleware([
     });
     Route::middleware(RequireActiveOrganization::class.':billing.invoice.create')->group(function (): void {
         Route::get('creer-facture', [ManualInvoiceController::class, 'create'])->name('invoices.create');
+        Route::get('creer-facture/article', LookupInvoiceCatalogArticle::class)
+            ->middleware([RequireActiveOrganization::class.':afree.modules.afree_catalog.read',
+                RequireActiveOrganization::class.':catalog.product.read'])
+            ->name('invoices.catalog-article');
+        Route::get('creer-facture/catalogue', ListInvoiceCatalogProducts::class)
+            ->middleware([RequireActiveOrganization::class.':afree.modules.afree_catalog.read',
+                RequireActiveOrganization::class.':catalog.product.read'])
+            ->name('invoices.catalog-grid');
         Route::post('factures', [ManualInvoiceController::class, 'store'])->middleware('throttle:30,1')->name('invoices.store');
     });
     Route::post('factures/{invoice}/emettre', [InvoiceController::class, 'issue'])

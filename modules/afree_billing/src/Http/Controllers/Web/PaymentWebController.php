@@ -148,7 +148,7 @@ final class PaymentWebController
             if (! isset($customerOptions[$cid])) {
                 $customerOptions[$cid] = [
                     'id' => $cid,
-                    'reference' => '',
+                    'reference' => $invoice->isWalkIn() ? (string) $invoice->number : '',
                     'name' => (string) ($invoice->customer_name ?? 'Client'),
                 ];
             }
