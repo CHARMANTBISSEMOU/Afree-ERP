@@ -7,7 +7,8 @@ namespace Afree\Billing\Http;
 use Afree\Base\Modules\ModuleLifecycle;
 use Afree\Base\Tenancy\OrganizationContext;
 use Afree\Billing\Application\Invoice\CancelDraftInvoice;
-use Afree\Billing\Application\Invoice\InvoicePdfRenderer;
+use Afree\Base\Documents\MonochromePdf;
+use Afree\Organisation\Contracts\Services\OrganizationProfileQuery;
 use Afree\Billing\Application\Invoice\IssueInvoice;
 use Afree\Billing\Domain\Money;
 use Afree\Billing\Infrastructure\Models\BillingInvoice;
@@ -155,7 +156,7 @@ final class InvoiceController
         ]);
     }
 
-    public function pdf(Request $request, string $invoice, InvoicePdfRenderer $renderer): Response
+    public function pdf(Request $request, string $invoice, MonochromePdf $renderer): Response
     {
         $organizationId = (string) $request->attributes->get('organization_id');
         $row = BillingInvoice::query()
@@ -178,35 +179,45 @@ final class InvoiceController
                 'Courriel : '.($issuer['email'] ?? '—').'    Téléphone : '.($issuer['phone'] ?? '—'),
             ];
         $pdfLines = [
+            'FACTURE '.$row->number,
             ...$issuerLines,
             '',
-            'FACTURE '.$row->number,
             'Date : '.($row->issue_date?->toDateString() ?? '—').'    Échéance : '.($row->due_date?->toDateString() ?? '—'),
             'Client : '.($row->customer_name ?? '—'),
             'Identifiant fiscal client : '.($row->customer_tax_id ?? '—'),
             'Adresse client : '.($row->customer_address ?? '—'),
             'Commande : '.($row->order_id ?? 'Facture manuelle'),
-            '',
-            'LIGNES',
+        ];
+        $table = [
+            'headers' => ['Article', 'Quantité', 'Prix unitaire HT', 'Taxe', 'Total TTC'],
+            'rows' => [],
+            'widths' => [2.1, 0.8, 1, 0.7, 1],
         ];
         foreach ($lines as $line) {
-            $pdfLines[] = sprintf(
-                '%s | %s x %s | taxe %s%% | %s',
+            $table['rows'][] = [
                 (string) $line->label,
                 (string) $line->quantity,
                 Money::format((int) $line->unit_price, (string) $row->currency),
-                rtrim(rtrim((string) $line->tax_rate, '0'), '.'),
+                (str_contains((string) $line->tax_rate, '.')
+                    ? rtrim(rtrim((string) $line->tax_rate, '0'), '.')
+                    : (string) $line->tax_rate).' %',
                 Money::format((int) $line->total_amount, (string) $row->currency),
-            );
+            ];
         }
-        $pdfLines[] = '';
-        $pdfLines[] = 'Total hors taxes : '.Money::format((int) $row->subtotal_amount, (string) $row->currency);
-        $pdfLines[] = 'Taxes : '.Money::format((int) $row->tax_amount, (string) $row->currency);
-        $pdfLines[] = 'Total TTC : '.Money::format((int) $row->total_amount, (string) $row->currency);
+        $footer = [
+            'Total hors taxes : '.Money::format((int) $row->subtotal_amount, (string) $row->currency),
+            'Taxes : '.Money::format((int) $row->tax_amount, (string) $row->currency),
+            'Total TTC : '.Money::format((int) $row->total_amount, (string) $row->currency),
+        ];
+        // The logo is the current organization's export branding. Legal identity
+        // above always comes from the immutable issue-time snapshot.
+        $logo = app()->bound(OrganizationProfileQuery::class)
+            ? app(OrganizationProfileQuery::class)->logoFor($organizationId)
+            : null;
 
         $filename = preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($row->number ?? $row->id)).'.pdf';
 
-        return response($renderer->render($pdfLines), 200, [
+        return response($renderer->render($pdfLines, $logo?->bytes, $logo?->mimeType, $table, $footer), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'private, no-store',

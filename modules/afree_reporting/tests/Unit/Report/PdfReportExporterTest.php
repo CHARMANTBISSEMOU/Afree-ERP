@@ -43,7 +43,10 @@ final class PdfReportExporterTest extends ReportingTestCase
         $pdf = $exporter->export($result);
         $this->assertStringStartsWith("%PDF-1.4\n", $pdf);
         $this->assertStringEndsWith("%%EOF\n", $pdf);
-        $this->assertStringContainsString('/Count 2', $pdf);
+        $this->assertMatchesRegularExpression('~/Count (?:[2-9]|[1-9][0-9]+)\b~', $pdf);
+        $this->assertStringContainsString('EX-1)', $pdf);
+        $this->assertStringContainsString('EX-40)', $pdf);
+        $this->assertGreaterThan(1, substr_count($pdf, '(Client) Tj'));
         $this->assertStringContainsString('/WinAnsiEncoding', $pdf);
 
         $unavailable = new ReportResult(

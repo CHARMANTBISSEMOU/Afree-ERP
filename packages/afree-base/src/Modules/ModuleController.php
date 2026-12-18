@@ -31,7 +31,9 @@ final class ModuleController
         $entry=$this->modules->entries($this->org($r))[$module]??abort(404);
         abort_unless($entry['state']==='active',404);
         abort_unless($this->modules->permitted($this->user($r),$this->org($r),ModuleLifecycle::permission($module)),403);
-        return response(PreviewInvoice::pdf(),200,[
+        $profileQuery = 'Afree\\Organisation\\Contracts\\Services\\OrganizationProfileQuery';
+        $logo = app()->bound($profileQuery) ? app($profileQuery)->logoFor($this->org($r)) : null;
+        return response(PreviewInvoice::pdf($logo?->bytes, $logo?->mimeType),200,[
             'Content-Type'=>'application/pdf','Content-Disposition'=>'attachment; filename="facture-exemple-EX-001.pdf"',
             'Cache-Control'=>'no-store','X-Content-Type-Options'=>'nosniff',
         ]);

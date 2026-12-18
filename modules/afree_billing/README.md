@@ -30,3 +30,7 @@ Pour une facture émise avant l’ajout de l’instantané, le PDF indique que l
 ## Vérifications
 
 Les tests de fonctionnalités, de contrats et d’intégration couvrent les factures, paiements, avoirs et soldes. Exécuter la suite dans l’environnement Laravel du dépôt avec `php artisan test` après installation des dépendances.
+
+L'export PDF utilise le logo actuellement enregistré dans la fiche Organisation,
+en niveaux de gris. Ce logo est un élément de présentation et ne remplace
+aucune des données légales et financières figées au moment de l'émission.
